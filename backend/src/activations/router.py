@@ -1,6 +1,6 @@
-import os
 import secrets
 from typing import Optional
+from backend.src.config import get_settings
 from fastapi import APIRouter, HTTPException, Header, status
 from backend.src.activations.causal_patcher import (
     CausalEffectReport,
@@ -10,8 +10,6 @@ from backend.src.activations.causal_patcher import (
 from backend.src.activations.tracer import TraceRequest, TraceResult, get_residual_stream_tracer
 
 router = APIRouter(prefix="/api/v1/activations", tags=["Activations & Interventions"])
-
-DEFAULT_LOCAL_SECRET = "valid-secret-key"
 
 
 def verify_bearer_token(authorization: Optional[str] = Header(None)) -> str:
@@ -31,7 +29,7 @@ def verify_bearer_token(authorization: Optional[str] = Header(None)) -> str:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Empty bearer token provided.",
         )
-    configured_secret = os.environ.get("LOCAL_SECRET_TOKEN", DEFAULT_LOCAL_SECRET)
+    configured_secret = get_settings().auth_token
     if not secrets.compare_digest(token, configured_secret):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

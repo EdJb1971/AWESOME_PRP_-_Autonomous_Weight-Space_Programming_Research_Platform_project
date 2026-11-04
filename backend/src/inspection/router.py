@@ -1,6 +1,6 @@
-import os
 import secrets
 from typing import Optional
+from backend.src.config import get_settings
 from fastapi import APIRouter, HTTPException, Header, status
 from backend.src.hardware.format_converter import get_format_adapter
 from backend.src.hardware.memory_guard import get_memory_guard
@@ -17,8 +17,6 @@ from backend.src.inspection.model_loader import get_model_inspector
 from backend.src.inspection.tensor_analyzer import get_tensor_analyzer
 
 router = APIRouter(prefix="/api/v1", tags=["Inspection & Hardware"])
-
-DEFAULT_LOCAL_SECRET = "valid-secret-key"
 
 
 def verify_bearer_token(authorization: Optional[str] = Header(None)) -> str:
@@ -38,7 +36,7 @@ def verify_bearer_token(authorization: Optional[str] = Header(None)) -> str:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Empty bearer token provided.",
         )
-    configured_secret = os.environ.get("LOCAL_SECRET_TOKEN", DEFAULT_LOCAL_SECRET)
+    configured_secret = get_settings().auth_token
     if not secrets.compare_digest(token, configured_secret):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

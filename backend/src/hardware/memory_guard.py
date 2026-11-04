@@ -3,6 +3,7 @@ import logging
 from typing import Dict, Optional, Union
 import psutil
 import torch
+from backend.src.config import get_settings
 from backend.src.hardware.schemas import SystemResourceResponse
 
 logger = logging.getLogger(__name__)
@@ -132,5 +133,10 @@ class HardwareMemoryGuard(IHardwareMemoryGuard):
 def get_memory_guard() -> HardwareMemoryGuard:
     global _default_guard
     if "_default_guard" not in globals():
-        _default_guard = HardwareMemoryGuard()
+        settings = get_settings()
+        _default_guard = HardwareMemoryGuard(
+            max_vram_mb=settings.max_vram_mb,
+            max_ram_mb=settings.max_ram_mb,
+            preferred_device=settings.device,
+        )
     return _default_guard

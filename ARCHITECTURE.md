@@ -6,6 +6,16 @@
 
 ---
 
+## Changes since the audit
+
+The sections below describe the codebase **as generated**. Fixes land slice by slice ([ROADMAP.md](ROADMAP.md)), and this log records what has changed.
+
+| Slice | Date | What changed in the as-built system |
+|---|---|---|
+| 0.1 Packaging & config | 2026-11-04 | `pyproject.toml` (Python ≥3.11) plus a verified `requirements.lock`. `__init__.py` in every package. `backend/src/config.py` (`Settings`, `WEIGHTFORGE_*` env vars) is now the only place config is read. The DB and exports live in `data_dir` (default `~/.weightforge`), with nothing written to CWD. A `weightforge serve` CLI binds to `127.0.0.1`. Added `.gitignore`, `.env.example` and a git repo. *Still open:* the 6 copied auth functions (0.4), the default token (0.4), CWD and temp as allowed read roots (0.2), and the import-time DB engine (0.2). |
+
+---
+
 ## 0. Verdict
 
 | Question | Answer |

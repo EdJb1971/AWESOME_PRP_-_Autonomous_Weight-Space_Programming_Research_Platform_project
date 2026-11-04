@@ -1,6 +1,6 @@
-import os
 import secrets
 from typing import Optional
+from backend.src.config import get_settings
 from fastapi import APIRouter, HTTPException, Header, status
 from backend.src.benchmarks.benchmark_runner import (
     BenchmarkEvaluationResult,
@@ -10,8 +10,6 @@ from backend.src.benchmarks.benchmark_runner import (
 from backend.src.benchmarks.leakage_guard import get_leakage_guard
 
 router = APIRouter(prefix="/api/v1/benchmarks", tags=["Benchmarks & Controls"])
-
-DEFAULT_LOCAL_SECRET = "valid-secret-key"
 
 
 def verify_bearer_token(authorization: Optional[str] = Header(None)) -> str:
@@ -31,7 +29,7 @@ def verify_bearer_token(authorization: Optional[str] = Header(None)) -> str:
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Empty bearer token provided.",
         )
-    configured_secret = os.environ.get("LOCAL_SECRET_TOKEN", DEFAULT_LOCAL_SECRET)
+    configured_secret = get_settings().auth_token
     if not secrets.compare_digest(token, configured_secret):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

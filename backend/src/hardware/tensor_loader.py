@@ -1,22 +1,23 @@
 import hashlib
 import json
-import os
 from pathlib import Path
 import tempfile
 from typing import Dict, List, Optional
 import torch
 from safetensors import safe_open
+from backend.src.config import get_settings
 from backend.src.hardware.schemas import LayerInfo, ModelArchitectureManifest
 
 
 def get_allowed_storage_roots() -> List[Path]:
+    settings = get_settings()
+    # CWD and the temp dir stay allowed until Slice 0.2 moves tests onto configured roots.
     roots = [
+        settings.models_dir.resolve(),
         Path.cwd().resolve(),
         Path(tempfile.gettempdir()).resolve(),
     ]
-    env_dir = os.environ.get("ALLOWED_MODEL_DIR")
-    if env_dir:
-        roots.append(Path(env_dir).resolve())
+    roots.extend(Path(d).resolve() for d in settings.allowed_model_dirs)
     return roots
 
 

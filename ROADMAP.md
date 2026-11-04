@@ -125,7 +125,7 @@ Phase 0 Foundation ──► Phase 1 One true model ──► Phase 2 Trustworth
 
 Goal: a clean checkout installs, runs and tests in one command each, and every existing test is honest.
 
-### - [ ] 0.1 Python packaging & configuration (S)
+### - [x] 0.1 Python packaging & configuration (S) ✅ 2026-11-04
 - **Scope**
   - Add `pyproject.toml` (Python ≥3.11) with pinned deps: fastapi, uvicorn, pydantic, pydantic-settings, torch, safetensors, transformers, sqlalchemy[asyncio], aiosqlite, alembic, psutil. Add dev extras: pytest, pytest-asyncio, httpx, ruff, mypy.
   - Add `__init__.py` to every backend package.
@@ -133,6 +133,7 @@ Goal: a clean checkout installs, runs and tests in one command each, and every e
   - Add a data directory (default `~/.weightforge/`) for the DB, exports, datasets and caches. Nothing gets written to CWD.
   - Add `.gitignore`, `.env.example`, and `git init`.
 - **Done when:** `pip install -e .[dev]` works on a clean venv. `weightforge serve` (a console script) starts the API. No file appears in CWD.
+- **Deferred:** the import package is still `backend.src.*`, a generic top-level name once installed. Rename it to `weightforge` (one mechanical import rewrite) at the start of Phase 1, before the new `runtime/` package lands.
 - **Fixes:** missing requirements, implicit namespace packages, DB/exports written to CWD, D22.
 
 ### - [ ] 0.2 Honest test harness (M)
@@ -142,6 +143,7 @@ Goal: a clean checkout installs, runs and tests in one command each, and every e
   - Add a `tiny_gpt2` fixture built locally from a config, seeded and saved as safetensors in `tmp_path`.
   - Set up the **two test tiers**. Register an `empirical` marker that is excluded by default, and add `tests/t1/` and `tests/t2/` directories. T2 tests write their measurements to `reports/empirical/<test>.json` (value, tolerance band, seeds, environment) instead of asserting hard thresholds.
   - Add a `safe_path()` helper with its abuse-case tests (traversal, symlink escape, Windows drive and UNC paths), and route the existing checkpoint and export path checks through it.
+  - **Tighten the default read roots** to `data_dir/models` plus `allowed_model_dirs`. Slice 0.1 kept CWD and the system temp dir only because the current tests write checkpoints to `tmp_path`. Tests now add `tmp_path` through settings instead.
   - Fix the 3 failing tests (§8.1). Decide the DIRECT/HYBRID density rule and document it. Rewrite `test_memory_guard_contract_adapter` against an isolated loader.
   - Delete tests that assert fabricated behaviour, e.g. a benchmark on a nonexistent patch returning 200.
   - Loosen nothing. Replace `status in (400, 404, 422)` with the exact code.

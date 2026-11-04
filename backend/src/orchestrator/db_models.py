@@ -1,9 +1,9 @@
 import datetime
-import os
 from typing import Any, Dict
 from sqlalchemy import Boolean, Column, DateTime, Float, Integer, String, Text, JSON
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import declarative_base
+from backend.src.config import get_settings
 
 Base = declarative_base()
 
@@ -49,7 +49,9 @@ class BenchmarkExposureRecord(Base):
 
 
 def get_db_url() -> str:
-    return os.environ.get("DATABASE_URL", "sqlite+aiosqlite:///weightforge.db")
+    settings = get_settings()
+    settings.ensure_dirs()
+    return settings.resolved_database_url()
 
 
 engine = create_async_engine(get_db_url(), echo=False, future=True)

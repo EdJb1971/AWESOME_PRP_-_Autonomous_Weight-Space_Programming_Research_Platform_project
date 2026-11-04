@@ -1,7 +1,9 @@
 import json
 from pathlib import Path
 import re
+from typing import Optional
 import torch
+from backend.src.config import get_settings
 from backend.src.hardware.schemas import ExportResult, ExportSpec
 from backend.src.hardware.tensor_loader import get_tensor_loader
 
@@ -19,8 +21,8 @@ def validate_model_id(model_id: str) -> str:
 class ModelFormatAdapter:
     """Converts candidate checkpoints to GGUF or Ollama format with numeric parity checks."""
 
-    def __init__(self, export_dir: str = "exports"):
-        self.export_dir = Path(export_dir)
+    def __init__(self, export_dir: Optional[str] = None):
+        self.export_dir = Path(export_dir) if export_dir else get_settings().exports_dir
         self.export_dir.mkdir(parents=True, exist_ok=True)
 
     async def export_checkpoint(self, model_id: str, format_spec: ExportSpec) -> ExportResult:
