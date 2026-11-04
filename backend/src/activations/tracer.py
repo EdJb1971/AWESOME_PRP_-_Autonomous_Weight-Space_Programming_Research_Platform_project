@@ -1,12 +1,15 @@
 import hashlib
 import uuid
 from typing import Any, Dict, List, Optional
+
 import torch
 import torch.nn as nn
 from pydantic import BaseModel, Field
+
 from backend.src.activations.hook_manager import get_hook_manager
-from backend.src.hardware.memory_guard import get_memory_guard
+from backend.src.core.errors import Invalid, NotFound
 from backend.src.core.singletons import singleton
+from backend.src.hardware.memory_guard import get_memory_guard
 
 
 class LayerActivationStats(BaseModel):
@@ -121,9 +124,9 @@ class ResidualStreamTracer:
         self, model_id: str, prompt: str, layers: List[str]
     ) -> TraceResult:
         if not prompt or not prompt.strip():
-            raise ValueError("Prompt cannot be empty")
+            raise Invalid("Prompt cannot be empty")
         if not layers:
-            raise ValueError("target_layers list cannot be empty")
+            raise Invalid("target_layers list cannot be empty")
 
         model = self._get_or_create_model(model_id)
         session_id = f"trace-{uuid.uuid4().hex}"
@@ -157,7 +160,7 @@ class ResidualStreamTracer:
                         sample_vector=sample_vec,
                     )
                 else:
-                    raise KeyError(f"Layer '{layer}' was not reached during inference pass")
+                    raise NotFound(f"Layer '{layer}' was not reached during inference pass")
 
             return TraceResult(
                 trace_id=session_id,

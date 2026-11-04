@@ -1,9 +1,14 @@
+import json
 import uuid
 from typing import Optional
+
+from safetensors import SafetensorError
+
+from backend.src.core.errors import Invalid, NotFound
+from backend.src.core.singletons import singleton
 from backend.src.hardware.memory_guard import get_memory_guard
 from backend.src.hardware.schemas import ModelArchitectureManifest
 from backend.src.hardware.tensor_loader import get_tensor_loader, validate_checkpoint_path
-from backend.src.core.singletons import singleton
 
 
 class UniversalModelInspector:
@@ -19,7 +24,12 @@ class UniversalModelInspector:
         if not model_id:
             model_id = f"wf-{valid_path.stem}-{uuid.uuid4().hex[:6]}"
 
-        manifest = self.loader.register_model_checkpoint(model_id=model_id, checkpoint_path=str(valid_path))
+        try:
+            manifest = self.loader.register_model_checkpoint(model_id=model_id, checkpoint_path=str(valid_path))
+        except FileNotFoundError as exc:
+            raise NotFound("Checkpoint file not found.") from exc
+        except (SafetensorError, json.JSONDecodeError) as exc:
+            raise Invalid("Malformed checkpoint data.") from exc
         return manifest
 
 

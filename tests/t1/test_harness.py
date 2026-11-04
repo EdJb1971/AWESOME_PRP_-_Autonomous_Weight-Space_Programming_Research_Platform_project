@@ -7,7 +7,7 @@ from backend.src.hardware.tensor_loader import get_tensor_loader
 from backend.src.main import app
 
 client = TestClient(app)
-AUTH_HEADERS = {"Authorization": "Bearer valid-secret-key"}
+AUTH_HEADERS = {"Authorization": "Bearer test-only-token-00000000000000000000000000000000"}
 
 
 def test_each_test_gets_its_own_data_dir_and_db(isolated_backend, tmp_path):

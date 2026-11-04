@@ -1,6 +1,8 @@
 """``weightforge`` command-line entry point."""
+
 import _thread
 import argparse
+import ipaddress
 import json
 import os
 import shutil
@@ -30,7 +32,7 @@ def _stop(proc: subprocess.Popen) -> None:
         return
     if sys.platform == "win32":
         # npm.cmd spawns node children; /T takes the whole tree down.
-        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, check=False)
     else:
         proc.terminate()
 
@@ -38,7 +40,9 @@ def _stop(proc: subprocess.Popen) -> None:
 def _watch_ui(ui: subprocess.Popen) -> None:
     """If the UI dev server dies, take the API down too instead of leaving a half-started dev stack."""
     code = ui.wait()
-    print(f"\nWorkbench UI dev server exited (code {code}); stopping the API. See the Vite error above.", file=sys.stderr)
+    print(
+        f"\nWorkbench UI dev server exited (code {code}); stopping the API. See the Vite error above.", file=sys.stderr
+    )
     # uvicorn's reload supervisor waits for its server child to exit; on Windows that child only
     # stops on a console Ctrl+C, which an in-process interrupt doesn't deliver. End it explicitly.
     for child in psutil.Process().children(recursive=True):
@@ -62,7 +66,14 @@ def _run_dev(host: str, port: int, ui_port: int) -> None:
     ui = subprocess.Popen([npm, "run", "dev"], cwd=FRONTEND_DIR, env=env)
     threading.Thread(target=_watch_ui, args=(ui,), daemon=True).start()
     try:
-        uvicorn.run("backend.src.main:app", host=host, port=port, reload=True, reload_dirs=[str(REPO_ROOT / "backend")])
+        uvicorn.run(
+            "backend.src.main:app",
+            host=host,
+            port=port,
+            reload=True,
+            reload_dirs=[str(REPO_ROOT / "backend")],
+            access_log=False,
+        )
     except KeyboardInterrupt:
         pass
     finally:
@@ -80,20 +91,33 @@ def main() -> None:
     serve.add_argument("--host", default=settings.host, help=f"Bind address (default {settings.host})")
     serve.add_argument("--port", type=int, default=settings.port, help=f"Port (default {settings.port})")
     serve.add_argument("--reload", action="store_true", help="Auto-reload on code changes (development)")
+    serve.add_argument("--allow-remote", action="store_true", help="Explicitly allow a non-loopback API bind")
 
     dev = sub.add_parser("dev", help="Run the API (auto-reload) and the workbench UI dev server together")
     dev.add_argument("--host", default=settings.host)
     dev.add_argument("--port", type=int, default=settings.port)
     dev.add_argument("--ui-port", type=int, default=settings.ui_port)
+    dev.add_argument("--allow-remote", action="store_true", help="Explicitly allow a non-loopback API bind")
 
     spec = sub.add_parser("openapi", help="Write the OpenAPI spec the frontend client is generated from")
     spec.add_argument("--out", type=Path, default=FRONTEND_DIR / "openapi.json")
 
     args = parser.parse_args()
+    if args.command in {"serve", "dev"}:
+        try:
+            loopback = ipaddress.ip_address(args.host).is_loopback
+        except ValueError:
+            loopback = args.host.lower() == "localhost"
+        if not loopback:
+            if not args.allow_remote:
+                parser.error("A non-loopback bind requires --allow-remote")
+            print(
+                "WARNING: API accessible remotely. Use a trusted network and protect the bearer token.", file=sys.stderr
+            )
     if args.command == "serve":
         settings.ensure_dirs()
         print(f"WeightForge data directory: {settings.data_dir}")
-        uvicorn.run("backend.src.main:app", host=args.host, port=args.port, reload=args.reload)
+        uvicorn.run("backend.src.main:app", host=args.host, port=args.port, reload=args.reload, access_log=False)
     elif args.command == "dev":
         settings.ensure_dirs()
         print(f"WeightForge data directory: {settings.data_dir}")

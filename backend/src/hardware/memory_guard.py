@@ -1,9 +1,12 @@
 import gc
 import logging
 from typing import Dict, Optional, Union
+
 import psutil
 import torch
+
 from backend.src.config import get_settings
+from backend.src.core.errors import NotFound
 from backend.src.core.singletons import singleton
 from backend.src.hardware.schemas import SystemResourceResponse
 from backend.src.hardware.tensor_loader import TensorLoader, get_tensor_loader
@@ -111,7 +114,7 @@ class HardwareMemoryGuard(IHardwareMemoryGuard):
                         found = True
                         break
                 if not found:
-                    raise KeyError(f"Tensor for layer '{layer_name}' not found in memory guard or registered models.")
+                    raise NotFound(f"Tensor for layer '{layer_name}' not found in memory guard or registered models.")
 
         telemetry = self.get_system_telemetry()
         if target_device.startswith("cuda") and torch.cuda.is_available():

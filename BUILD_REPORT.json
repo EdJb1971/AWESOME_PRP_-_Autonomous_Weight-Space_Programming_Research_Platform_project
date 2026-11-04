@@ -137,7 +137,7 @@
       "sprintNumber": 2,
       "status": "reviewed_resolved",
       "validation": "llm_review",
-      "evidence": "backend/src/activations/router.py:12 and router.py:31 declare DEFAULT_LOCAL_SECRET = 'valid-secret-key' and fall back to configured_secret = os.environ.get('LOCAL_SECRET_TOKEN', DEFAULT_LOCAL_SECRET), preventing arbitrary token bypass."
+      "evidence": "backend/src/activations/router.py:12 and router.py:31 declare DEFAULT_LOCAL_SECRET = '<retired-development-token>' and fall back to configured_secret = os.environ.get('LOCAL_SECRET_TOKEN', DEFAULT_LOCAL_SECRET), preventing arbitrary token bypass."
     },
     {
       "issue_id": "CQ-01",

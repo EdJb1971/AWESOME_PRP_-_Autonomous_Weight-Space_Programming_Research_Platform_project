@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, NavLink, Route, Routes, useNavigate } from "react-router";
-import { apiClient, type LayerInfo } from "./api/client";
+import { apiClient, AUTH_REQUIRED_EVENT, getAuthToken, setAuthToken, type LayerInfo } from "./api/client";
+import { TokenPrompt } from "./components/TokenPrompt";
 import { ArchitectureTree } from "./components/ModelExplorer/ArchitectureTree";
 import { TensorInspector } from "./components/ModelExplorer/TensorInspector";
 import { ActivationViewer } from "./components/CausalIntervention/ActivationViewer";
@@ -31,6 +32,29 @@ const PLACEHOLDER_LAYERS: LayerInfo[] = [
 ];
 
 export const App: React.FC = () => {
+  const queryClient = useQueryClient();
+  const [connected, setConnected] = useState(() => Boolean(getAuthToken()));
+  useEffect(() => {
+    const requireAuth = () => {
+      setConnected(false);
+      void queryClient.cancelQueries().then(() => queryClient.clear());
+    };
+    window.addEventListener(AUTH_REQUIRED_EVENT, requireAuth);
+    return () => window.removeEventListener(AUTH_REQUIRED_EVENT, requireAuth);
+  }, [queryClient]);
+
+  async function disconnect() {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    setAuthToken("");
+    setConnected(false);
+  }
+
+  return connected ? <Workbench onDisconnect={() => void disconnect()} /> :
+    <TokenPrompt onConnected={() => setConnected(true)} />;
+};
+
+const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [modelId] = useState<string>("wf-sample-model");
@@ -95,6 +119,7 @@ export const App: React.FC = () => {
         </nav>
 
         <div className="flex items-center gap-3 text-xs font-mono">
+          <button onClick={onDisconnect} className="text-slate-400 hover:text-white text-xs">Disconnect</button>
           {telemetry.data ? (
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-1.5 text-slate-300">

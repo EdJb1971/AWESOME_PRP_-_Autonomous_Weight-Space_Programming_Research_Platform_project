@@ -4,6 +4,7 @@ import sys
 import pytest
 
 from backend.src.core.paths import PathNotAllowedError, safe_path
+from backend.src.core.errors import NotFound
 from backend.src.hardware.tensor_loader import validate_checkpoint_path
 
 windows_only = pytest.mark.skipif(sys.platform != "win32", reason="Windows path semantics")
@@ -55,7 +56,7 @@ def test_relative_path_without_base_is_rejected(root):
 
 
 def test_missing_file_raises_not_found_unless_allowed(root):
-    with pytest.raises(FileNotFoundError):
+    with pytest.raises(NotFound):
         safe_path("sub/missing.txt", [root], base=root)
     assert safe_path("sub/missing.txt", [root], base=root, must_exist=False).name == "missing.txt"
 

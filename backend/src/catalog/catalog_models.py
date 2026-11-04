@@ -1,11 +1,14 @@
 import datetime
 from typing import Any, Dict, List, Optional
+
 from pydantic import BaseModel, Field
-from sqlalchemy import Column, DateTime, Float, JSON, String, Text
+from sqlalchemy import JSON, Column, DateTime, Float, String, Text
+
+from backend.src.core.errors import Conflict
 from backend.src.orchestrator.db_models import Base
 
 
-class DuplicateCatalogEntryError(ValueError):
+class DuplicateCatalogEntryError(Conflict):
     """Raised when a patch is already registered in the transformation catalog."""
     pass
 

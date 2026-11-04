@@ -137,7 +137,7 @@ Traditional model adaptation techniques (e.g., gradient-based fine-tuning, stand
 
 ## API Contracts & Endpoints
 
-All endpoints reside under `/api/v1` and require Bearer token authentication (`Authorization: Bearer <WEIGHTFORGE_AUTH_TOKEN>`). Default development token: `valid-secret-key`. The live, always-current API reference is `/docs` on the running server (or `frontend/openapi.json`).
+All endpoints reside under `/api/v1` and require Bearer token authentication (`Authorization: Bearer <token>`). The engine generates a token on first run, stores it at `<data dir>/auth-token`, and prints it at startup. The live API reference is `/docs` on the running server (or `frontend/openapi.json`); use its Authorize button to enter the token.
 
 | Domain | Method | Endpoint | Description |
 |---|---|---|---|
@@ -188,7 +188,9 @@ Models can only be loaded from `<data dir>/models` and the folders listed in `WE
 .venv\Scripts\weightforge serve    # API only, bound to 127.0.0.1:8000
 ```
 The UI deliberately avoids Vite's default port 5173. Change it with `WEIGHTFORGE_UI_PORT`.
-API requests need `Authorization: Bearer <token>` (dev default `valid-secret-key`, replaced by a generated token in Slice 0.4).
+Enter the token printed by the engine into the workbench connection form. The UI verifies it and keeps it in `sessionStorage` for that tab; Disconnect clears it. An optional `WEIGHTFORGE_AUTH_TOKEN` override must be at least 32 ASCII characters without whitespace.
+
+The CLI binds to loopback by default. A non-loopback bind requires an explicit `--allow-remote` flag. API bodies are capped at 2 MiB by default (`WEIGHTFORGE_MAX_REQUEST_BODY_BYTES`); `WEIGHTFORGE_REQUEST_BODY_LIMITS` can set smaller caps by URL path. Domain errors include a request ID, also returned as `X-Request-ID`. See [the input-surface inventory](docs/security/surfaces.md).
 
 ---
 
@@ -199,6 +201,8 @@ API requests need `Authorization: Bearer <token>` (dev default `valid-secret-key
 .venv\Scripts\python -m pytest -m empirical   # T2: real-model demonstrations, writes reports/empirical/*.json
 npm --prefix frontend run typecheck           # strict TypeScript
 npm --prefix frontend run build               # typecheck + production build
+npm --prefix frontend exec -- playwright install chromium  # once, for browser tests
+npm --prefix frontend run test:e2e             # real API + browser token-flow tests
 ```
 After any API change, regenerate the frontend types: `weightforge openapi && npm --prefix frontend run gen:api`.
 Testing tiers and rules are defined in [ROADMAP.md](ROADMAP.md) (Core definitions).

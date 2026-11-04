@@ -1,10 +1,12 @@
 import json
 from typing import Any, Dict, Optional
-from backend.src.orchestrator.db_models import SessionRecord
+
+from backend.src.core.errors import BudgetExceeded
 from backend.src.core.singletons import singleton
+from backend.src.orchestrator.db_models import SessionRecord
 
 
-class BudgetExceededError(Exception):
+class BudgetExceededError(BudgetExceeded):
     """Raised when agent tool call or token budget is depleted."""
     pass
 

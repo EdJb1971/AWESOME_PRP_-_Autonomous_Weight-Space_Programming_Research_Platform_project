@@ -3,10 +3,13 @@ import datetime
 import hashlib
 import logging
 from typing import Dict, Optional, Tuple
+
 import torch
+
+from backend.src.core.errors import Invalid, NotFound
+from backend.src.core.singletons import singleton
 from backend.src.hardware.tensor_loader import get_tensor_loader
 from backend.src.transforms.manifest_validator import VerificationReport
-from backend.src.core.singletons import singleton
 
 logger = logging.getLogger(__name__)
 
@@ -70,11 +73,11 @@ class RollbackManager:
 
     async def rollback_to_baseline(self, model_id: str, patch_id: str) -> VerificationReport:
         if patch_id not in self._patch_backups:
-            raise KeyError(f"Patch ID '{patch_id}' not found in active rollback state")
+            raise NotFound(f"Patch ID '{patch_id}' not found in active rollback state")
 
         target_model, target_layer, backup_tensor, prior_hash = self._patch_backups[patch_id]
         if target_model != model_id:
-            raise ValueError(f"Patch '{patch_id}' belongs to model '{target_model}', not '{model_id}'")
+            raise Invalid(f"Patch '{patch_id}' belongs to model '{target_model}', not '{model_id}'")
 
         lock = self.get_layer_lock(model_id, target_layer)
         async with lock:

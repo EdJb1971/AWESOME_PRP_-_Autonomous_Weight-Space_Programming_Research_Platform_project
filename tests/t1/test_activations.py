@@ -8,7 +8,7 @@ from backend.src.activations.tracer import SimpleTransformerStub, ResidualStream
 from backend.src.activations.causal_patcher import CausalInterventionEngine, CausalInterventionSpec, get_causal_intervention_engine
 
 client = TestClient(app)
-AUTH_HEADERS = {"Authorization": "Bearer valid-secret-key"}
+AUTH_HEADERS = {"Authorization": "Bearer test-only-token-00000000000000000000000000000000"}
 
 
 def test_trace_activations_endpoint():

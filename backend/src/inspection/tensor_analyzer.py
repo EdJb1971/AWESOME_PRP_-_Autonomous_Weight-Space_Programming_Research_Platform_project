@@ -1,9 +1,11 @@
 import torch
+
+from backend.src.core.errors import Invalid
+from backend.src.core.singletons import singleton
 from backend.src.hardware.memory_guard import get_memory_guard
 from backend.src.hardware.schemas import TensorSpectralSummary
 from backend.src.hardware.tensor_loader import get_tensor_loader
 from backend.src.inspection.summary_generator import get_summary_generator
-from backend.src.core.singletons import singleton
 
 
 class UniversalTensorAnalyzer:
@@ -21,7 +23,7 @@ class UniversalTensorAnalyzer:
         tensor_f = tensor.float()
         total_elements = tensor_f.numel()
         if total_elements == 0:
-            raise ValueError(f"Tensor '{tensor_name}' contains zero elements")
+            raise Invalid(f"Tensor '{tensor_name}' contains zero elements")
 
         shape = list(tensor_f.shape)
         sparsity_ratio = float((torch.abs(tensor_f) < 1e-7).sum().item()) / total_elements

@@ -15,7 +15,7 @@ from backend.src.transforms.rollback_manager import get_rollback_manager
 from backend.src.transforms.transform_engine import get_weight_transform_engine
 
 client = TestClient(app)
-AUTH_HEADERS = {"Authorization": "Bearer valid-secret-key"}
+AUTH_HEADERS = {"Authorization": "Bearer test-only-token-00000000000000000000000000000000"}
 
 
 @pytest.fixture

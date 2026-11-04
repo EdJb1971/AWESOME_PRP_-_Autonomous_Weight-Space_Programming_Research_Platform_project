@@ -6,7 +6,7 @@ from backend.src.catalog.catalog_service import get_catalog_service
 from backend.src.catalog.catalog_models import CatalogRegistrationRequest
 
 client = TestClient(app)
-AUTH_HEADERS = {'Authorization': 'Bearer valid-secret-key'}
+AUTH_HEADERS = {'Authorization': 'Bearer test-only-token-00000000000000000000000000000000'}
 
 @pytest.mark.asyncio
 async def test_catalog_registration_and_search():
@@ -129,4 +129,4 @@ async def test_nonexistent_session_registration_rejected():
         'hypothesis': 'No session test',
     }
     resp = client.post('/api/v1/catalog/register', json=reg_payload, headers=AUTH_HEADERS)
-    assert resp.status_code == 400
+    assert resp.status_code == 404

@@ -10,7 +10,7 @@ from backend.src.benchmarks.control_evaluator import get_control_evaluator
 from backend.src.orchestrator.lineage_tracker import get_lineage_tracker
 
 client = TestClient(app)
-AUTH_HEADERS = {"Authorization": "Bearer valid-secret-key"}
+AUTH_HEADERS = {"Authorization": "Bearer test-only-token-00000000000000000000000000000000"}
 
 
 @pytest.fixture

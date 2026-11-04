@@ -10,11 +10,11 @@
 
 > **Last updated:** 2026-11-04 · **Phase:** 0 (Foundation → M1 "It runs")
 >
-> **Done:** 0.1 Packaging & config · 0.2 Honest test harness · 0.3 Frontend scaffold & typed client
+> **Done:** 0.1 Packaging & config · 0.2 Honest test harness · 0.3 Frontend scaffold & typed client · 0.4 Cross-cutting API hygiene
 >
-> **Next:** **0.4 Cross-cutting API hygiene.** One `Depends` auth, a generated token, a domain exception hierarchy with one error handler, request size limits, and a UI token prompt. Then 0.5 (CI) and 0.6 (stop the lies), which completes M1.
+> **Next:** **0.5 CI pipeline.** Automate backend, browser and frontend checks, contract drift, and dependency scanning. Then 0.6 (stop the lies), which completes M1.
 >
-> **State of the build:** T1 suite 65 passed / 1 skipped. `weightforge dev` runs the API and UI (port 5280). The frontend type-checks and builds. Simulated features are still live until 0.6: see [AGENTS.md §5](AGENTS.md).
+> **State of the build:** T1 suite 206 passed / 1 skipped; 3 real-API browser tests. `weightforge dev` runs the API and UI (port 5280), with a token connection form. The frontend type-checks and builds. Simulated features are still live until 0.6: see [AGENTS.md §5](AGENTS.md).
 >
 > Update this block at the end of every slice. Conventions and gotchas for whoever picks this up: [AGENTS.md](AGENTS.md).
 
@@ -30,6 +30,10 @@
 4. turn a confirmed hypothesis into a precise weight edit,
 5. prove that the edit does what it claims, and nothing else, against honest controls with statistics,
 6. and publish it as a **reproducible artifact**: anyone with the same base model can re-apply it and get **bit-identical weights** on any machine, plus **statistically equivalent results** (exactly equal on the same machine). See *Reproducibility guarantee levels* below.
+
+### Research anchor
+
+This project is motivated by [Sparks of Weight-Space Programming](https://rikiyat.github.io/blog/weight-space-programming/) (2026-11-02). The authors report both successful targeted repairs and negative results. WeightForge should make such claims independently testable: record the agent's evidence access and feedback budget, preserve unsuccessful trials, and measure held-out effects and side effects. The additions in 3.2 and 6.2 make those experimental conditions explicit; they are planned work, not current capabilities.
 
 ### What "world-class" means here
 
@@ -174,10 +178,11 @@ Goal: a clean checkout installs, runs and tests in one command each, and every e
 - **Done when:** `npm run dev` shows the workbench, styled, with the telemetry badge live from the backend. `tsc --noEmit` and `vite build` pass.
 - **Fixes:** S6 (transport), the missing entry point and config.
 
-### - [ ] 0.4 Cross-cutting API hygiene (S)
+### - [x] 0.4 Cross-cutting API hygiene (S) ✅ 2026-11-04
+- **As built:** shared OpenAPI bearer dependency on all six routers; atomically published persistent random token (optional validated env override), printed at application startup; domain errors raised in services and mapped once, with generated error schemas; unexpected bugs return generic 500. Server-generated request IDs and JSON request logs omit credentials, query strings and exception messages; CLI disables Uvicorn's duplicate access log. The global cap checks actual bytes before dispatch, with smaller per-path caps. Current bounded JSON bodies are buffered; future uploads must add streamed-to-disk ingestion. The UI verifies tokens, uses tab session storage, disconnects cleanly and handles expiry. Added the security surface inventory and real-API Playwright tests. Local checks are recorded in ARCHITECTURE; hosted CI and PR checks are introduced by 0.5, so no hosted-CI result is claimed here.
 - **Scope**
   - One `require_token` dependency used via `Depends` on every router, so it shows up in OpenAPI security.
-  - Generate a random token on first run, store it in the data dir and print it at startup. Delete `"valid-secret-key"` everywhere.
+  - Generate a random token on first run, store it in the data dir and print it at startup. Delete the hardcoded development secret everywhere.
   - Bind to `127.0.0.1` by default. Binding to anything else needs an explicit `--allow-remote` flag and prints a warning.
   - A global request-body size limit middleware (settings-driven), plus per-endpoint caps for later upload endpoints to plug into.
   - A domain exception hierarchy (`NotFound`, `Conflict`, `Invalid`, `BudgetExceeded`, `NotImplemented`) with **one** exception handler mapping to HTTP codes. Delete the per-router `try/except` ladders.
@@ -188,6 +193,7 @@ Goal: a clean checkout installs, runs and tests in one command each, and every e
 
 ### - [ ] 0.5 CI pipeline (S)
 - **Scope**
+  - Wire the token-flow Playwright suite into PR checks. Resolve the existing backend lint backlog before enabling the gate. Review the three moderate development-tool dependency findings reported by `npm audit` on 2026-11-04 (`minimatch` through `@redocly/openapi-core` and `openapi-typescript`); validate a compatible fix without downgrading generated contracts blindly.
   - **PR workflow:** GitHub Actions running ruff, mypy (strict on `backend/src/core`), the T1 pytest suite, `tsc`, `vite build`, an OpenAPI-drift check that fails if the generated client is stale, and a dependency vulnerability scan (`pip-audit`, `npm audit`).
   - **Nightly workflow:** the T2 empirical suite (self-hosted or GPU runner, with cached models). It publishes `reports/empirical/` and auto-opens an issue when a measurement leaves its tolerance band.
 - **Done when:** every PR gets a green or red signal in under 10 minutes, and the nightly report renders as a table showing each measurement against its band.
@@ -368,6 +374,7 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
 
 ### - [ ] 3.2 Evaluation engine (L)
 - **Scope**
+  - Record the exact generation settings and stopping rules, prompt format, tokenizer revision, sample counts and completion/token-limit rates. Report failure-mode repair separately from broader task gains. Account for actual forward invocations, examples/sequences and generated tokens, rather than treating every tool call as an equal unit of evaluation access.
   - Run a model *state* on a dataset split with batching. Metrics: accuracy (exact match or multiple choice), mean target log-prob, logit difference, and perplexity for LM slices.
   - Each result records `(state_hash, dataset_hash, split, seed, code_version, metrics, per-example scores)`. Results are cached by that key.
 - **Done when**
@@ -492,6 +499,7 @@ By now the UI works end to end, because each slice added minimal wiring. This ph
 
 ### - [ ] 6.2 Budgets & approvals, done right (S)
 - **Scope**
+  - Add explicit experimental evidence policies (weights-only, attention-only, activation access, or output access) and enforce them at tool dispatch. Record policy and feedback budgets in provenance, and distinguish one-shot edits from iterative search. Test that disallowed forward passes and exhausted evaluation budgets cannot be bypassed through another tool.
   - The budget (calls, tokens, wall-clock, GPU-seconds) is **reserved atomically before** any side effect, and settled after.
   - Mutating tools (`apply_patch`, `final_evaluation`, `register_catalog`) can require **human approval**. The policy is configurable per session.
   - Sessions have real states: `active`, `paused`, `completed` and `aborted`.

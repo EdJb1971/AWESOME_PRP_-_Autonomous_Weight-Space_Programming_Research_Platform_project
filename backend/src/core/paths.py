@@ -1,12 +1,15 @@
 """The single gate for every filesystem path that comes from outside the process."""
 import os
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Optional, Sequence, Union
+from typing import Union
+
+from backend.src.core.errors import Invalid, NotFound
 
 PathLike = Union[str, "os.PathLike[str]"]
 
 
-class PathNotAllowedError(ValueError):
+class PathNotAllowedError(Invalid):
     """Raised when a path is malformed or resolves outside the permitted roots."""
 
 
@@ -18,7 +21,7 @@ def safe_path(
     raw: PathLike,
     roots: Sequence[Path],
     *,
-    base: Optional[Path] = None,
+    base: Path | None = None,
     must_exist: bool = True,
 ) -> Path:
     """Resolve ``raw`` and return it only if it lies inside one of ``roots``.
@@ -51,5 +54,5 @@ def safe_path(
     if not any(_within(resolved, r) for r in resolved_roots):
         raise PathNotAllowedError(f"Path '{text}' is outside permitted directories")
     if must_exist and not resolved.exists():
-        raise FileNotFoundError(f"Path not found: {resolved}")
+        raise NotFound(f"Path not found: {resolved}")
     return resolved

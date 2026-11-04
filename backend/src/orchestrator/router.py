@@ -1,10 +1,10 @@
 import datetime
-import logging
-import secrets
 import uuid
-from typing import Optional
-from backend.src.config import get_settings
-from fastapi import APIRouter, HTTPException, Header, status
+
+from fastapi import APIRouter, Depends
+
+from backend.src.core.auth import require_token
+from backend.src.core.errors import ERROR_RESPONSES, NotFound
 from backend.src.orchestrator.agent_protocol import (
     CreateSessionRequest,
     CreateSessionResponse,
@@ -12,97 +12,47 @@ from backend.src.orchestrator.agent_protocol import (
     ToolCallResponse,
     get_agent_protocol,
 )
-from backend.src.orchestrator.budget_manager import BudgetExceededError
 from backend.src.orchestrator.lineage_tracker import ExperimentLineageResponse, get_lineage_tracker
 
-logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/api/v1", tags=["Agent Orchestrator & Lineage"])
-
-
-def verify_bearer_token(authorization: Optional[str] = Header(None)) -> str:
-    if not authorization:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing Authorization header. Bearer token required.",
-        )
-    if not authorization.startswith("Bearer "):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid Authorization header format. Expected 'Bearer <token>'.",
-        )
-    token = authorization[len("Bearer "):].strip()
-    if not token:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Empty bearer token provided.",
-        )
-    configured_secret = get_settings().auth_token
-    if not secrets.compare_digest(token, configured_secret):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid bearer token.",
-        )
-    return token
+router = APIRouter(
+    prefix="/api/v1",
+    tags=["Agent Orchestrator & Lineage"],
+    dependencies=[Depends(require_token)],
+    responses=ERROR_RESPONSES,
+)
 
 
 @router.post("/agent/session", response_model=CreateSessionResponse)
-async def create_agent_session(
-    req: CreateSessionRequest,
-    authorization: Optional[str] = Header(None),
-):
-    verify_bearer_token(authorization)
+async def create_agent_session(req: CreateSessionRequest):
     tracker = get_lineage_tracker()
     session_id = f"sess-{uuid.uuid4().hex[:8]}"
-    try:
-        session = await tracker.create_session(
-            session_id=session_id,
-            hypothesis=req.hypothesis,
-            model_id=req.model_id,
-            max_tool_calls=req.max_tool_calls,
-            max_token_budget=req.max_token_budget,
-        )
-        return CreateSessionResponse(
-            session_id=session.session_id,
-            status=session.status or "active",
-            remaining_calls=session.max_tool_calls,
-            created_at=session.created_at.isoformat() if session.created_at else datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        )
-    except Exception as exc:
-        logger.error("Failed creating agent session: %s", exc, exc_info=True)
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    session = await tracker.create_session(
+        session_id=session_id,
+        hypothesis=req.hypothesis,
+        model_id=req.model_id,
+        max_tool_calls=req.max_tool_calls,
+        max_token_budget=req.max_token_budget,
+    )
+    return CreateSessionResponse(
+        session_id=session.session_id,
+        status=session.status or "active",
+        remaining_calls=session.max_tool_calls,
+        created_at=session.created_at.isoformat()
+        if session.created_at
+        else datetime.datetime.now(datetime.UTC).isoformat(),
+    )
 
 
 @router.post("/agent/tool_call", response_model=ToolCallResponse)
-async def execute_agent_tool_call(
-    req: ToolCallRequest,
-    authorization: Optional[str] = Header(None),
-):
-    verify_bearer_token(authorization)
+async def execute_agent_tool_call(req: ToolCallRequest):
     orchestrator = get_agent_protocol()
-    try:
-        return await orchestrator.handle_tool_call(req)
-    except KeyError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-    except BudgetExceededError as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-    except Exception as exc:
-        logger.error("Agent tool execution error: %s", exc, exc_info=True)
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    return await orchestrator.handle_tool_call(req)
 
 
 @router.get("/experiments/{session_id}/lineage", response_model=ExperimentLineageResponse)
-async def get_session_lineage(
-    session_id: str,
-    authorization: Optional[str] = Header(None),
-):
-    verify_bearer_token(authorization)
+async def get_session_lineage(session_id: str):
     tracker = get_lineage_tracker()
     lineage = await tracker.get_experiment_lineage(session_id)
     if not lineage:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Experiment lineage for session '{session_id}' not found",
-        )
+        raise NotFound(f"Experiment lineage for session '{session_id}' not found")
     return lineage

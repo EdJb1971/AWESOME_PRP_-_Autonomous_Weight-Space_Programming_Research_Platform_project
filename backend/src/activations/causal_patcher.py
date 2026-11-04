@@ -1,19 +1,22 @@
 import uuid
 from typing import Any, List, Literal, Optional
+
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from pydantic import BaseModel, Field
+
 from backend.src.activations.hook_manager import get_hook_manager
 from backend.src.activations.tracer import (
+    SimpleTransformerStub,
     _get_model_device,
     encode_tokens_to_tensor,
     get_model_registry,
     tokenize_prompt,
-    SimpleTransformerStub,
 )
-from backend.src.hardware.memory_guard import get_memory_guard
+from backend.src.core.errors import Invalid, NotFound
 from backend.src.core.singletons import singleton
+from backend.src.hardware.memory_guard import get_memory_guard
 
 
 class CausalInterventionSpec(BaseModel):
@@ -60,9 +63,9 @@ class CausalInterventionEngine:
 
     async def patch_and_evaluate(self, spec: CausalInterventionSpec) -> CausalEffectReport:
         if not spec.base_prompt or not spec.base_prompt.strip():
-            raise ValueError("base_prompt cannot be empty")
+            raise Invalid("base_prompt cannot be empty")
         if not spec.target_layer or not spec.target_layer.strip():
-            raise ValueError("target_layer cannot be empty")
+            raise Invalid("target_layer cannot be empty")
 
         model = self._get_or_create_model(spec.model_id)
         intervention_id = f"intervene-{uuid.uuid4().hex}"
@@ -79,7 +82,7 @@ class CausalInterventionEngine:
         source_activation: Optional[torch.Tensor] = None
         if spec.intervention_type == "patch":
             if not spec.source_prompt:
-                raise ValueError("source_prompt is required when intervention_type is 'patch'")
+                raise Invalid("source_prompt is required when intervention_type is 'patch'")
             donor_session = f"donor-{uuid.uuid4().hex}"
             try:
                 self.hook_manager.register_recording_hook(donor_session, model, spec.target_layer)
@@ -89,7 +92,7 @@ class CausalInterventionEngine:
                     _ = model(source_inputs)
                 captured = self.hook_manager.get_captured_activations(donor_session)
                 if spec.target_layer not in captured:
-                    raise KeyError(f"Target layer '{spec.target_layer}' could not be hooked on source pass")
+                    raise NotFound(f"Target layer '{spec.target_layer}' could not be hooked on source pass")
                 source_activation = captured[spec.target_layer]
             finally:
                 self.hook_manager.remove_session_hooks(donor_session)

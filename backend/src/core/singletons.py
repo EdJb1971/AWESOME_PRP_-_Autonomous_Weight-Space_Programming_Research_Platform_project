@@ -5,11 +5,12 @@ builds the instance, later calls return it. ``reset_singletons()`` drops them al
 so tests (and future reload paths) get a fresh, consistent object graph.
 """
 import functools
-from typing import Callable, List, TypeVar
+from collections.abc import Callable
+from typing import TypeVar
 
 T = TypeVar("T")
 
-_registry: List[Callable[..., object]] = []
+_registry: list[Callable[..., object]] = []
 
 
 def singleton(factory: Callable[[], T]) -> Callable[[], T]:

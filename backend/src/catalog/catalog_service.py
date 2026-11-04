@@ -2,7 +2,9 @@ import datetime
 import logging
 import uuid
 from typing import Any, Dict, List, Optional
+
 from sqlalchemy import or_, select
+
 from backend.src.catalog.catalog_models import (
     CatalogEntriesResponse,
     CatalogEntryItem,
@@ -11,14 +13,15 @@ from backend.src.catalog.catalog_models import (
     CatalogRegistrationRequest,
     DuplicateCatalogEntryError,
 )
+from backend.src.core.errors import Invalid, NotFound
+from backend.src.core.singletons import singleton
 from backend.src.orchestrator.db_models import (
     LineageStepRecord,
     SessionRecord,
-    new_session,
     init_db,
+    new_session,
 )
 from backend.src.transforms.rollback_manager import get_rollback_manager
-from backend.src.core.singletons import singleton
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +67,7 @@ class CatalogService(ICatalogRegistry):
             )
             session = sess_res.scalar_one_or_none()
             if not session:
-                raise ValueError(
+                raise NotFound(
                     f"Session '{candidate.session_id}' not found. Cannot register unverified transformation."
                 )
 
@@ -124,18 +127,18 @@ class CatalogService(ICatalogRegistry):
                         }
 
             if not regression_matrix:
-                raise ValueError(
+                raise Invalid(
                     f"Patch '{candidate.patch_id}' has not been evaluated in benchmark harness. Missing regression matrix."
                 )
 
             if regression_matrix.get("regression_detected", False) is True:
-                raise ValueError(
+                raise Invalid(
                     f"Patch '{candidate.patch_id}' failed regression controls (regression_detected is True)."
                 )
 
             unmodified_baseline = regression_matrix.get("controls", {}).get("unmodified_baseline", baseline_score)
             if candidate_score < unmodified_baseline:
-                raise ValueError(
+                raise Invalid(
                     f"Patch '{candidate.patch_id}' failed regression gate: candidate score {candidate_score} is lower than baseline {unmodified_baseline}."
                 )
 

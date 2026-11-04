@@ -1,6 +1,8 @@
 import uuid
 from typing import Any, Dict, Literal, Optional
-from pydantic import BaseModel, Field
+
+from pydantic import BaseModel, Field, ValidationError
+
 from backend.src.activations.causal_patcher import (
     CausalInterventionSpec,
     get_causal_intervention_engine,
@@ -11,6 +13,8 @@ from backend.src.benchmarks.benchmark_runner import (
     get_benchmark_runner,
 )
 from backend.src.benchmarks.leakage_guard import get_leakage_guard
+from backend.src.core.errors import Invalid, NotFound
+from backend.src.core.singletons import singleton
 from backend.src.hardware.tensor_loader import get_tensor_loader
 from backend.src.inspection.model_loader import get_model_inspector
 from backend.src.inspection.tensor_analyzer import get_tensor_analyzer
@@ -19,7 +23,6 @@ from backend.src.orchestrator.lineage_tracker import get_lineage_tracker
 from backend.src.transforms.manifest_validator import PatchManifest
 from backend.src.transforms.rollback_manager import get_rollback_manager
 from backend.src.transforms.transform_engine import get_weight_transform_engine
-from backend.src.core.singletons import singleton
 
 
 class CreateSessionRequest(BaseModel):
@@ -73,7 +76,7 @@ class AgentProtocolOrchestrator:
     async def handle_tool_call(self, req: ToolCallRequest) -> ToolCallResponse:
         session = await self.tracker.get_session(req.session_id)
         if not session:
-            raise KeyError(f"Session '{req.session_id}' not found")
+            raise NotFound(f"Session '{req.session_id}' not found")
 
         # Preliminary check: compute expected invocation cost
         raw_args_tokens = self.budget_mgr.estimate_tokens_for_payload(req.tool_arguments)
@@ -88,6 +91,13 @@ class AgentProtocolOrchestrator:
         phase = "exploration"
 
         try:
+            required_keys = {
+                "inspect_tensor": ("tensor_name",),
+                "trace_activations": ("prompt", "target_layers"),
+                "rollback_patch": ("patch_id",),
+            }.get(req.tool_name, ())
+            if any(key not in req.tool_arguments for key in required_keys):
+                raise Invalid(f"Tool '{req.tool_name}' requires arguments: {', '.join(required_keys)}")
             if req.tool_name == "inspect_model":
                 phase = "inspection"
                 inspector = get_model_inspector()
@@ -144,7 +154,7 @@ class AgentProtocolOrchestrator:
                 raw_output = eval_res.model_dump()
 
             else:
-                raise ValueError(f"Unsupported tool '{req.tool_name}'")
+                raise Invalid(f"Unsupported tool '{req.tool_name}'")
 
             # Anti-contamination sanitization: never expose held-out labels to agent
             safe_output = self.leakage_guard.sanitize_agent_payload(raw_output)
@@ -198,7 +208,9 @@ class AgentProtocolOrchestrator:
                 tool_calls_used=session.tool_calls_used,
                 tokens_consumed=session.tokens_consumed,
             )
-            raise exc
+            if isinstance(exc, ValidationError):
+                raise Invalid("Invalid tool arguments.") from exc
+            raise
 
 
 @singleton

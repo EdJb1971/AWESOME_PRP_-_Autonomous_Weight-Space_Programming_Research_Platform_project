@@ -1,7 +1,7 @@
-import secrets
-from typing import Optional
-from backend.src.config import get_settings
-from fastapi import APIRouter, HTTPException, Header, status
+from fastapi import APIRouter, Depends
+
+from backend.src.core.auth import require_token
+from backend.src.core.errors import ERROR_RESPONSES
 from backend.src.hardware.format_converter import get_format_adapter
 from backend.src.hardware.memory_guard import get_memory_guard
 from backend.src.hardware.schemas import (
@@ -16,80 +16,30 @@ from backend.src.hardware.schemas import (
 from backend.src.inspection.model_loader import get_model_inspector
 from backend.src.inspection.tensor_analyzer import get_tensor_analyzer
 
-router = APIRouter(prefix="/api/v1", tags=["Inspection & Hardware"])
-
-
-def verify_bearer_token(authorization: Optional[str] = Header(None)) -> str:
-    if not authorization:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing Authorization header. Bearer token required.",
-        )
-    if not authorization.startswith("Bearer "):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid Authorization header format. Expected 'Bearer <token>'.",
-        )
-    token = authorization[len("Bearer "):].strip()
-    if not token:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Empty bearer token provided.",
-        )
-    configured_secret = get_settings().auth_token
-    if not secrets.compare_digest(token, configured_secret):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid bearer token.",
-        )
-    return token
+router = APIRouter(
+    prefix="/api/v1", tags=["Inspection & Hardware"], dependencies=[Depends(require_token)], responses=ERROR_RESPONSES
+)
 
 
 @router.get("/system/resources", response_model=SystemResourceResponse)
-async def get_system_resources(authorization: Optional[str] = Header(None)):
-    verify_bearer_token(authorization)
-    try:
-        guard = get_memory_guard()
-        return guard.get_system_telemetry()
-    except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc))
+async def get_system_resources():
+    guard = get_memory_guard()
+    return guard.get_system_telemetry()
 
 
 @router.post("/models/inspect", response_model=ModelArchitectureManifest)
-async def inspect_model(req: InspectModelRequest, authorization: Optional[str] = Header(None)):
-    verify_bearer_token(authorization)
-    try:
-        inspector = get_model_inspector()
-        return await inspector.inspect_architecture(req.checkpoint_path)
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-    except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+async def inspect_model(req: InspectModelRequest):
+    inspector = get_model_inspector()
+    return await inspector.inspect_architecture(req.checkpoint_path)
 
 
 @router.post("/models/inspect/tensor", response_model=TensorSpectralSummary)
-async def inspect_tensor(req: InspectTensorRequest, authorization: Optional[str] = Header(None)):
-    verify_bearer_token(authorization)
-    try:
-        analyzer = get_tensor_analyzer()
-        return await analyzer.analyze_tensor(req.model_id, req.tensor_name, req.max_singular_values)
-    except KeyError as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-    except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+async def inspect_tensor(req: InspectTensorRequest):
+    analyzer = get_tensor_analyzer()
+    return await analyzer.analyze_tensor(req.model_id, req.tensor_name, req.max_singular_values)
 
 
 @router.post("/models/export", response_model=ExportResult)
-async def export_model(req: ExportSpec, authorization: Optional[str] = Header(None)):
-    verify_bearer_token(authorization)
-    try:
-        adapter = get_format_adapter()
-        return await adapter.export_checkpoint(req.model_id, req)
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-    except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+async def export_model(req: ExportSpec):
+    adapter = get_format_adapter()
+    return await adapter.export_checkpoint(req.model_id, req)

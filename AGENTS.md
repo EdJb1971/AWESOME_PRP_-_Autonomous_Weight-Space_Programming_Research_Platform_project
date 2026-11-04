@@ -23,10 +23,11 @@ npm install --prefix frontend
 
 .venv\Scripts\weightforge dev             # API :8000 (auto-reload) + UI http://127.0.0.1:5280
 .venv\Scripts\weightforge serve           # API only
-.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 65 passed, 1 skipped
+.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 206 passed, 1 skipped
 .venv\Scripts\python -m pytest -m empirical   # T2 demonstrations -> reports/empirical/*.json
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
+npm --prefix frontend run test:e2e       # 3 real-API browser tests; install Chromium once with Playwright
 .venv\Scripts\weightforge openapi && npm --prefix frontend run gen:api   # after ANY API change
 ```
 
@@ -59,7 +60,7 @@ Hard rules from the roadmap:
 - **Any externally supplied path** must go through `backend.src.core.paths.safe_path(raw, roots, base=..., must_exist=...)`. Checkpoint reads use `validate_checkpoint_path()`, which allows `data_dir/models` plus `allowed_model_dirs`, with relative paths resolved inside `models/`.
 - **Service objects:** define accessors as `@singleton def get_x() -> X: return X()` (`backend.src.core.singletons`). Never use module-level globals. `reset_singletons()` rebuilds everything, and tests rely on it.
 - **Database:** `get_engine()`, `new_session()` and `init_db()` from `orchestrator/db_models.py`. Engines are lazy, and SQLite uses `NullPool`. Never create engines at import time.
-- **Auth:** each router still has its own copied `verify_bearer_token`. Slice 0.4 replaces it with one `Depends`. Don't add a seventh copy; if you need it sooner, do 0.4.
+- **Auth:** every router uses `Depends(require_token)` from `core/auth.py`. Tokens are generated in `data_dir/auth-token` unless explicitly configured. Never add a default secret. Domain failures come from `core/errors.py`; one handler maps them to HTTP. Unexpected bugs remain 500.
 - **Taxonomy rule (decided in 0.2):** a sparse edit is DIRECT_WSP if it touches ≤5% of elements, with a minimum of one, so a single-coordinate edit is always direct. See `manifest_validator.categorize_transformation`.
 
 **Tests** (`tests/t1`, `tests/t2`, `tests/conftest.py`)
@@ -86,7 +87,6 @@ Until the listed slice lands, these exist only as scaffolding:
 | "Agent" | No LLM. A budgeted tool-dispatch endpoint. | 6.x |
 | Rollback | Restores the *original baseline* (wiping stacked patches), and its verification can't fail | 2.1 |
 | UI model | Hardcoded `wf-sample-model` and fake layers, so default tabs 404 | 1.3 |
-| Auth token | Hardcoded `valid-secret-key` (backend default and `client.ts`) | 0.4 |
 | Catalog "Register" button | Sends a `step_id`, so registration always fails | 4.2 |
 
 Full details are in ARCHITECTURE.md §3–§6.

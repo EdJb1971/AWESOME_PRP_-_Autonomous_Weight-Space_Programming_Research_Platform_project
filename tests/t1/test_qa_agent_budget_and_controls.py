@@ -7,7 +7,7 @@ from backend.src.benchmarks.control_evaluator import ComparativeControlEvaluator
 from backend.src.benchmarks.leakage_guard import BenchmarkLeakageGuard
 
 client = TestClient(app)
-AUTH_HEADERS = {"Authorization": "Bearer valid-secret-key"}
+AUTH_HEADERS = {"Authorization": "Bearer test-only-token-00000000000000000000000000000000"}
 
 @pytest.mark.asyncio
 async def test_session_budget_persistence_in_db():

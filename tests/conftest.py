@@ -30,7 +30,7 @@ def isolated_backend(tmp_path, monkeypatch):
     monkeypatch.setenv("WEIGHTFORGE_DATA_DIR", str(data_dir))
     monkeypatch.setenv("WEIGHTFORGE_DATABASE_URL", f"sqlite+aiosqlite:///{(data_dir / 'test.db').as_posix()}")
     monkeypatch.setenv("WEIGHTFORGE_ALLOWED_MODEL_DIRS", json.dumps([str(tmp_path)]))
-    monkeypatch.setenv("WEIGHTFORGE_AUTH_TOKEN", "valid-secret-key")
+    monkeypatch.setenv("WEIGHTFORGE_AUTH_TOKEN", "test-only-token-00000000000000000000000000000000")
     monkeypatch.setenv("WEIGHTFORGE_DEVICE", "cpu")
     reset_singletons()
     yield data_dir

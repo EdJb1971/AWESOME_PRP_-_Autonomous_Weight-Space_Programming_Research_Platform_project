@@ -36,11 +36,27 @@ export type CatalogRegistrationRequest = Schemas["CatalogRegistrationRequest"];
 export type CatalogRegistrationResponse = Schemas["CatalogRegistrationResponse"];
 export type CatalogRecord = Schemas["CatalogRecord"];
 
-// Replaced by the token prompt in Slice 0.4.
-let authToken = "valid-secret-key";
+const TOKEN_KEY = "weightforge.authToken";
+export const AUTH_REQUIRED_EVENT = "weightforge:auth-required";
+
+function storedToken(): string {
+  try {
+    return sessionStorage.getItem(TOKEN_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+let authToken = storedToken();
 
 export function setAuthToken(token: string) {
   authToken = token;
+  try {
+    if (token) sessionStorage.setItem(TOKEN_KEY, token);
+    else sessionStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Browsers that disable storage can still connect for the current page load.
+  }
 }
 
 export function getAuthToken(): string {
@@ -49,8 +65,15 @@ export function getAuthToken(): string {
 
 const authMiddleware: Middleware = {
   onRequest({ request }) {
-    request.headers.set("Authorization", `Bearer ${authToken}`);
+    if (authToken) request.headers.set("Authorization", `Bearer ${authToken}`);
     return request;
+  },
+  onResponse({ request, response }) {
+    if (response.status === 401 && request.headers.get("Authorization") === `Bearer ${authToken}`) {
+      setAuthToken("");
+      window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT));
+    }
+    return response;
   },
 };
 

@@ -11,7 +11,7 @@ from backend.src.hardware.schemas import ExportSpec
 from backend.src.hardware.format_converter import ModelFormatAdapter
 
 client = TestClient(app)
-AUTH_HEADERS = {"Authorization": "Bearer valid-secret-key"}
+AUTH_HEADERS = {"Authorization": "Bearer test-only-token-00000000000000000000000000000000"}
 
 
 @pytest.fixture

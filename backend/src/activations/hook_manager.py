@@ -1,9 +1,12 @@
 import logging
 from typing import Any, Callable, Dict, List, Optional
+
 import torch
 import torch.nn as nn
-from backend.src.hardware.memory_guard import get_memory_guard
+
+from backend.src.core.errors import NotFound
 from backend.src.core.singletons import singleton
+from backend.src.hardware.memory_guard import get_memory_guard
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +56,7 @@ class ActivationHookManager:
     ) -> HookHandle:
         target_module = self._resolve_module(model, layer_name)
         if target_module is None:
-            raise KeyError(f"Target layer '{layer_name}' not found in module hierarchy")
+            raise NotFound(f"Target layer '{layer_name}' not found in module hierarchy")
 
         if session_id not in self._captured_activations:
             self._captured_activations[session_id] = {}
@@ -82,7 +85,7 @@ class ActivationHookManager:
     ) -> HookHandle:
         target_module = self._resolve_module(model, layer_name)
         if target_module is None:
-            raise KeyError(f"Target layer '{layer_name}' not found in module hierarchy")
+            raise NotFound(f"Target layer '{layer_name}' not found in module hierarchy")
 
         def _hook_fn(module: nn.Module, inputs: Any, output: Any):
             if isinstance(output, torch.Tensor):

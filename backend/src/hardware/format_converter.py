@@ -1,20 +1,23 @@
 import json
-from pathlib import Path
 import re
+from pathlib import Path
 from typing import Optional
+
 import torch
+
 from backend.src.config import get_settings
+from backend.src.core.errors import Invalid, NotFound
 from backend.src.core.paths import safe_path
+from backend.src.core.singletons import singleton
 from backend.src.hardware.schemas import ExportResult, ExportSpec
 from backend.src.hardware.tensor_loader import get_tensor_loader
-from backend.src.core.singletons import singleton
 
 SAFE_MODEL_ID_REGEX = re.compile(r"^[a-zA-Z0-9_\-]+$")
 
 
 def validate_model_id(model_id: str) -> str:
     if not model_id or not SAFE_MODEL_ID_REGEX.match(model_id):
-        raise ValueError(
+        raise Invalid(
             f"Invalid model_id '{model_id}'. Only alphanumeric characters, hyphens, and underscores are allowed."
         )
     return model_id
@@ -32,11 +35,11 @@ class ModelFormatAdapter:
         loader = get_tensor_loader()
         tensor_keys = loader.get_all_tensor_names(model_id)
         if not tensor_keys:
-            raise ValueError(f"Model '{model_id}' is not loaded or registered for export")
+            raise NotFound(f"Model '{model_id}' is not loaded or registered for export")
 
         target_format = format_spec.target_format.lower()
         if target_format not in ["gguf", "ollama"]:
-            raise ValueError(f"Unsupported format '{target_format}'. Allowed: ['gguf', 'ollama']")
+            raise Invalid(f"Unsupported format '{target_format}'. Allowed: ['gguf', 'ollama']")
 
         dest_dir = safe_path(model_id, [self.export_dir], base=self.export_dir, must_exist=False)
 

@@ -4,10 +4,10 @@ Every tunable value is read here, from environment variables prefixed with
 ``WEIGHTFORGE_`` (or a ``.env`` file). No other module reads ``os.environ``.
 All files the backend writes (database, exports, caches) live under ``data_dir``.
 """
-from pathlib import Path
-from typing import List, Optional
 
-from pydantic import Field
+from pathlib import Path
+
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from backend.src.core.singletons import singleton
@@ -26,26 +26,48 @@ class Settings(BaseSettings):
     )
 
     data_dir: Path = Field(default_factory=_default_data_dir, description="Root for all files the backend writes")
-    database_url: Optional[str] = Field(None, description="SQLAlchemy async URL; defaults to SQLite inside data_dir")
-    allowed_model_dirs: List[Path] = Field(
+    database_url: str | None = Field(None, description="SQLAlchemy async URL; defaults to SQLite inside data_dir")
+    allowed_model_dirs: list[Path] = Field(
         default_factory=list, description="Extra directories checkpoints may be read from (JSON list in env)"
     )
 
     host: str = Field("127.0.0.1", description="API bind address")
     port: int = Field(8000, description="API port")
-    ui_port: int = Field(5280, description="Workbench dev-server port (`weightforge dev`); not Vite's 5173, to avoid clashes")
-    # Replaced by a generated per-install token in Slice 0.4.
-    auth_token: str = Field("valid-secret-key", description="Bearer token required by every API route")
-    cors_origins: List[str] = Field(
+    ui_port: int = Field(
+        5280, description="Workbench dev-server port (`weightforge dev`); not Vite's 5173, to avoid clashes"
+    )
+    auth_token: str | None = Field(
+        None,
+        min_length=32,
+        max_length=4096,
+        description="Optional bearer override; otherwise generated in data_dir/auth-token",
+    )
+    max_request_body_bytes: int = Field(2 * 1024 * 1024, ge=1, description="Global request body cap")
+    request_body_limits: dict[str, int] = Field(default_factory=dict, description="Smaller per-path body caps in bytes")
+    cors_origins: list[str] = Field(
         default_factory=lambda: [
             "http://localhost:5280",
             "http://127.0.0.1:5280",
         ]
     )
 
-    device: Optional[str] = Field(None, description="Preferred torch device (cuda:0, mps, cpu); auto-detected if unset")
+    device: str | None = Field(None, description="Preferred torch device (cuda:0, mps, cpu); auto-detected if unset")
     max_vram_mb: float = Field(7680.0, description="VRAM ceiling in MB")
     max_ram_mb: float = Field(15360.0, description="Host RAM ceiling in MB")
+
+    @field_validator("auth_token")
+    @classmethod
+    def validate_token(cls, value: str | None) -> str | None:
+        if value is not None and (not value.isascii() or any(c.isspace() for c in value)):
+            raise ValueError("Auth token must be ASCII without whitespace")
+        return value
+
+    @field_validator("request_body_limits")
+    @classmethod
+    def validate_body_limits(cls, value: dict[str, int]) -> dict[str, int]:
+        if any(not path.startswith("/") or cap < 1 for path, cap in value.items()):
+            raise ValueError("Body limits require absolute URL paths and positive byte caps")
+        return value
 
     @property
     def models_dir(self) -> Path:

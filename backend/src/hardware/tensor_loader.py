@@ -2,12 +2,15 @@ import hashlib
 import json
 from pathlib import Path
 from typing import Dict, List, Optional
+
 import torch
 from safetensors import safe_open
+
 from backend.src.config import get_settings
+from backend.src.core.errors import NotFound
 from backend.src.core.paths import safe_path
-from backend.src.hardware.schemas import LayerInfo, ModelArchitectureManifest
 from backend.src.core.singletons import singleton
+from backend.src.hardware.schemas import LayerInfo, ModelArchitectureManifest
 
 
 def get_allowed_storage_roots() -> List[Path]:
@@ -130,10 +133,10 @@ class TensorLoader:
             return self._active_overrides[model_id][tensor_name].clone()
 
         if model_id not in self._registered_models:
-            raise KeyError(f"Model '{model_id}' is not registered in loader")
+            raise NotFound(f"Model '{model_id}' is not registered in loader")
         locations = self._registered_models[model_id]
         if tensor_name not in locations:
-            raise KeyError(f"Tensor '{tensor_name}' not found in model '{model_id}'")
+            raise NotFound(f"Tensor '{tensor_name}' not found in model '{model_id}'")
 
         fpath = locations[tensor_name]
         if fpath.name.endswith(".safetensors"):
