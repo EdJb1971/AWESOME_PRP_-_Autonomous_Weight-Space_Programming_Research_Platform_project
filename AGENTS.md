@@ -23,7 +23,7 @@ npm install --prefix frontend
 
 .venv\Scripts\weightforge dev             # API :8000 (auto-reload) + UI http://127.0.0.1:5280
 .venv\Scripts\weightforge serve           # API only
-.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 359 passed, 3 skipped
+.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 405 passed, 4 skipped
 .venv\Scripts\python -m pytest -m empirical   # T2 demonstrations -> reports/empirical/*.json
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
@@ -57,7 +57,7 @@ Hard rules from the roadmap:
 - **T1 tests gate merges and must be deterministic** (toy or tiny models, no network). Pretrained-model behaviour is **T2**: it's recorded, never asserted as a hard gate.
 - **Exact status codes in tests.** Never `in (400, 404, 422)`.
 
-## 4. Codebase conventions (after Slice 1.4)
+## 4. Codebase conventions (after Slice 1.5)
 
 **Backend** (`weightforge/`; renamed from `backend.src` in Slice 1.1)
 - **Configuration:** only via `weightforge.config.get_settings()` (`WEIGHTFORGE_*` env vars or `.env`). No `os.environ` anywhere else.
@@ -72,6 +72,7 @@ Hard rules from the roadmap:
 **Tests** (`tests/t1`, `tests/t2`, `tests/conftest.py`)
 - `conftest.py` gives every test its own data dir and SQLite DB through env vars (which beat any `.env`), resets singletons, forces Hugging Face offline, and allows reading from the test's `tmp_path`.
 - Fixtures: `tiny_gpt2` (a 2-layer GPT-2 built locally from a config: `.path`, `.num_parameters`), `empirical_report(measurements, tolerance_band=, seeds=)` for T2, and `isolated_backend` (the data dir).
+- T1 mechanics use deterministic algorithms and one CPU thread; T2 may explicitly choose another count and records it.
 - Mark T2 tests with `pytestmark = pytest.mark.empirical`. They're excluded by default.
 - Network is blocked except loopback (`pytest-socket --allow-hosts`). Order is randomised (`pytest-randomly`), and the seed is printed in the header.
 
@@ -85,7 +86,7 @@ Hard rules from the roadmap:
 
 | Capability | Current behavior | Implemented in |
 |---|---|---|
-| Real-model tracing/interventions | Real per-token/batched traces, logit lens and verified snapshots run from Model Explorer; interventions remain 1.5. The separate opt-in toy lab remains labeled `toy_demo`. | 1.1–1.5 |
+| Real-model tracing/interventions | Real token traces/lens/cache and causal interventions/sweeps run from Model Explorer. Stacked weight undo/persistence and real benchmark controls remain Phase 2–3. The separate opt-in toy lab remains labeled `toy_demo`. | 1.1–1.5 |
 | Benchmarks | 501 at service and API/tool boundaries; synthetic scoring and controls deleted | 3.x |
 | GGUF/Ollama export | 501; placeholder writers and fake parity results deleted | 8.x |
 | Agent | Manual JSON tool dispatcher, no LLM. Budget side effects/races remain open. | 6.x |

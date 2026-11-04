@@ -17,7 +17,7 @@ from safetensors.torch import load_file, save_file
 from weightforge.config import get_settings
 from weightforge.core.errors import Invalid, NotFound, StateIntegrityError
 from weightforge.core.paths import safe_path
-from weightforge.core.provenance import source_provenance
+from weightforge.core.provenance import get_source_provenance
 from weightforge.runtime.checkpoints import read_json
 from weightforge.runtime.models import get_model_runtime
 from weightforge.runtime.structure import activation_tensor, encoded_prompt
@@ -101,6 +101,8 @@ def prepare_batch(handle, prompts: list[str]):
 
 
 def capture_forward(handle, ids, mask, names: list[str], *, limit=CAPTURE_LIMIT):
+    if any(module.training for module in handle.module.modules()):
+        raise Invalid("Research inference requires evaluation mode")
     points = handle.adapter.hook_points(handle.config)
     names = list(dict.fromkeys(names))
     if any(name not in points for name in names):
@@ -202,6 +204,39 @@ def _lens(handle, captured, lengths, top_k, actual_dtype):
     return layers
 
 
+def model_evidence(handle) -> dict:
+    if not hasattr(handle.tokenizer, "backend_tokenizer"):
+        raise Invalid("Trace provenance currently requires a fast tokenizer backend")
+    tokenizer_state = {
+        "backend": json.loads(handle.tokenizer.backend_tokenizer.to_str()),
+        "special_tokens": handle.tokenizer.special_tokens_map,
+        "padding_side": handle.tokenizer.padding_side,
+        "truncation_side": handle.tokenizer.truncation_side,
+    }
+    config_state = json.loads(handle.config.to_json_string())
+    for key in ("_name_or_path", "transformers_version"):
+        config_state.pop(key, None)
+    parameter = next(handle.module.parameters())
+    return {
+        "config_digest": hashlib.sha256(json.dumps(config_state, sort_keys=True).encode()).hexdigest(),
+        "tokenizer_digest": hashlib.sha256(
+            json.dumps(tokenizer_state, sort_keys=True, ensure_ascii=False).encode()
+        ).hexdigest(),
+        "environment": {
+            **get_source_provenance(),
+            "python": platform.python_version(),
+            "torch": torch.__version__,
+            "transformers": transformers.__version__,
+            "device": str(parameter.device),
+            "dtype": str(parameter.dtype),
+            "deterministic_algorithms": str(torch.are_deterministic_algorithms_enabled()),
+            "torch_initial_seed": str(torch.initial_seed()),
+            "batch_padding": "right",
+            "cpu_threads": str(torch.get_num_threads()),
+        },
+    }
+
+
 def trace_real_model(model_id: str, request: RealTraceRequest, *, capture_limit=CAPTURE_LIMIT) -> RealTraceResult:
     request = RealTraceRequest.model_validate(request)
     handle = get_model_runtime().get(model_id)
@@ -217,39 +252,14 @@ def trace_real_model(model_id: str, request: RealTraceRequest, *, capture_limit=
         points = handle.adapter.hook_points(handle.config)
         lens = _lens(handle, captured, lengths, request.top_k, logits.dtype) if request.include_logit_lens else []
         handle.verify_state()
-        if not hasattr(handle.tokenizer, "backend_tokenizer"):
-            raise Invalid("Trace provenance currently requires a fast tokenizer backend")
-        tokenizer_state = {
-            "backend": json.loads(handle.tokenizer.backend_tokenizer.to_str()),
-            "special_tokens": handle.tokenizer.special_tokens_map,
-            "padding_side": handle.tokenizer.padding_side,
-            "truncation_side": handle.tokenizer.truncation_side,
-        }
-        config_state = json.loads(handle.config.to_json_string())
-        for key in ("_name_or_path", "transformers_version"):
-            config_state.pop(key, None)
-        parameter = next(handle.module.parameters())
+        evidence = model_evidence(handle)
         result = RealTraceResult(
             trace_id=uuid.uuid4().hex,
             model_id=model_id,
             base_fingerprint=handle.base_fingerprint,
             state_id=handle.state_id,
             content_digest=digest,
-            config_digest=hashlib.sha256(json.dumps(config_state, sort_keys=True).encode()).hexdigest(),
-            tokenizer_digest=hashlib.sha256(
-                json.dumps(tokenizer_state, sort_keys=True, ensure_ascii=False).encode()
-            ).hexdigest(),
-            environment={
-                **source_provenance(),
-                "python": platform.python_version(),
-                "torch": torch.__version__,
-                "transformers": transformers.__version__,
-                "device": str(parameter.device),
-                "dtype": str(parameter.dtype),
-                "deterministic_algorithms": str(torch.are_deterministic_algorithms_enabled()),
-                "torch_initial_seed": str(torch.initial_seed()),
-                "batch_padding": "right",
-            },
+            **evidence,
             inputs=[
                 TraceInput(
                     token_ids=ids[i, :length].tolist(),

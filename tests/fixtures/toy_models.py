@@ -38,6 +38,8 @@ def analytic_gpt2(kind="identity"):
         attn_pdrop=0,
     )
     config._attn_implementation = "eager"
+    if kind == "localized":
+        config.activation_function = "relu"
     model = GPT2LMHeadModel(config).eval()
     with torch.no_grad():
         for parameter in model.parameters():
@@ -57,6 +59,12 @@ def analytic_gpt2(kind="identity"):
             attention = model.transformer.h[0].attn
             attention.c_attn.weight[:4, 16:20].copy_(torch.eye(4))
             attention.c_proj.weight[:4, :4].copy_(torch.eye(4))
+        elif kind == "localized":
+            # Only a clean token writes feature v, and only through block 1's MLP.
+            feature = torch.tensor([0.0, 0.0, 1.0, -1.0, 0.0, 0.0, 0.0, 0.0])
+            model.lm_head.weight[6].copy_(feature)
+            model.transformer.h[1].mlp.c_fc.weight[0, 0] = 1
+            model.transformer.h[1].mlp.c_proj.weight[0].copy_(feature)
         elif kind != "identity":
             raise ValueError(kind)
     return model

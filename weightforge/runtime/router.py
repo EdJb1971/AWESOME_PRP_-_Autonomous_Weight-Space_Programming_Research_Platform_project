@@ -1,5 +1,15 @@
 from fastapi import APIRouter, Depends
 
+from weightforge.activations.intervention_schemas import (
+    InterventionRequest,
+    InterventionResult,
+    SweepRequest,
+    SweepResult,
+    VectorInfo,
+    VectorRequest,
+)
+from weightforge.activations.intervention_vectors import load_direction
+from weightforge.activations.real_interventions import create_vector, intervene, sweep_interventions
 from weightforge.activations.real_tracer import (
     RealTraceRequest,
     RealTraceResult,
@@ -62,3 +72,26 @@ def trace_tokens(model_id: str, request: RealTraceRequest):
 @router.get("/{model_id}/traces/{trace_id}", response_model=RealTraceResult)
 def cached_trace(model_id: str, trace_id: str):
     return load_cached_activations(model_id, trace_id)[0]
+
+
+@router.post("/{model_id}/interventions", response_model=InterventionResult)
+def run_intervention(model_id: str, request: InterventionRequest):
+    return intervene(model_id, request)
+
+
+@router.post("/{model_id}/interventions/sweep", response_model=SweepResult)
+def run_sweep(model_id: str, request: SweepRequest):
+    return sweep_interventions(model_id, request)
+
+
+@router.post("/{model_id}/vectors", response_model=VectorInfo)
+def save_vector(model_id: str, request: VectorRequest):
+    return create_vector(model_id, request)
+
+
+@router.get("/{model_id}/vectors/{vector_id}", response_model=VectorInfo)
+def read_vector(model_id: str, vector_id: str):
+    handle = get_model_runtime().get(model_id)
+    with handle.lock:
+        handle.verify_state()
+        return load_direction(handle, vector_id)[0]

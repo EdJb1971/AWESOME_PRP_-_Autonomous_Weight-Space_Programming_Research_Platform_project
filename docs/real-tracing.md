@@ -17,7 +17,7 @@ environment (R2). Responses return bounded top-k token strings/logits per input 
 the full-vocabulary projection is not serialized into JSON.
 
 Each trace records base fingerprint, state ID, actual content digest, functional config/tokenizer
-digests, package/source version, dirty-worktree status, library versions, device/dtype, initial Torch
+digests, package/source version, source-snapshot dirty-worktree status, library versions, device/dtype, initial Torch
 seed and deterministic-algorithms setting. Parameters are verified before and after inference.
 Hooks are always removed. HF's automatic Qwen tokenizer dispatch was found to replace a declared
 generic WordLevel backend; runtime loading now respects explicitly declared generic fast tokenizers.

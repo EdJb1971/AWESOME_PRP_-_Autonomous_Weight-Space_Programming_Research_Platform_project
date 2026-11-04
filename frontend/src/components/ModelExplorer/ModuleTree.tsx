@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiClient, type ModelStructure, type RealTraceRequest } from "../../api/client";
 import { RealTraceView } from "./RealTraceView";
+import { InterventionControls } from "./InterventionControls";
 
 export function ModuleTree({ modelId, structure, selectedModule, onSelectModule }: {
   modelId: string; structure?: ModelStructure; selectedModule: string | null; onSelectModule: (path: string) => void;
@@ -34,5 +35,6 @@ export function ModuleTree({ modelId, structure, selectedModule, onSelectModule 
     </div>}
     {trace.error && <p role="alert" className="text-xs text-rose-300">{trace.error.message}</p>}
     {trace.data && <RealTraceView key={trace.data.trace_id} result={trace.data} />}
+    {hook && <details><summary className="cursor-pointer text-xs font-semibold">Activation interventions</summary><InterventionControls key={hook} modelId={modelId} hookPoint={hook} prompt={prompt.split("\n")[0] ?? ""} /></details>}
   </section>;
 }

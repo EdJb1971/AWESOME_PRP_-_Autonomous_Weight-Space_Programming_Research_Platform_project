@@ -46,6 +46,9 @@ class ModelInfo(BaseModel):
             "token_traces",
             "logit_lens",
             "activation_cache",
+            "real_interventions",
+            "steering_vectors",
+            "patching_sweeps",
         ]
     )
 

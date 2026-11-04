@@ -8,13 +8,13 @@
 
 ## Where we are
 
-> **Last updated:** 2026-11-05 · **Phase:** 1 (M1 foundation reached; starting one true model)
+> **Last updated:** 2026-11-05 · **Phase:** 2 (Phase 1 complete; starting trustworthy patch stacks)
 >
-> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache
+> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps
 >
-> **Next:** **1.5 Interventions done right.** Real reference ablations, aligned patching, directional steering, target-token metrics and layer/position sweeps.
+> **Next:** **2.1 Patch stack & real rollback.** Per-parameter undo/reset, realised-value replay payloads, incremental state/content verification and explicit verify endpoints.
 >
-> **State of the build:** local T1 359 passed / 3 Windows symlink skips; 8 real-API browser tests; lint/format, core typing, contracts, tooling and build green. Real runtime, live edits, ownership, batched token traces, logit lens and verified snapshots are implemented. [Hosted correctness](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41832257393) passed Windows/Linux, browser/contracts and audits. Four local pretrained/latency T2 demonstrations ran with no band violations; hosted previews explicitly record absent model caches. Main remains unchanged.
+> **State of the build:** local T1 405 passed / 4 Windows symlink skips; 8 real-API browser tests; lint/format, core typing, contracts, tooling, build and dependency audits green. Phase 1 now has one real model for inspection/editing/tracing/interventions, verified snapshots/directions and measured effect grids. [Hosted correctness](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41840240965) passed Windows/Linux, browser/contracts and audits. Six local T2 demonstrations ran with no declared-band violations; hosted previews explicitly record absent pretrained caches. [Phase 1 draft review](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/pull/1) covers the five slice commits over the honest-foundation branch. Main remains unchanged.
 >
 > Update this block at the end of every slice. Conventions and gotchas: [AGENTS.md](AGENTS.md).
 
@@ -245,7 +245,7 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
   - **T2:** GPT-2 small greedy generation matches reference `transformers` on 20 prompts (R2 on the same machine).
 - **Fixes:** S1 (foundation), §3.1 sharding / `.bin` reload bugs, the fake tokenizer.
 
-> **As built (1.1):** Package rename complete. HF’s meta materialization preserves non-persistent buffers; strict preflight also supports original GPT-2 naming/masks. Fingerprint records are advisory: every load rehashes actual values even when file metadata matches. Transformers minimum is now 5.22 for the verified loading API. Local T1 300 passed / 2 Windows symlink skips; 8 browser tests. The local pretrained GPT-2 comparison recorded 20/20 exact logits and greedy outputs (CPU R2). [Runtime/evidence details](docs/runtime.md), [slice branch](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/tree/slice-1.1-runtime), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41800897001). Main is unchanged.
+> **As built (1.1):** Package rename complete. HF’s meta materialization preserves non-persistent buffers; strict preflight also supports original GPT-2 naming/masks. Fingerprint records are advisory: every load rehashes actual values even when file metadata matches. Transformers minimum is now 5.22 for the verified loading API. Local T1 300 passed / 2 Windows symlink skips; 8 browser tests. The local pretrained GPT-2 comparison recorded 20/20 exact logits and greedy outputs (CPU R2). [Runtime/evidence details](docs/runtime.md), [draft review](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/pull/1), [slice branch](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/tree/slice-1.1-runtime), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41800897001). Main is unchanged.
 
 ### - [x] 1.2 Weights live in the model (M) ✅ 2026-11-04
 - **Scope**
@@ -258,7 +258,7 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
   - Re-registering a model starts from a clean baseline (digest verified).
 - **Fixes:** S1 (closed), D9.
 
-> **As built (1.2):** Runtime IDs share one module for forward passes, inspection and edits. Header-only IDs remain explicitly non-inference parameter containers, preserving lazy inspection. Baselines come from checkpoint files; writable storage is cloned, tied aliases share locks, and apply/restore read back live values. State/content records and hard integrity refusal are implemented with full scans; incremental verification and stacked undo remain 2.1. T1 314 passed / 2 Windows symlink skips; 8 real-API browser checks cover selection, edit and baseline restoration. Pretrained T2 re-run remains 20/20 exact logits/generations. [Details](docs/live-weights.md), [slice branch](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/tree/slice-1.2-live-weights), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41804510344).
+> **As built (1.2):** Runtime IDs share one module for forward passes, inspection and edits. Header-only IDs remain explicitly non-inference parameter containers, preserving lazy inspection. Baselines come from checkpoint files; writable storage is cloned, tied aliases share locks, and apply/restore read back live values. State/content records and hard integrity refusal are implemented with full scans; incremental verification and stacked undo remain 2.1. T1 314 passed / 2 Windows symlink skips; 8 real-API browser checks cover selection, edit and baseline restoration. Pretrained T2 re-run remains 20/20 exact logits/generations. [Details](docs/live-weights.md), [draft review](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/pull/1), [slice branch](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/tree/slice-1.2-live-weights), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41804510344).
 
 ### - [x] 1.3 Module tree vs. parameter list (S) ✅ 2026-11-05
 - **Scope**
@@ -270,7 +270,7 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
   - **T2:** the same flow on GPT-2 small (manual or nightly).
 - **Fixes:** S4, S6 (data side), the App.tsx hardcoded state.
 
-> **As built (1.3):** Separate module and parameter API tables, resolved owners/tied aliases and independent UI selections. A bounded real single-hook aggregate trace ships here to satisfy the module-trace smoke criterion; per-token/cache/lens remain 1.4. Local T1 334 passed / 2 Windows symlink skips; browser load→module trace→parameter inspect/edit/restore→unload has no 4xx. Pretrained GPT-2 records the corresponding API flow within status/ownership bands. [Details](docs/model-structure.md), [slice branch](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/tree/slice-1.3-model-structure), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41828898270) all green.
+> **As built (1.3):** Separate module and parameter API tables, resolved owners/tied aliases and independent UI selections. A bounded real single-hook aggregate trace ships here to satisfy the module-trace smoke criterion; per-token/cache/lens remain 1.4. Local T1 334 passed / 2 Windows symlink skips; browser load→module trace→parameter inspect/edit/restore→unload has no 4xx. Pretrained GPT-2 records the corresponding API flow within status/ownership bands. [Details](docs/model-structure.md), [draft review](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/pull/1), [slice branch](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/tree/slice-1.3-model-structure), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41828898270) all green.
 
 ### - [x] 1.4 Real activation tracing (M) ✅ 2026-11-05
 - **Scope**
@@ -287,9 +287,9 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
   - **T2:** for GPT-2 small, a set of 10 factual prompts records the layer at which the correct answer first enters the logit-lens top-5. The expectation band is "late layers" (configurable). Results are recorded, not gated.
 - **Fixes:** §3.5 "residual stream" mislabelling.
 
-> **As built (1.4):** Real batched masked captures preserve dtype, expose unpadded token norms, and project residuals through actual final normalization/unembedding. Last-layer lens equality is checked independently for all adapters. Optional UUID snapshots are versioned and payload-hash verified, retaining original state identity. Traces record functional config/tokenizer/source/environment evidence. T1 359 passed / 3 Windows symlink skips; 8 browser checks include lens and cache verification. Four local T2 demonstrations ran; lens coverage 9/10 and mean entry fraction 0.7778 are within declared bands. [Details](docs/real-tracing.md), [slice branch](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/tree/slice-1.4-token-traces), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41832257393) green. Cache retention/resource policies remain Phase 7.
+> **As built (1.4):** Real batched masked captures preserve dtype, expose unpadded token norms, and project residuals through actual final normalization/unembedding. Last-layer lens equality is checked independently for all adapters. Optional UUID snapshots are versioned and payload-hash verified, retaining original state identity. Traces record functional config/tokenizer/source/environment evidence. T1 359 passed / 3 Windows symlink skips; 8 browser checks include lens and cache verification. Four local T2 demonstrations ran; lens coverage 9/10 and mean entry fraction 0.7778 are within declared bands. [Details](docs/real-tracing.md), [draft review](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/pull/1), [slice branch](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/tree/slice-1.4-token-traces), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41832257393) green. Cache retention/resource policies remain Phase 7.
 
-### - [ ] 1.5 Interventions done right (L)
+### - [x] 1.5 Interventions done right (L) ✅ 2026-11-05
 - **Scope**
   - **Ablation**: zero, mean (over a reference set) and resample.
   - **Activation patching**: clean→corrupt with explicit position alignment (same-length prompt pairs, or explicit position maps). It errors on mismatch instead of silently truncating.
@@ -309,6 +309,8 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
 - **Fixes:** §3.5 (steering, patching, metrics), S1 consequences.
 
 ---
+
+> **As built (1.5):** Actual zero/mean/resample controls, strict clean→corrupt alignment, provided/stored/difference-of-means directions and separate scaling. Responses record exact requests, actual logit/probability/KL effects, source mappings and forward/sequence/token costs; sweeps return measured cell grids. Saved fp32 profiles are hash/base/config/hook checked and reusable on a clean reload. T1 405 passed / 4 Windows symlink skips; 8 browser checks include saved direction creation/reuse and causal grids. Six T2 demonstrations recorded; new factual localization share 0.4194 and 20-prompt happy-token probability shift 0.00717 (bootstrap interval [0.00383, 0.01220]) are within their predeclared bands. [Details](docs/real-interventions.md), [draft review](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/pull/1), [slice branch](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/tree/slice-1.5-real-interventions), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41840240965) green. Agent-budget exposure, disk retention and cancellable jobs are explicitly tracked in 6.1/7.1/7.3.
 
 ## Phase 2: Trustworthy weight editing (→ M2, part 2)
 
@@ -498,6 +500,7 @@ By now the UI works end to end, because each slice added minimal wiring. This ph
 
 ### - [ ] 6.1 Tool layer & MCP server (M)
 - **Scope**
+  - Expose the real runtime/trace/intervention/sweep/vector tools with their typed schemas. Reserve worst-case reference/sweep budgets before execution and charge actual forward/sequence/token counters; dispatcher call count alone is not an evaluation budget.
   - Tool schemas are generated from the service-layer Pydantic models, so there's one definition.
   - Expose them as an **MCP server**, so any MCP-capable agent (Claude Code, Claude Desktop, others) can drive WeightForge.
   - Tools return compact, token-bounded summaries by default, with handles (`trace_id`, `eval_id`) for drill-down instead of dumping tensors.
@@ -546,6 +549,7 @@ By now the UI works end to end, because each slice added minimal wiring. This ph
 
 ### - [ ] 7.1 Real memory manager (L)
 - **Scope**
+  - Add bounded on-disk retention and list/delete controls for activation snapshots and steering profiles. Pinned or referenced experiment artifacts survive automatic cache eviction.
   - Accounting per `(model_id, tensor)`. **Enforced** VRAM and RAM ceilings from settings, with LRU eviction of caches (activation cache, analysis cache).
   - Device maps via `accelerate` (GPU, CPU offload) for models over budget.
   - Admission control: refuse a load or trace with a clear estimate rather than OOM.
@@ -562,7 +566,7 @@ By now the UI works end to end, because each slice added minimal wiring. This ph
   - **T2:** a 7–8B model in 4-bit traces on 8 GB VRAM. Peak memory and latency are recorded.
 
 ### - [ ] 7.3 Performance (M)
-- **Scope:** randomised or truncated SVD (`torch.svd_lowrank`) for big matrices, with exact SVD only on request. Batched and cached traces, `torch.inference_mode`, background jobs with progress for long evals. Add a benchmark suite that **measures** the README's performance claims.
+- **Scope:** randomised or truncated SVD (`torch.svd_lowrank`) for big matrices, with exact SVD only on request. Batched and cached traces, `torch.inference_mode`, background jobs with progress and cancellation for long evals and intervention sweeps. Add a benchmark suite that **measures** the README's performance claims.
 - **Done when:** the published performance table in the README is produced by a script.
 - **Fixes:** D16, AD-01 unverified claim.
 

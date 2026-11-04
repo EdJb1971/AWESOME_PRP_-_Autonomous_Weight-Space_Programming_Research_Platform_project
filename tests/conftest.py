@@ -26,6 +26,15 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 EMPIRICAL_REPORT_DIR = REPO_ROOT / "reports" / "empirical"
 
 
+@pytest.fixture(scope="session", autouse=True)
+def deterministic_cpu_threads():
+    """Tiny CPU mechanics avoid oversubscription; empirical tests may explicitly choose another count."""
+    previous = torch.get_num_threads()
+    torch.set_num_threads(1)
+    yield
+    torch.set_num_threads(previous)
+
+
 @pytest.fixture(autouse=True)
 def isolated_backend(tmp_path, monkeypatch):
     data_dir = tmp_path / "wf-data"
@@ -34,8 +43,12 @@ def isolated_backend(tmp_path, monkeypatch):
     monkeypatch.setenv("WEIGHTFORGE_ALLOWED_MODEL_DIRS", json.dumps([str(tmp_path)]))
     monkeypatch.setenv("WEIGHTFORGE_AUTH_TOKEN", "test-only-token-00000000000000000000000000000000")
     monkeypatch.setenv("WEIGHTFORGE_DEVICE", "cpu")
+    previous_deterministic = torch.are_deterministic_algorithms_enabled()
+    previous_warn_only = torch.is_deterministic_algorithms_warn_only_enabled()
+    torch.use_deterministic_algorithms(True)
     reset_singletons()
     yield data_dir
+    torch.use_deterministic_algorithms(previous_deterministic, warn_only=previous_warn_only)
     reset_singletons()
 
 

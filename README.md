@@ -2,7 +2,7 @@
 
 A local-first workbench under development for inspecting and editing neural-network weights, with a planned supervised research loop.
 
-**Status: real model loading, editing and per-token tracing implemented (Slice 1.4).** The API and workbench run, contracts are generated, and correctness checks run on Windows and Linux. This is not yet an end-to-end weight-space research platform. [ROADMAP.md](ROADMAP.md) tracks implementation; [ARCHITECTURE.md](ARCHITECTURE.md) records the original audit and subsequent changes. Contributors should read [AGENTS.md](AGENTS.md).
+**Status: Phase 1 model inspection and intervention foundation implemented (Slice 1.5).** The API and workbench run, contracts are generated, and correctness checks run on Windows and Linux. This is not yet an end-to-end weight-space research platform. [ROADMAP.md](ROADMAP.md) tracks implementation; [ARCHITECTURE.md](ARCHITECTURE.md) records the original audit and subsequent changes. Contributors should read [AGENTS.md](AGENTS.md).
 
 ## What works today
 
@@ -13,21 +13,22 @@ A local-first workbench under development for inspecting and editing neural-netw
 | Tensor edits | Sparse coordinate edits, explicit low-rank factors and scalar scaling modify the loaded model’s actual parameters, with locking and live read-back hashes. Inspection sees the same values. Header-only IDs remain parameter containers without inference. |
 | Baseline restoration | Restores the original baseline for a parameter. This is not stacked undo. The response reports `verification_scope=live_parameter` after reading the written parameter back. Runtime results carry logical state and whole-model content digests. See [live-weight details](docs/live-weights.md). |
 | Real activation tracing | Canonical pre/post hooks, batched token-level norms, final-normalized logit lens and optional hash-verified safetensors snapshots. Same live module as edits. See [trace details](docs/real-tracing.md). |
+| Real activation interventions | Zero/reference mean/resample ablation, aligned donor patching, provided/stored/difference-of-means steering, separate scaling, actual target metrics/full-vocab KL and measured sweep grids. [Details](docs/real-interventions.md). |
 | Activation demo | Explicit `model_id="toy"` runs a seeded residual MLP with no attention or training. Hashes of whitespace tokens provide toy inputs. Results are actual measurements of this toy network, labeled `execution_kind=toy_demo`; they are not pretrained-model research results. |
 | Manual tool dispatch | A human can create a session and submit JSON tool calls. SQLite stores session counters and a flat chronological log. No LLM, autonomous loop, streaming or branching DAG exists yet. |
 | Legacy catalog | Existing records can be searched/read, labeled `verification_status=legacy_unverified`. Historical scores and metadata do not establish a real evaluation or replayable patch. New registration returns 501. |
 | Workbench | Token connection, live resource telemetry, a model-unloaded state, an opt-in toy lab, manual tool dispatch and legacy catalog browsing. Real-model load/list/unload controls show identity; parameter selection/inspection and live edits are wired; a separate module tree resolves ownership, traces per-token activations and explores the logit lens. |
-| Verification tools | Offline T1 correctness tests, separate T2 latency and 20-prompt pretrained GPT-2 reference demonstrations, generated OpenAPI/TypeScript drift checks, browser tests, lint, core typing and dependency audits. See [docs/ci.md](docs/ci.md). |
+| Verification tools | Offline T1 correctness tests, separate T2 latency and pretrained GPT-2 reference, logit-lens and causal demonstrations, generated OpenAPI/TypeScript drift checks, browser tests, lint, core typing and dependency audits. See [docs/ci.md](docs/ci.md). |
 
 ## What is unavailable
 
 - **Benchmarks and scientific controls:** the API and dispatcher return **501** until real dataset evaluation ships in Phase 3. The synthetic score formula, candidate bonus and random-model fallback have been deleted.
 - **GGUF/Ollama export:** the API returns **501** until real conversion and runtime parity checks ship in Phase 8. No placeholder files or success certificates are written.
-- **Real activation interventions:** next in 1.5. Real per-token tracing, the lens and snapshots already run from Model Explorer. The old toy-lab endpoints remain explicitly separate; header-only inspection IDs do not authorize inference.
+- **Held-out evaluation and autonomous research:** the model tools are usable, while benchmark controls/statistics and the supervised agent loop remain Phases 3 and 6. The old toy lab stays explicitly separate; header-only inspection IDs do not authorize inference.
 - **Catalog registration:** returns **501** until real evaluations and reproducible artifacts exist in Phases 3–4. Old synthetic benchmark records cannot authorize new registrations.
 - **Autonomous research:** planned in Phase 6, after the runtime, editing and evaluation foundations.
 
-The remaining correctness limits matter: real interventions are not yet connected; patch state is lost on restart; delta budgets do not yet report post-cast rounding; rollback can erase earlier edits; runtime loading has conservative RAM/VRAM admission, but the memory guard does not enforce a general inference-memory ceiling; and dispatcher budget exhaustion can occur after a mutation. Token counters are character-based estimates, not measured LLM usage. These are tracked in the roadmap. Do not treat the current system as providing verified model repair, reproducibility guarantees or secure autonomous execution.
+The remaining correctness limits matter: patch state is lost on restart; delta budgets do not yet report post-cast rounding; rollback can erase earlier edits; runtime loading has conservative RAM/VRAM admission, but the memory guard does not enforce a general inference-memory ceiling; and dispatcher budget exhaustion can occur after a mutation. Token counters are character-based estimates, not measured LLM usage. These are tracked in the roadmap. Do not treat the current system as providing verified model repair, reproducibility guarantees or secure autonomous execution.
 
 ## Install
 
@@ -66,6 +67,7 @@ Interactive reference: `http://127.0.0.1:8000/docs` (Authorize with the startup 
 |---|---|
 | `GET /api/v1/system/resources` | Actual process RAM and Torch device/VRAM telemetry |
 | `POST /api/v1/models/load`, `GET /api/v1/models`, `GET` / `DELETE /api/v1/models/{model_id}` | Load/list/identify/unload real inference modules and tokenizers |
+| `POST /api/v1/models/{model_id}/interventions`, `interventions/sweep`, `vectors` | Real causal activation experiments, measured grids and saved direction profiles |
 | `POST /api/v1/models/{model_id}/traces`, `GET /api/v1/models/{model_id}/traces/{trace_id}` | Batched per-token tracing, logit lens and verified snapshot summaries |
 | `GET /api/v1/models/{model_id}/structure`, `POST /api/v1/models/{model_id}/trace` | Separate module/parameter ownership and real canonical aggregate traces |
 | `POST /api/v1/models/inspect` | Register/enumerate a checkpoint and return its model ID and parameter table |

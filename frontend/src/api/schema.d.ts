@@ -260,6 +260,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models/{model_id}/interventions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Intervention */
+        post: operations["run_intervention_api_v1_models__model_id__interventions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/{model_id}/interventions/sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Sweep */
+        post: operations["run_sweep_api_v1_models__model_id__interventions_sweep_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models/{model_id}/structure": {
         parameters: {
             query?: never;
@@ -320,6 +354,40 @@ export interface paths {
         };
         /** Cached Trace */
         get: operations["cached_trace_api_v1_models__model_id__traces__trace_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/{model_id}/vectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Vector */
+        post: operations["save_vector_api_v1_models__model_id__vectors_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/{model_id}/vectors/{vector_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Vector */
+        get: operations["read_vector_api_v1_models__model_id__vectors__vector_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -722,6 +790,29 @@ export interface components {
              */
             target_format: string;
         };
+        /** ForwardCounts */
+        ForwardCounts: {
+            /**
+             * Forward Passes
+             * @default 0
+             */
+            forward_passes: number;
+            /**
+             * Input Tokens Processed
+             * @default 0
+             */
+            input_tokens_processed: number;
+            /**
+             * Padded Tokens Processed
+             * @default 0
+             */
+            padded_tokens_processed: number;
+            /**
+             * Sequences Processed
+             * @default 0
+             */
+            sequences_processed: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -764,6 +855,145 @@ export interface components {
              * @description Layer or parameter name to analyze
              */
             tensor_name: string;
+        };
+        /** InterventionRequest */
+        InterventionRequest: {
+            /**
+             * Alpha
+             * @default 1
+             */
+            alpha: number;
+            /** Contrast Token */
+            contrast_token?: string | null;
+            /** Contrast Token Id */
+            contrast_token_id?: number | null;
+            /** Donor Prompt */
+            donor_prompt?: string | null;
+            /** Hook Point */
+            hook_point: string;
+            /** Negative Prompts */
+            negative_prompts?: string[] | null;
+            /**
+             * Operation
+             * @enum {string}
+             */
+            operation: "zero" | "mean" | "resample" | "patch" | "steer" | "scale";
+            /**
+             * Output Position
+             * @default -1
+             */
+            output_position: number;
+            /** Position Map */
+            position_map?: [
+                number,
+                number
+            ][] | null;
+            /** Positions */
+            positions?: number[] | null;
+            /** Positive Prompts */
+            positive_prompts?: string[] | null;
+            /** Prompt */
+            prompt: string;
+            /** Reference Prompts */
+            reference_prompts?: string[] | null;
+            /** Scale Factor */
+            scale_factor?: number | null;
+            /**
+             * Seed
+             * @default 0
+             */
+            seed: number;
+            /** Target Token */
+            target_token?: string | null;
+            /** Target Token Id */
+            target_token_id?: number | null;
+            /**
+             * Top K
+             * @default 5
+             */
+            top_k: number;
+            /** Vector */
+            vector?: number[] | null;
+            /** Vector Id */
+            vector_id?: string | null;
+        };
+        /** InterventionResult */
+        InterventionResult: {
+            /** Base Fingerprint */
+            base_fingerprint: string;
+            baseline: components["schemas"]["TokenMetrics"];
+            /** Config Digest */
+            config_digest: string;
+            /** Content Digest */
+            content_digest: string;
+            contrast: components["schemas"]["TokenRef"] | null;
+            counts: components["schemas"]["ForwardCounts"];
+            /** Delta Logit Difference */
+            delta_logit_difference: number | null;
+            /** Delta Target Logit */
+            delta_target_logit: number;
+            /** Delta Target Probability */
+            delta_target_probability: number;
+            /** Direction Digest */
+            direction_digest: string | null;
+            /** Direction Source */
+            direction_source: string | null;
+            donor: components["schemas"]["TokenMetrics"] | null;
+            donor_input: components["schemas"]["TraceInput"] | null;
+            /** Donor Output Position */
+            donor_output_position: number | null;
+            /** Environment */
+            environment: {
+                [key: string]: string;
+            };
+            /** Experiment Id */
+            experiment_id: string;
+            /**
+             * Hook Kind
+             * @enum {string}
+             */
+            hook_kind: "pre" | "post";
+            /** Hook Point */
+            hook_point: string;
+            input: components["schemas"]["TraceInput"];
+            intervened: components["schemas"]["TokenMetrics"];
+            /**
+             * Kl Baseline To Intervened
+             * @description Full-vocabulary KL(baseline || intervened), nats
+             */
+            kl_baseline_to_intervened: number;
+            /** Model Id */
+            model_id: string;
+            /** Operation */
+            operation: string;
+            /** Output Position */
+            output_position: number;
+            /** Position Map */
+            position_map: [
+                number,
+                number
+            ][];
+            /** Positions */
+            positions: number[];
+            request: components["schemas"]["InterventionRequest"];
+            /**
+             * Resample Coordinates
+             * @description reference input, reference position, recipient position
+             */
+            resample_coordinates: [
+                number,
+                number,
+                number
+            ][];
+            /** Seed */
+            seed: number;
+            /** State Id */
+            state_id: string;
+            target: components["schemas"]["TokenRef"];
+            /** Tokenizer Digest */
+            tokenizer_digest: string;
+            /** Top Probability Changes */
+            top_probability_changes: components["schemas"]["ProbabilityChange"][];
         };
         /** LayerActivationStats */
         LayerActivationStats: {
@@ -1137,6 +1367,19 @@ export interface components {
              */
             values?: number[] | null;
         };
+        /** ProbabilityChange */
+        ProbabilityChange: {
+            /** Baseline Probability */
+            baseline_probability: number;
+            /** Intervened Probability */
+            intervened_probability: number;
+            /** Probability Delta */
+            probability_delta: number;
+            /** Token */
+            token: string;
+            /** Token Id */
+            token_id: number;
+        };
         /** RealTraceRequest */
         RealTraceRequest: {
             /**
@@ -1211,6 +1454,110 @@ export interface components {
              */
             patch_id: string;
         };
+        /** SweepRequest */
+        SweepRequest: {
+            /**
+             * Alpha
+             * @default 1
+             */
+            alpha: number;
+            /** Contrast Token */
+            contrast_token?: string | null;
+            /** Contrast Token Id */
+            contrast_token_id?: number | null;
+            /** Donor Prompt */
+            donor_prompt?: string | null;
+            /** Hook Points */
+            hook_points: string[];
+            /** Negative Prompts */
+            negative_prompts?: string[] | null;
+            /**
+             * Operation
+             * @enum {string}
+             */
+            operation: "zero" | "mean" | "resample" | "patch" | "steer" | "scale";
+            /**
+             * Output Position
+             * @default -1
+             */
+            output_position: number;
+            /** Position Map */
+            position_map?: [
+                number,
+                number
+            ][] | null;
+            /** Positions */
+            positions?: number[] | null;
+            /** Positive Prompts */
+            positive_prompts?: string[] | null;
+            /** Prompt */
+            prompt: string;
+            /** Reference Prompts */
+            reference_prompts?: string[] | null;
+            /** Scale Factor */
+            scale_factor?: number | null;
+            /**
+             * Seed
+             * @default 0
+             */
+            seed: number;
+            /** Target Token */
+            target_token?: string | null;
+            /** Target Token Id */
+            target_token_id?: number | null;
+            /**
+             * Top K
+             * @default 5
+             */
+            top_k: number;
+            /** Vector */
+            vector?: number[] | null;
+            /** Vector Id */
+            vector_id?: string | null;
+        };
+        /** SweepResult */
+        SweepResult: {
+            /** Base Fingerprint */
+            base_fingerprint: string;
+            baseline: components["schemas"]["TokenMetrics"];
+            /** Config Digest */
+            config_digest: string;
+            /** Content Digest */
+            content_digest: string;
+            contrast: components["schemas"]["TokenRef"] | null;
+            counts: components["schemas"]["ForwardCounts"];
+            /** Direction Digests */
+            direction_digests: {
+                [key: string]: string;
+            };
+            /**
+             * Effect Metric
+             * @enum {string}
+             */
+            effect_metric: "delta_logit_difference" | "delta_target_logit";
+            /** Effects */
+            effects: number[][];
+            /** Environment */
+            environment: {
+                [key: string]: string;
+            };
+            /** Experiment Id */
+            experiment_id: string;
+            /** Hook Points */
+            hook_points: string[];
+            /** Model Id */
+            model_id: string;
+            /** Operation */
+            operation: string;
+            /** Positions */
+            positions: number[];
+            request: components["schemas"]["SweepRequest"];
+            /** State Id */
+            state_id: string;
+            target: components["schemas"]["TokenRef"];
+            /** Tokenizer Digest */
+            tokenizer_digest: string;
+        };
         /** SystemResourceResponse */
         SystemResourceResponse: {
             /**
@@ -1282,6 +1629,24 @@ export interface components {
              * @description Analyzed tensor layer name
              */
             tensor_name: string;
+        };
+        /** TokenMetrics */
+        TokenMetrics: {
+            /** Contrast Logit */
+            contrast_logit: number | null;
+            /** Logit Difference */
+            logit_difference: number | null;
+            /** Target Logit */
+            target_logit: number;
+            /** Target Probability */
+            target_probability: number;
+        };
+        /** TokenRef */
+        TokenRef: {
+            /** Token */
+            token: string;
+            /** Token Id */
+            token_id: number;
         };
         /** ToolCallRequest */
         ToolCallRequest: {
@@ -1399,6 +1764,58 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VectorInfo */
+        VectorInfo: {
+            /** Base Fingerprint */
+            base_fingerprint: string;
+            /** Config Digest */
+            config_digest: string;
+            /** Content Digest */
+            content_digest: string;
+            counts: components["schemas"]["ForwardCounts"];
+            /** Dimension */
+            dimension: number;
+            /** Direction Digest */
+            direction_digest: string;
+            /** Environment */
+            environment: {
+                [key: string]: string;
+            };
+            /** Hook Point */
+            hook_point: string;
+            /** L2 Norm */
+            l2_norm: number;
+            /** Model Id */
+            model_id: string;
+            /** Negative Inputs */
+            negative_inputs: components["schemas"]["TraceInput"][];
+            /** Positive Inputs */
+            positive_inputs: components["schemas"]["TraceInput"][];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "provided" | "stored" | "difference_of_means";
+            /** State Id */
+            state_id: string;
+            /** Tokenizer Digest */
+            tokenizer_digest: string;
+            /** Vector Id */
+            vector_id: string;
+        };
+        /** VectorRequest */
+        VectorRequest: {
+            /** Hook Point */
+            hook_point: string;
+            /** Negative Prompts */
+            negative_prompts?: string[] | null;
+            /** Positive Prompts */
+            positive_prompts?: string[] | null;
+            /** Vector */
+            vector?: number[] | null;
+            /** Vector Id */
+            vector_id?: string | null;
         };
         /** VerificationReport */
         VerificationReport: {
@@ -3089,6 +3506,220 @@ export interface operations {
             };
         };
     };
+    run_intervention_api_v1_models__model_id__interventions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterventionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterventionResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    run_sweep_api_v1_models__model_id__interventions_sweep_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SweepRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SweepResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_structure_api_v1_models__model_id__structure_get: {
         parameters: {
             query?: never;
@@ -3425,6 +4056,217 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RealTraceResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    save_vector_api_v1_models__model_id__vectors_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VectorRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VectorInfo"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_vector_api_v1_models__model_id__vectors__vector_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+                vector_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VectorInfo"];
                 };
             };
             /** @description Bad Request */

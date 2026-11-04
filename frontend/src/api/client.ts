@@ -15,6 +15,9 @@ export type ModelStructure = Schemas["ModelStructure"];
 export type ModuleTraceRequest = Schemas["ModuleTraceRequest"];
 export type RealTraceRequest = Schemas["RealTraceRequest"];
 export type RealTraceResult = Schemas["RealTraceResult"];
+export type InterventionRequest = Schemas["InterventionRequest"];
+export type SweepRequest = Schemas["SweepRequest"];
+export type VectorRequest = Schemas["VectorRequest"];
 
 export type SystemResourceResponse = Schemas["SystemResourceResponse"];
 export type LayerInfo = Schemas["LayerInfo"];
@@ -111,6 +114,9 @@ async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Re
 }
 
 export const apiClient = {
+  intervene: (modelId: string, body: InterventionRequest) => unwrap(http.POST("/api/v1/models/{model_id}/interventions", { params: { path: { model_id: modelId } }, body })),
+  sweepInterventions: (modelId: string, body: SweepRequest) => unwrap(http.POST("/api/v1/models/{model_id}/interventions/sweep", { params: { path: { model_id: modelId } }, body })),
+  createVector: (modelId: string, body: VectorRequest) => unwrap(http.POST("/api/v1/models/{model_id}/vectors", { params: { path: { model_id: modelId } }, body })),
   traceTokens: (modelId: string, body: RealTraceRequest) => unwrap(http.POST("/api/v1/models/{model_id}/traces", { params: { path: { model_id: modelId } }, body })),
   cachedTrace: (modelId: string, traceId: string) => unwrap(http.GET("/api/v1/models/{model_id}/traces/{trace_id}", { params: { path: { model_id: modelId, trace_id: traceId } } })),
   modelStructure: (modelId: string) => unwrap(http.GET("/api/v1/models/{model_id}/structure", { params: { path: { model_id: modelId } } })),

@@ -593,6 +593,32 @@
         "title": "ExportSpec",
         "type": "object"
       },
+      "ForwardCounts": {
+        "properties": {
+          "forward_passes": {
+            "default": 0,
+            "title": "Forward Passes",
+            "type": "integer"
+          },
+          "input_tokens_processed": {
+            "default": 0,
+            "title": "Input Tokens Processed",
+            "type": "integer"
+          },
+          "padded_tokens_processed": {
+            "default": 0,
+            "title": "Padded Tokens Processed",
+            "type": "integer"
+          },
+          "sequences_processed": {
+            "default": 0,
+            "title": "Sequences Processed",
+            "type": "integer"
+          }
+        },
+        "title": "ForwardCounts",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -664,6 +690,533 @@
           "tensor_name"
         ],
         "title": "InspectTensorRequest",
+        "type": "object"
+      },
+      "InterventionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "alpha": {
+            "default": 1.0,
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Alpha",
+            "type": "number"
+          },
+          "contrast_token": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contrast Token"
+          },
+          "contrast_token_id": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contrast Token Id"
+          },
+          "donor_prompt": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Donor Prompt"
+          },
+          "hook_point": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Hook Point",
+            "type": "string"
+          },
+          "negative_prompts": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 4096,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 4,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Negative Prompts"
+          },
+          "operation": {
+            "enum": [
+              "zero",
+              "mean",
+              "resample",
+              "patch",
+              "steer",
+              "scale"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "output_position": {
+            "default": -1,
+            "maximum": 127.0,
+            "minimum": -1.0,
+            "title": "Output Position",
+            "type": "integer"
+          },
+          "position_map": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "maximum": 127.0,
+                      "minimum": 0.0,
+                      "type": "integer"
+                    },
+                    {
+                      "maximum": 127.0,
+                      "minimum": 0.0,
+                      "type": "integer"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Map"
+          },
+          "positions": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 127.0,
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Positions"
+          },
+          "positive_prompts": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 4096,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 4,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Positive Prompts"
+          },
+          "prompt": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "reference_prompts": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 4096,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 4,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Prompts"
+          },
+          "scale_factor": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": -10.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale Factor"
+          },
+          "seed": {
+            "default": 0,
+            "maximum": 4294967295.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "target_token": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Token"
+          },
+          "target_token_id": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Token Id"
+          },
+          "top_k": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Top K",
+            "type": "integer"
+          },
+          "vector": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 8192,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector"
+          },
+          "vector_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector Id"
+          }
+        },
+        "required": [
+          "operation",
+          "prompt",
+          "hook_point"
+        ],
+        "title": "InterventionRequest",
+        "type": "object"
+      },
+      "InterventionResult": {
+        "properties": {
+          "base_fingerprint": {
+            "title": "Base Fingerprint",
+            "type": "string"
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/TokenMetrics"
+          },
+          "config_digest": {
+            "title": "Config Digest",
+            "type": "string"
+          },
+          "content_digest": {
+            "title": "Content Digest",
+            "type": "string"
+          },
+          "contrast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ForwardCounts"
+          },
+          "delta_logit_difference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta Logit Difference"
+          },
+          "delta_target_logit": {
+            "title": "Delta Target Logit",
+            "type": "number"
+          },
+          "delta_target_probability": {
+            "title": "Delta Target Probability",
+            "type": "number"
+          },
+          "direction_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction Digest"
+          },
+          "direction_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction Source"
+          },
+          "donor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "donor_input": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TraceInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "donor_output_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Donor Output Position"
+          },
+          "environment": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Environment",
+            "type": "object"
+          },
+          "experiment_id": {
+            "title": "Experiment Id",
+            "type": "string"
+          },
+          "hook_kind": {
+            "enum": [
+              "pre",
+              "post"
+            ],
+            "title": "Hook Kind",
+            "type": "string"
+          },
+          "hook_point": {
+            "title": "Hook Point",
+            "type": "string"
+          },
+          "input": {
+            "$ref": "#/components/schemas/TraceInput"
+          },
+          "intervened": {
+            "$ref": "#/components/schemas/TokenMetrics"
+          },
+          "kl_baseline_to_intervened": {
+            "description": "Full-vocabulary KL(baseline || intervened), nats",
+            "title": "Kl Baseline To Intervened",
+            "type": "number"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "operation": {
+            "title": "Operation",
+            "type": "string"
+          },
+          "output_position": {
+            "title": "Output Position",
+            "type": "integer"
+          },
+          "position_map": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Position Map",
+            "type": "array"
+          },
+          "positions": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "request": {
+            "$ref": "#/components/schemas/InterventionRequest"
+          },
+          "resample_coordinates": {
+            "description": "reference input, reference position, recipient position",
+            "items": {
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Resample Coordinates",
+            "type": "array"
+          },
+          "seed": {
+            "title": "Seed",
+            "type": "integer"
+          },
+          "state_id": {
+            "title": "State Id",
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/TokenRef"
+          },
+          "tokenizer_digest": {
+            "title": "Tokenizer Digest",
+            "type": "string"
+          },
+          "top_probability_changes": {
+            "items": {
+              "$ref": "#/components/schemas/ProbabilityChange"
+            },
+            "title": "Top Probability Changes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "request",
+          "experiment_id",
+          "model_id",
+          "state_id",
+          "content_digest",
+          "base_fingerprint",
+          "config_digest",
+          "tokenizer_digest",
+          "environment",
+          "operation",
+          "hook_point",
+          "hook_kind",
+          "input",
+          "donor_input",
+          "donor_output_position",
+          "output_position",
+          "positions",
+          "position_map",
+          "resample_coordinates",
+          "seed",
+          "target",
+          "contrast",
+          "baseline",
+          "intervened",
+          "donor",
+          "delta_target_logit",
+          "delta_target_probability",
+          "delta_logit_difference",
+          "kl_baseline_to_intervened",
+          "top_probability_changes",
+          "direction_source",
+          "direction_digest",
+          "counts"
+        ],
+        "title": "InterventionResult",
         "type": "object"
       },
       "LayerActivationStats": {
@@ -1506,6 +2059,39 @@
         "title": "PatchManifest",
         "type": "object"
       },
+      "ProbabilityChange": {
+        "properties": {
+          "baseline_probability": {
+            "title": "Baseline Probability",
+            "type": "number"
+          },
+          "intervened_probability": {
+            "title": "Intervened Probability",
+            "type": "number"
+          },
+          "probability_delta": {
+            "title": "Probability Delta",
+            "type": "number"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "token_id": {
+            "title": "Token Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "token_id",
+          "token",
+          "baseline_probability",
+          "intervened_probability",
+          "probability_delta"
+        ],
+        "title": "ProbabilityChange",
+        "type": "object"
+      },
       "RealTraceRequest": {
         "properties": {
           "cache_activations": {
@@ -1676,6 +2262,408 @@
         "title": "RollbackRequest",
         "type": "object"
       },
+      "SweepRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "alpha": {
+            "default": 1.0,
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Alpha",
+            "type": "number"
+          },
+          "contrast_token": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contrast Token"
+          },
+          "contrast_token_id": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contrast Token Id"
+          },
+          "donor_prompt": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Donor Prompt"
+          },
+          "hook_points": {
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Hook Points",
+            "type": "array"
+          },
+          "negative_prompts": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 4096,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 4,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Negative Prompts"
+          },
+          "operation": {
+            "enum": [
+              "zero",
+              "mean",
+              "resample",
+              "patch",
+              "steer",
+              "scale"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "output_position": {
+            "default": -1,
+            "maximum": 127.0,
+            "minimum": -1.0,
+            "title": "Output Position",
+            "type": "integer"
+          },
+          "position_map": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "maximum": 127.0,
+                      "minimum": 0.0,
+                      "type": "integer"
+                    },
+                    {
+                      "maximum": 127.0,
+                      "minimum": 0.0,
+                      "type": "integer"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position Map"
+          },
+          "positions": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 127.0,
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "maxItems": 128,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Positions"
+          },
+          "positive_prompts": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 4096,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 4,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Positive Prompts"
+          },
+          "prompt": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "reference_prompts": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 4096,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 4,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Prompts"
+          },
+          "scale_factor": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": -10.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale Factor"
+          },
+          "seed": {
+            "default": 0,
+            "maximum": 4294967295.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "target_token": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Token"
+          },
+          "target_token_id": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Token Id"
+          },
+          "top_k": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Top K",
+            "type": "integer"
+          },
+          "vector": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 8192,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector"
+          },
+          "vector_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector Id"
+          }
+        },
+        "required": [
+          "operation",
+          "prompt",
+          "hook_points"
+        ],
+        "title": "SweepRequest",
+        "type": "object"
+      },
+      "SweepResult": {
+        "properties": {
+          "base_fingerprint": {
+            "title": "Base Fingerprint",
+            "type": "string"
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/TokenMetrics"
+          },
+          "config_digest": {
+            "title": "Config Digest",
+            "type": "string"
+          },
+          "content_digest": {
+            "title": "Content Digest",
+            "type": "string"
+          },
+          "contrast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ForwardCounts"
+          },
+          "direction_digests": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Direction Digests",
+            "type": "object"
+          },
+          "effect_metric": {
+            "enum": [
+              "delta_logit_difference",
+              "delta_target_logit"
+            ],
+            "title": "Effect Metric",
+            "type": "string"
+          },
+          "effects": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Effects",
+            "type": "array"
+          },
+          "environment": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Environment",
+            "type": "object"
+          },
+          "experiment_id": {
+            "title": "Experiment Id",
+            "type": "string"
+          },
+          "hook_points": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hook Points",
+            "type": "array"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "operation": {
+            "title": "Operation",
+            "type": "string"
+          },
+          "positions": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "request": {
+            "$ref": "#/components/schemas/SweepRequest"
+          },
+          "state_id": {
+            "title": "State Id",
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/TokenRef"
+          },
+          "tokenizer_digest": {
+            "title": "Tokenizer Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request",
+          "experiment_id",
+          "model_id",
+          "state_id",
+          "content_digest",
+          "base_fingerprint",
+          "config_digest",
+          "tokenizer_digest",
+          "environment",
+          "operation",
+          "hook_points",
+          "positions",
+          "effect_metric",
+          "effects",
+          "direction_digests",
+          "baseline",
+          "target",
+          "contrast",
+          "counts"
+        ],
+        "title": "SweepResult",
+        "type": "object"
+      },
       "SystemResourceResponse": {
         "properties": {
           "active_device": {
@@ -1773,6 +2761,66 @@
           "compact_summary_tokens"
         ],
         "title": "TensorSpectralSummary",
+        "type": "object"
+      },
+      "TokenMetrics": {
+        "properties": {
+          "contrast_logit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contrast Logit"
+          },
+          "logit_difference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logit Difference"
+          },
+          "target_logit": {
+            "title": "Target Logit",
+            "type": "number"
+          },
+          "target_probability": {
+            "title": "Target Probability",
+            "type": "number"
+          }
+        },
+        "required": [
+          "target_logit",
+          "target_probability",
+          "contrast_logit",
+          "logit_difference"
+        ],
+        "title": "TokenMetrics",
+        "type": "object"
+      },
+      "TokenRef": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "token_id": {
+            "title": "Token Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "token_id",
+          "token"
+        ],
+        "title": "TokenRef",
         "type": "object"
       },
       "ToolCallRequest": {
@@ -2016,6 +3064,189 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VectorInfo": {
+        "properties": {
+          "base_fingerprint": {
+            "title": "Base Fingerprint",
+            "type": "string"
+          },
+          "config_digest": {
+            "title": "Config Digest",
+            "type": "string"
+          },
+          "content_digest": {
+            "title": "Content Digest",
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ForwardCounts"
+          },
+          "dimension": {
+            "maximum": 8192.0,
+            "minimum": 1.0,
+            "title": "Dimension",
+            "type": "integer"
+          },
+          "direction_digest": {
+            "title": "Direction Digest",
+            "type": "string"
+          },
+          "environment": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Environment",
+            "type": "object"
+          },
+          "hook_point": {
+            "title": "Hook Point",
+            "type": "string"
+          },
+          "l2_norm": {
+            "title": "L2 Norm",
+            "type": "number"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "negative_inputs": {
+            "items": {
+              "$ref": "#/components/schemas/TraceInput"
+            },
+            "title": "Negative Inputs",
+            "type": "array"
+          },
+          "positive_inputs": {
+            "items": {
+              "$ref": "#/components/schemas/TraceInput"
+            },
+            "title": "Positive Inputs",
+            "type": "array"
+          },
+          "source": {
+            "enum": [
+              "provided",
+              "stored",
+              "difference_of_means"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "state_id": {
+            "title": "State Id",
+            "type": "string"
+          },
+          "tokenizer_digest": {
+            "title": "Tokenizer Digest",
+            "type": "string"
+          },
+          "vector_id": {
+            "title": "Vector Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vector_id",
+          "model_id",
+          "base_fingerprint",
+          "state_id",
+          "content_digest",
+          "config_digest",
+          "tokenizer_digest",
+          "environment",
+          "hook_point",
+          "source",
+          "dimension",
+          "l2_norm",
+          "direction_digest",
+          "positive_inputs",
+          "negative_inputs",
+          "counts"
+        ],
+        "title": "VectorInfo",
+        "type": "object"
+      },
+      "VectorRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "hook_point": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Hook Point",
+            "type": "string"
+          },
+          "negative_prompts": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 4096,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 4,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Negative Prompts"
+          },
+          "positive_prompts": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 4096,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 4,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Positive Prompts"
+          },
+          "vector": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 8192,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector"
+          },
+          "vector_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector Id"
+          }
+        },
+        "required": [
+          "hook_point"
+        ],
+        "title": "VectorRequest",
         "type": "object"
       },
       "VerificationReport": {
@@ -4115,6 +5346,280 @@
         ]
       }
     },
+    "/api/v1/models/{model_id}/interventions": {
+      "post": {
+        "operationId": "run_intervention_api_v1_models__model_id__interventions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterventionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterventionResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Run Intervention",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
+    "/api/v1/models/{model_id}/interventions/sweep": {
+      "post": {
+        "operationId": "run_sweep_api_v1_models__model_id__interventions_sweep_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SweepRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SweepResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Run Sweep",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
     "/api/v1/models/{model_id}/structure": {
       "get": {
         "operationId": "get_structure_api_v1_models__model_id__structure_get",
@@ -4647,6 +6152,279 @@
           }
         ],
         "summary": "Cached Trace",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
+    "/api/v1/models/{model_id}/vectors": {
+      "post": {
+        "operationId": "save_vector_api_v1_models__model_id__vectors_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VectorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VectorInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Vector",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
+    "/api/v1/models/{model_id}/vectors/{vector_id}": {
+      "get": {
+        "operationId": "read_vector_api_v1_models__model_id__vectors__vector_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vector_id",
+            "required": true,
+            "schema": {
+              "title": "Vector Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VectorInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Vector",
         "tags": [
           "Model runtime"
         ]
