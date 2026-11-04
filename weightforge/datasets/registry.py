@@ -44,7 +44,9 @@ def strict_json(raw: bytes):
 def canonical(record: DatasetRecord) -> bytes:
     return (
         json.dumps(
-            record.model_dump(exclude_none=True),
+            record.model_dump(
+                exclude_none=True, exclude={"history_policy"} if record.task != "conversation" else set()
+            ),
             ensure_ascii=False,
             sort_keys=True,
             separators=(",", ":"),
@@ -118,6 +120,7 @@ def validate_lines(source: Path, destination: Path | None = None):
                     output.write(encoded)
                 records.append(record)
                 splits[record.split] += 1
+                tasks.setdefault(record.task, 0)
                 tasks[record.task] += 1
         if not records:
             raise Invalid("Line 1: dataset must contain at least one record")

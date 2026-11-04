@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "../../api/client";
+import { EvaluationControls } from "./EvaluationControls";
 
 export function DatasetRegistry() {
   const queries = useQueryClient();
@@ -51,6 +52,7 @@ export function DatasetRegistry() {
       <ol className="space-y-2">{examples.data?.items.map(example => <li key={example.example_id} className="rounded bg-slate-800 p-3 whitespace-pre-wrap break-words">{example.prompt}</li>)}</ol>
       {examples.data && examples.data.total > 10 && <div className="flex gap-3"><button disabled={exampleOffset === 0} onClick={() => setExampleOffset(Math.max(0, exampleOffset - 10))}>Previous prompts</button><button disabled={exampleOffset + 10 >= examples.data.total} onClick={() => setExampleOffset(exampleOffset + 10)}>Next prompts</button></div>}
     </div>}
-    <p className="text-sm text-amber-200">Model evaluation, task scores and controls are not available yet. Benchmark execution still returns 501.</p>
+    <EvaluationControls datasetId={selected} />
+    <p className="text-sm text-amber-200">Scientific controls and artifact acceptance gates are not available yet. Legacy Benchmark execution still returns 501.</p>
   </section>;
 }

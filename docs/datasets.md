@@ -1,6 +1,6 @@
 # Dataset registry (Slice 3.1)
 
-Use **Datasets & Evaluation** in the workbench to upload a `.jsonl` file, add a starter, view its SHA-256 identity and preview split prompts. No model needs to be loaded. Evaluation and benchmark execution remain unavailable until 3.2 and later slices.
+Use **Datasets & Evaluation** in the workbench to upload a `.jsonl` file, add a starter, view its SHA-256 identity and preview split prompts. No model needs to be loaded for imports. Descriptive model evaluation is implemented in [3.2](evaluation.md); scientific controls and legacy benchmark execution remain unavailable. Version 1 now supports bounded conversation records and optional completion contrasts; existing dataset identities remain unchanged.
 
 ## File format
 

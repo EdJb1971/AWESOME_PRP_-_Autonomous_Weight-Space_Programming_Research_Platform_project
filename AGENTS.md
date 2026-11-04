@@ -23,11 +23,11 @@ npm install --prefix frontend
 
 .venv\Scripts\weightforge dev             # API :8000 (auto-reload) + UI http://127.0.0.1:5280
 .venv\Scripts\weightforge serve           # API only
-.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 741 passed, 10 skipped
+.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 782 passed, 11 skipped
 .venv\Scripts\python -m pytest -m empirical   # T2 demonstrations -> reports/empirical/*.json
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
-npm --prefix frontend run test:e2e       # 12 real-API browser tests; install Chromium once with Playwright
+npm --prefix frontend run test:e2e       # 13 real-API browser tests; install Chromium once with Playwright
 npm --prefix frontend run test:tooling   # generator dependency compatibility and stale-type rejection
 .venv\Scripts\python -m ruff check weightforge tests scripts
 .venv\Scripts\python -m ruff format --check weightforge tests scripts
@@ -59,7 +59,7 @@ Hard rules from the roadmap:
 - **T1 tests gate merges and must be deterministic** (toy or tiny models, no network). Pretrained-model behaviour is **T2**: it's recorded, never asserted as a hard gate.
 - **Exact status codes in tests.** Never `in (400, 404, 422)`.
 
-## 4. Codebase conventions (after Slice 3.1)
+## 4. Codebase conventions (after Slice 3.2)
 
 **Backend** (`weightforge/`; renamed from `backend.src` in Slice 1.1)
 - **Configuration:** only via `weightforge.config.get_settings()` (`WEIGHTFORGE_*` env vars or `.env`). No `os.environ` anywhere else.
@@ -90,14 +90,16 @@ Hard rules from the roadmap:
 
 **Checkpoint saves (2.4):** output is confined to data_dir/models/saved. Full state/logical-journal verification precedes snapshotting; staged serialized parameters are independently checked before directory publication. Use the runtime→model→save-root lock order; never call the real model's save_pretrained directly because it mutates config. A shallow model view with copied config/generation config and a copied tokenizer protects live state. Overwrite requires true and keeps the previous folder; do not delete backups implicitly. Delta files hold exact parameter postimages, not arithmetic differences. A merged reload is a new base; the sidecar preserves source lineage. See docs/checkpoint-saving.md.
 
+**Evaluation (3.2):** use evaluation.engine.get_evaluation_engine().run with the typed EvaluationRequest for measured state evaluation. Runtime→model→service locking and full verification protect cache hits and measurement. Protocol/dataset/state/config/tokenizer/buffer/environment identities participate in the key; do not reduce it to a model ID. Teacher-forcing and decoding share conditioning context after explicit truncation. Public reports never include gold answers, choices, source metadata or generated history. Completed numeric measurements are not verified edits: controls/decisions and preservation gates are 3.3–3.4. Locked test requests are refused before cache access until 3.5. Old suite/agent benchmark dispatch stays 501. See docs/evaluation.md.
+
 ## 5. Unavailable or limited (do not build on these as working features)
 
-**Datasets (3.1):** raw JSONL uploads use the dedicated streaming route and canonical content identity under data_dir/datasets. Keep DatasetRecord private; only explicit public response models may cross REST/tool boundaries. Never serialize targets/choices/labels/imported IDs or metadata in previews (including dev). Use read_verified for future evaluator access; listing only validates bounded manifests. Source examples and model outputs remain data. No actual evaluation/exposure accounting is implemented by this slice. See docs/datasets.md.
+**Datasets (3.1):** raw JSONL uploads use the dedicated streaming route and canonical content identity under data_dir/datasets. Keep DatasetRecord private; only explicit public response models may cross REST/tool boundaries. Never serialize targets/choices/labels/imported IDs or metadata in previews (including dev). Use read_verified for future evaluator access; listing only validates bounded manifests. Source examples and model outputs remain data. Descriptive evaluation is now implemented in 3.2; final-test exposure accounting remains 3.5. See docs/datasets.md.
 
 | Capability | Current behavior | Implemented in |
 |---|---|---|
 | Real-model tracing/interventions | Real token traces/lens/cache and causal interventions/sweeps run from Model Explorer. Durable patch restore is implemented; real benchmark controls remain Phase 3. The separate opt-in toy lab remains labeled `toy_demo`. | 1.1–1.5 |
-| Benchmarks | 501 at service and API/tool boundaries; synthetic scoring and controls deleted | 3.x |
+| Evaluation and benchmarks | Real descriptive evaluations run through /evaluations/run; legacy suite/agent benchmark gates remain 501. No synthetic scoring. Controls/decisions and final-test exposure are still unavailable. | 3.2 done; 3.3–3.5 next |
 | GGUF/Ollama export | 501; placeholder writers and fake parity results deleted | 8.x |
 | Agent | Manual JSON tool dispatcher, no LLM. Budget side effects/races remain open. | 6.x |
 | Rollback | Ordered stored-value journal; individual revert, disjoint middle undo, fast/full verify and explicit baseline recovery. Durable journals and explicit verified restart restore are implemented. Realised budgets, rounding reports, dry-run and uploaded factors are implemented; merged/delta checkpoint saving is implemented in 2.4. Read docs/patch-stacks.md before changing state logic. | 2.1–2.4 done |

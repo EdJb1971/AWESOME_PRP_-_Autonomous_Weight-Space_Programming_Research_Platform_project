@@ -69,6 +69,10 @@ class Settings(BaseSettings):
     max_dataset_line_bytes: int = Field(64 * 1024, ge=1, le=1024**2)
     max_dataset_records: int = Field(10000, ge=1, le=100000)
     max_registered_datasets: int = Field(1000, ge=1, le=10000)
+    max_evaluation_examples: int = Field(256, ge=1, le=4096)
+    max_evaluation_context_tokens: int = Field(256, ge=8, le=4096)
+    max_evaluation_logit_bytes: int = Field(256 * 1024**2, ge=1024, le=4 * 1024**3)
+    max_evaluation_reports: int = Field(1000, ge=1, le=10000)
 
     @field_validator("auth_token")
     @classmethod

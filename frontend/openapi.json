@@ -625,7 +625,8 @@
               "enum": [
                 "completion",
                 "choice",
-                "lm"
+                "lm",
+                "conversation"
               ]
             },
             "title": "Tasks",
@@ -696,6 +697,513 @@
           "request_id"
         ],
         "title": "ErrorResponse",
+        "type": "object"
+      },
+      "EvaluationPanel": {
+        "additionalProperties": false,
+        "properties": {
+          "dataset_id": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "requirements": {
+            "items": {
+              "$ref": "#/components/schemas/MetricRequirement"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Requirements",
+            "type": "array"
+          },
+          "role": {
+            "default": "desired_change",
+            "enum": [
+              "desired_change",
+              "preservation",
+              "baseline"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "split": {
+            "default": "dev",
+            "enum": [
+              "dev",
+              "val",
+              "test"
+            ],
+            "title": "Split",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataset_id"
+        ],
+        "title": "EvaluationPanel",
+        "type": "object"
+      },
+      "EvaluationProtocol": {
+        "additionalProperties": false,
+        "properties": {
+          "batch_size": {
+            "default": 2,
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Batch Size",
+            "type": "integer"
+          },
+          "choice_score": {
+            "default": "sum_logprob",
+            "enum": [
+              "sum_logprob",
+              "mean_logprob"
+            ],
+            "title": "Choice Score",
+            "type": "string"
+          },
+          "context_policy": {
+            "default": "reject",
+            "enum": [
+              "reject",
+              "truncate_left"
+            ],
+            "title": "Context Policy",
+            "type": "string"
+          },
+          "decision_rule": {
+            "default": "descriptive",
+            "enum": [
+              "descriptive",
+              "requirements"
+            ],
+            "title": "Decision Rule",
+            "type": "string"
+          },
+          "generation": {
+            "const": "greedy",
+            "default": "greedy",
+            "title": "Generation",
+            "type": "string"
+          },
+          "match": {
+            "default": "strip",
+            "enum": [
+              "exact",
+              "strip"
+            ],
+            "title": "Match",
+            "type": "string"
+          },
+          "max_new_tokens": {
+            "default": 8,
+            "maximum": 32.0,
+            "minimum": 1.0,
+            "title": "Max New Tokens",
+            "type": "integer"
+          },
+          "objective": {
+            "default": "Descriptive model-state evaluation",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Objective",
+            "type": "string"
+          },
+          "panels": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluationPanel"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Panels",
+            "type": "array"
+          },
+          "prompt_format": {
+            "const": "raw_completion_role_lines_conversation_v1",
+            "default": "raw_completion_role_lines_conversation_v1",
+            "title": "Prompt Format",
+            "type": "string"
+          },
+          "required_controls": {
+            "items": {
+              "enum": [
+                "baseline",
+                "random_subspace",
+                "shuffle",
+                "no_op"
+              ],
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Required Controls",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "stop_on_eos": {
+            "default": true,
+            "title": "Stop On Eos",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "panels"
+        ],
+        "title": "EvaluationProtocol",
+        "type": "object"
+      },
+      "EvaluationRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "model_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Model Id",
+            "type": "string"
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/EvaluationProtocol"
+          },
+          "seed": {
+            "default": 0,
+            "maximum": 4294967295.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "use_cache": {
+            "default": true,
+            "title": "Use Cache",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "model_id",
+          "protocol"
+        ],
+        "title": "EvaluationRequest",
+        "type": "object"
+      },
+      "EvaluationResult": {
+        "additionalProperties": false,
+        "properties": {
+          "base_fingerprint": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Base Fingerprint",
+            "type": "string"
+          },
+          "cache_hit": {
+            "default": false,
+            "title": "Cache Hit",
+            "type": "boolean"
+          },
+          "cache_key": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Cache Key",
+            "type": "string"
+          },
+          "config_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Config Digest",
+            "type": "string"
+          },
+          "content_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Content Digest",
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ExecutionCounts"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "descriptive",
+              "inconclusive"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "environment": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Environment",
+            "type": "object"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "evaluation_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Evaluation Id",
+            "type": "string"
+          },
+          "limitation": {
+            "title": "Limitation",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "panels": {
+            "items": {
+              "$ref": "#/components/schemas/PanelResult"
+            },
+            "title": "Panels",
+            "type": "array"
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/EvaluationProtocol"
+          },
+          "protocol_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Protocol Digest",
+            "type": "string"
+          },
+          "request_counts": {
+            "$ref": "#/components/schemas/ExecutionCounts"
+          },
+          "seed": {
+            "title": "Seed",
+            "type": "integer"
+          },
+          "source_revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Revision"
+          },
+          "state_id": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "State Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "incomplete",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tokenizer_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Tokenizer Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "evaluation_id",
+          "cache_key",
+          "status",
+          "decision",
+          "limitation",
+          "model_id",
+          "base_fingerprint",
+          "state_id",
+          "content_digest",
+          "config_digest",
+          "tokenizer_digest",
+          "protocol_digest",
+          "protocol",
+          "environment",
+          "source_revision",
+          "seed",
+          "created_at",
+          "counts",
+          "request_counts",
+          "panels"
+        ],
+        "title": "EvaluationResult",
+        "type": "object"
+      },
+      "ExampleScore": {
+        "additionalProperties": false,
+        "properties": {
+          "accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy"
+          },
+          "challenge": {
+            "default": false,
+            "title": "Challenge",
+            "type": "boolean"
+          },
+          "example_id": {
+            "title": "Example Id",
+            "type": "string"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "lm_nll_sum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lm Nll Sum"
+          },
+          "lm_tokens": {
+            "default": 0,
+            "title": "Lm Tokens",
+            "type": "integer"
+          },
+          "logit_difference": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logit Difference"
+          },
+          "relation": {
+            "anyOf": [
+              {
+                "enum": [
+                  "direct",
+                  "inverse",
+                  "paraphrase",
+                  "neighbourhood",
+                  "multi_hop",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relation"
+          },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "eos",
+                  "token_limit"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Reason"
+          },
+          "target_logprob_sum": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Logprob Sum"
+          },
+          "target_tokens": {
+            "default": 0,
+            "title": "Target Tokens",
+            "type": "integer"
+          },
+          "task": {
+            "enum": [
+              "completion",
+              "choice",
+              "lm",
+              "conversation"
+            ],
+            "title": "Task",
+            "type": "string"
+          },
+          "truncated_context_tokens": {
+            "default": 0,
+            "title": "Truncated Context Tokens",
+            "type": "integer"
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn"
+          }
+        },
+        "required": [
+          "example_id",
+          "group",
+          "task"
+        ],
+        "title": "ExampleScore",
+        "type": "object"
+      },
+      "ExecutionCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "forward_invocations": {
+            "default": 0,
+            "title": "Forward Invocations",
+            "type": "integer"
+          },
+          "generated_tokens": {
+            "default": 0,
+            "title": "Generated Tokens",
+            "type": "integer"
+          },
+          "input_tokens": {
+            "default": 0,
+            "title": "Input Tokens",
+            "type": "integer"
+          },
+          "sequences": {
+            "default": 0,
+            "title": "Sequences",
+            "type": "integer"
+          }
+        },
+        "title": "ExecutionCounts",
         "type": "object"
       },
       "ExperimentLineageResponse": {
@@ -1815,6 +2323,91 @@
         "title": "LoadModelRequest",
         "type": "object"
       },
+      "MetricObservation": {
+        "additionalProperties": false,
+        "properties": {
+          "examples": {
+            "title": "Examples",
+            "type": "integer"
+          },
+          "missing_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Missing Reason"
+          },
+          "tokens": {
+            "default": 0,
+            "title": "Tokens",
+            "type": "integer"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "examples"
+        ],
+        "title": "MetricObservation",
+        "type": "object"
+      },
+      "MetricRequirement": {
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "default": "describe",
+            "enum": [
+              "maximize",
+              "minimize",
+              "at_least",
+              "at_most",
+              "describe"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "metric": {
+            "enum": [
+              "accuracy",
+              "mean_target_logprob",
+              "logit_difference",
+              "perplexity"
+            ],
+            "title": "Metric",
+            "type": "string"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold"
+          }
+        },
+        "required": [
+          "metric"
+        ],
+        "title": "MetricRequirement",
+        "type": "object"
+      },
       "ModelArchitectureManifest": {
         "properties": {
           "layers": {
@@ -2191,6 +2784,122 @@
           "request_digest"
         ],
         "title": "OperationProvenance",
+        "type": "object"
+      },
+      "PanelResult": {
+        "additionalProperties": false,
+        "properties": {
+          "completion_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completion Rate"
+          },
+          "dataset_id": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "eligible_records": {
+            "title": "Eligible Records",
+            "type": "integer"
+          },
+          "examples": {
+            "items": {
+              "$ref": "#/components/schemas/ExampleScore"
+            },
+            "title": "Examples",
+            "type": "array"
+          },
+          "groups": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/MetricObservation"
+              },
+              "propertyNames": {
+                "enum": [
+                  "accuracy",
+                  "mean_target_logprob",
+                  "logit_difference",
+                  "perplexity"
+                ]
+              },
+              "type": "object"
+            },
+            "title": "Groups",
+            "type": "object"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MetricObservation"
+            },
+            "propertyNames": {
+              "enum": [
+                "accuracy",
+                "mean_target_logprob",
+                "logit_difference",
+                "perplexity"
+              ]
+            },
+            "title": "Metrics",
+            "type": "object"
+          },
+          "role": {
+            "enum": [
+              "desired_change",
+              "preservation",
+              "baseline"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "split": {
+            "enum": [
+              "dev",
+              "val"
+            ],
+            "title": "Split",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "incomplete",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "token_limit_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Limit Rate"
+          }
+        },
+        "required": [
+          "dataset_id",
+          "split",
+          "role",
+          "status",
+          "metrics",
+          "examples",
+          "groups",
+          "eligible_records",
+          "completion_rate",
+          "token_limit_rate"
+        ],
+        "title": "PanelResult",
         "type": "object"
       },
       "ParameterInfo": {
@@ -6185,6 +6894,259 @@
         "summary": "Dataset Examples",
         "tags": [
           "Datasets"
+        ]
+      }
+    },
+    "/api/v1/evaluations/run": {
+      "post": {
+        "operationId": "run_evaluation_api_v1_evaluations_run_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Run Evaluation",
+        "tags": [
+          "Evaluation"
+        ]
+      }
+    },
+    "/api/v1/evaluations/{evaluation_id}": {
+      "get": {
+        "operationId": "get_evaluation_api_v1_evaluations__evaluation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Evaluation",
+        "tags": [
+          "Evaluation"
         ]
       }
     },

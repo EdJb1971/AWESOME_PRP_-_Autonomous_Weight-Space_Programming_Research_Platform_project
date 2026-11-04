@@ -9,6 +9,8 @@ import createClient, { type Middleware } from "openapi-fetch";
 import type { components, paths } from "./schema";
 
 type Schemas = components["schemas"];
+export type EvaluationRequest = Schemas["EvaluationRequest"];
+export type EvaluationMetric = Schemas["MetricRequirement"]["metric"];
 export type LoadModelRequest = Schemas["LoadModelRequest"];
 export type ModelInfo = Schemas["ModelInfo"];
 export type SaveCheckpointRequest = Schemas["SaveCheckpointRequest"];
@@ -116,6 +118,8 @@ async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Re
 }
 
 export const apiClient = {
+  runEvaluation: (body: EvaluationRequest) => unwrap(http.POST("/api/v1/evaluations/run", { body })),
+  getEvaluation: (evaluationId: string) => unwrap(http.GET("/api/v1/evaluations/{evaluation_id}", { params: { path: { evaluation_id: evaluationId } } })),
   listDatasets: (offset = 0) => unwrap(http.GET("/api/v1/datasets", { params: { query: { offset, limit: 20 } } })),
   datasetStarters: () => unwrap(http.GET("/api/v1/datasets/starters")),
   importDatasetStarter: (key: string) => unwrap(http.POST("/api/v1/datasets/starters/{key}", { params: { path: { key } } })),

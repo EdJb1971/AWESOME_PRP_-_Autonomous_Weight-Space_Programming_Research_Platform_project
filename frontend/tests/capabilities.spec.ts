@@ -36,11 +36,11 @@ test("toy execution requires opt-in and shows measured demo results", async ({ p
   await page.screenshot({ path: "test-results/toy-demo.png" });
 });
 
-test("unavailable benchmarks and registration have no runnable success UI", async ({ page }) => {
+test("legacy benchmark gates and catalog registration stay unavailable", async ({ page }) => {
   await page.goto("/benchmarks");
   await expect(page.getByRole("heading", { name: "Dataset registry" })).toBeVisible();
   await expect(page.getByText("Benchmark execution still returns 501.", { exact: false })).toBeVisible();
-  await expect(page.getByRole("button", { name: /run.*eval/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Run evaluation", exact: true })).toBeDisabled();
   await page.getByRole("link", { name: "Catalog", exact: true }).click();
   await expect(page.getByRole("note")).toContainText("Legacy catalog metadata is unverified");
   await expect(page.getByRole("button", { name: "Register to Catalog" })).toHaveCount(0);

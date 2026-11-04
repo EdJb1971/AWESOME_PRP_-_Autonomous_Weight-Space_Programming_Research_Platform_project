@@ -242,6 +242,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Evaluation */
+        post: operations["run_evaluation_api_v1_evaluations_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/{evaluation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Evaluation */
+        get: operations["get_evaluation_api_v1_evaluations__evaluation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/experiments/{session_id}/lineage": {
         parameters: {
             query?: never;
@@ -1074,6 +1108,234 @@ export interface components {
             /** Request Id */
             request_id: string;
         };
+        /** EvaluationPanel */
+        EvaluationPanel: {
+            /** Dataset Id */
+            dataset_id: string;
+            /** Requirements */
+            requirements?: components["schemas"]["MetricRequirement"][];
+            /**
+             * Role
+             * @default desired_change
+             * @enum {string}
+             */
+            role: "desired_change" | "preservation" | "baseline";
+            /**
+             * Split
+             * @default dev
+             * @enum {string}
+             */
+            split: "dev" | "val" | "test";
+        };
+        /** EvaluationProtocol */
+        EvaluationProtocol: {
+            /**
+             * Batch Size
+             * @default 2
+             */
+            batch_size: number;
+            /**
+             * Choice Score
+             * @default sum_logprob
+             * @enum {string}
+             */
+            choice_score: "sum_logprob" | "mean_logprob";
+            /**
+             * Context Policy
+             * @default reject
+             * @enum {string}
+             */
+            context_policy: "reject" | "truncate_left";
+            /**
+             * Decision Rule
+             * @default descriptive
+             * @enum {string}
+             */
+            decision_rule: "descriptive" | "requirements";
+            /**
+             * Generation
+             * @default greedy
+             * @constant
+             */
+            generation: "greedy";
+            /**
+             * Match
+             * @default strip
+             * @enum {string}
+             */
+            match: "exact" | "strip";
+            /**
+             * Max New Tokens
+             * @default 8
+             */
+            max_new_tokens: number;
+            /**
+             * Objective
+             * @default Descriptive model-state evaluation
+             */
+            objective: string;
+            /** Panels */
+            panels: components["schemas"]["EvaluationPanel"][];
+            /**
+             * Prompt Format
+             * @default raw_completion_role_lines_conversation_v1
+             * @constant
+             */
+            prompt_format: "raw_completion_role_lines_conversation_v1";
+            /** Required Controls */
+            required_controls?: ("baseline" | "random_subspace" | "shuffle" | "no_op")[];
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /**
+             * Stop On Eos
+             * @default true
+             */
+            stop_on_eos: boolean;
+        };
+        /** EvaluationRequest */
+        EvaluationRequest: {
+            /** Model Id */
+            model_id: string;
+            protocol: components["schemas"]["EvaluationProtocol"];
+            /**
+             * Seed
+             * @default 0
+             */
+            seed: number;
+            /**
+             * Use Cache
+             * @default true
+             */
+            use_cache: boolean;
+        };
+        /** EvaluationResult */
+        EvaluationResult: {
+            /** Base Fingerprint */
+            base_fingerprint: string;
+            /**
+             * Cache Hit
+             * @default false
+             */
+            cache_hit: boolean;
+            /** Cache Key */
+            cache_key: string;
+            /** Config Digest */
+            config_digest: string;
+            /** Content Digest */
+            content_digest: string;
+            counts: components["schemas"]["ExecutionCounts"];
+            /** Created At */
+            created_at: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "descriptive" | "inconclusive";
+            /** Environment */
+            environment: {
+                [key: string]: string;
+            };
+            /** Error Code */
+            error_code?: string | null;
+            /** Evaluation Id */
+            evaluation_id: string;
+            /** Limitation */
+            limitation: string;
+            /** Model Id */
+            model_id: string;
+            /** Panels */
+            panels: components["schemas"]["PanelResult"][];
+            protocol: components["schemas"]["EvaluationProtocol"];
+            /** Protocol Digest */
+            protocol_digest: string;
+            request_counts: components["schemas"]["ExecutionCounts"];
+            /** Seed */
+            seed: number;
+            /** Source Revision */
+            source_revision: string | null;
+            /** State Id */
+            state_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "incomplete" | "failed";
+            /** Tokenizer Digest */
+            tokenizer_digest: string;
+        };
+        /** ExampleScore */
+        ExampleScore: {
+            /** Accuracy */
+            accuracy?: number | null;
+            /**
+             * Challenge
+             * @default false
+             */
+            challenge: boolean;
+            /** Example Id */
+            example_id: string;
+            /** Group */
+            group: string;
+            /** Lm Nll Sum */
+            lm_nll_sum?: number | null;
+            /**
+             * Lm Tokens
+             * @default 0
+             */
+            lm_tokens: number;
+            /** Logit Difference */
+            logit_difference?: number | null;
+            /** Relation */
+            relation?: ("direct" | "inverse" | "paraphrase" | "neighbourhood" | "multi_hop" | "other") | null;
+            /** Stop Reason */
+            stop_reason?: ("eos" | "token_limit") | null;
+            /** Target Logprob Sum */
+            target_logprob_sum?: number | null;
+            /**
+             * Target Tokens
+             * @default 0
+             */
+            target_tokens: number;
+            /**
+             * Task
+             * @enum {string}
+             */
+            task: "completion" | "choice" | "lm" | "conversation";
+            /**
+             * Truncated Context Tokens
+             * @default 0
+             */
+            truncated_context_tokens: number;
+            /** Turn */
+            turn?: number | null;
+        };
+        /** ExecutionCounts */
+        ExecutionCounts: {
+            /**
+             * Forward Invocations
+             * @default 0
+             */
+            forward_invocations: number;
+            /**
+             * Generated Tokens
+             * @default 0
+             */
+            generated_tokens: number;
+            /**
+             * Input Tokens
+             * @default 0
+             */
+            input_tokens: number;
+            /**
+             * Sequences
+             * @default 0
+             */
+            sequences: number;
+        };
         /** ExperimentLineageResponse */
         ExperimentLineageResponse: {
             /** Hypothesis */
@@ -1474,6 +1736,36 @@ export interface components {
              */
             revision: string;
         };
+        /** MetricObservation */
+        MetricObservation: {
+            /** Examples */
+            examples: number;
+            /** Missing Reason */
+            missing_reason?: string | null;
+            /**
+             * Tokens
+             * @default 0
+             */
+            tokens: number;
+            /** Value */
+            value: number | null;
+        };
+        /** MetricRequirement */
+        MetricRequirement: {
+            /**
+             * Direction
+             * @default describe
+             * @enum {string}
+             */
+            direction: "maximize" | "minimize" | "at_least" | "at_most" | "describe";
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "accuracy" | "mean_target_logprob" | "logit_difference" | "perplexity";
+            /** Threshold */
+            threshold?: number | null;
+        };
         /** ModelArchitectureManifest */
         ModelArchitectureManifest: {
             /**
@@ -1612,6 +1904,44 @@ export interface components {
             request_digest: string;
             /** Scale Factor */
             scale_factor?: number | null;
+        };
+        /** PanelResult */
+        PanelResult: {
+            /** Completion Rate */
+            completion_rate: number | null;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Eligible Records */
+            eligible_records: number;
+            /** Examples */
+            examples: components["schemas"]["ExampleScore"][];
+            /** Groups */
+            groups: {
+                [key: string]: {
+                    [key: string]: components["schemas"]["MetricObservation"];
+                };
+            };
+            /** Metrics */
+            metrics: {
+                [key: string]: components["schemas"]["MetricObservation"];
+            };
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "desired_change" | "preservation" | "baseline";
+            /**
+             * Split
+             * @enum {string}
+             */
+            split: "dev" | "val";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "incomplete" | "failed";
+            /** Token Limit Rate */
+            token_limit_rate: number | null;
         };
         /** ParameterInfo */
         ParameterInfo: {
@@ -3826,6 +4156,214 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DatasetExamples"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    run_evaluation_api_v1_evaluations_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_evaluation_api_v1_evaluations__evaluation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evaluation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationResult"];
                 };
             };
             /** @description Bad Request */
