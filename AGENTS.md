@@ -1,0 +1,109 @@
+# AGENTS.md: Handover Guide
+
+Read this first if you're an agent (or a developer) picking up WeightForge. It tells you where things stand, how to work, and the traps already found. It doesn't repeat the plan or the audit; it points to them.
+
+## 1. The documents and what each one is for
+
+| Doc | Role | Trust it for |
+|---|---|---|
+| [ROADMAP.md](ROADMAP.md) | **The plan, and where we are.** 10 phases of slices, each with scope and "Done when" criteria. Ticked slices are complete. The **"Where we are"** block at the top names the next slice. | What to do next, and how to know it's done |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | **The audit of the generated code**, plus a **"Changes since the audit"** log of every completed slice. Body sections describe the code *as generated*; the log says what has changed since. | What actually works, what's fake, and why decisions were made |
+| [README.md](README.md) | User-facing. The setup, running and testing sections are accurate. The feature sections describe the *target* design (fully rewritten in Slice 0.6). | Install and run commands only |
+| `AGENTS.md` (this file) | How to work in this repo | Conventions, commands, gotchas |
+| `docs/generated/` (from Slice 0.6), and until then the root-level `ARCHITECTURE.json`, `CONTRACTS.json`, `BUILD_REPORT.json` | Original output of the code generator | **Nothing.** Historical only; they contradict the code. |
+
+**Source of truth for status: the ROADMAP "Where we are" block and its ticks.** Update both at the end of every slice.
+
+## 2. Setup and everyday commands
+
+```bash
+py -3.14 -m venv .venv
+.venv\Scripts\pip install -e ".[dev]" -c requirements.lock
+npm install --prefix frontend
+
+.venv\Scripts\weightforge dev             # API :8000 (auto-reload) + UI http://127.0.0.1:5280
+.venv\Scripts\weightforge serve           # API only
+.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 65 passed, 1 skipped
+.venv\Scripts\python -m pytest -m empirical   # T2 demonstrations -> reports/empirical/*.json
+npm --prefix frontend run typecheck
+npm --prefix frontend run build
+.venv\Scripts\weightforge openapi && npm --prefix frontend run gen:api   # after ANY API change
+```
+
+Always use the project `.venv`. On this machine the system `python` on PATH is **3.10**, which is unsupported (the project needs ≥3.11, and the venv is 3.14).
+
+## 3. How to work: the slice workflow
+
+1. Take the next unticked slice in ROADMAP order. Don't skip ahead; later slices assume earlier ones.
+2. Read its Scope and Done-when, plus the **Core definitions** in ROADMAP §1: `state_id` vs `content_digest`, guarantee levels R1–R4, test tiers T1/T2, and "security ships with the feature".
+3. Implement it vertically: backend, tests, and the minimal UI wiring together.
+4. Prove every Done-when criterion by running it. Never claim a check you didn't run.
+5. Meet the **Definition of done** (ROADMAP Appendix C).
+6. Finish:
+   - tick the slice in ROADMAP (`- [x] ... ✅ <date>`), with an "As built" note if the implementation deviated from the plan;
+   - update the "Where we are" block;
+   - add a row to ARCHITECTURE.md "Changes since the audit", listing what's *still open*;
+   - write a commit message `Slice X.Y: <title>`, one commit per slice.
+7. If a slice reveals new work, add it to the roadmap in the right slice. Never leave it only in chat.
+
+Hard rules from the roadmap:
+- **Delete the fake.** When you replace simulated behaviour, remove the simulation in the same slice. Never return plausible fabricated numbers; return 501 or 404.
+- **T1 tests gate merges and must be deterministic** (toy or tiny models, no network). Pretrained-model behaviour is **T2**: it's recorded, never asserted as a hard gate.
+- **Exact status codes in tests.** Never `in (400, 404, 422)`.
+
+## 4. Codebase conventions (as of Slice 0.3)
+
+**Backend** (`backend/src/`; the import package is still `backend.src`, renamed to `weightforge` at the start of Phase 1)
+- **Configuration:** only via `backend.src.config.get_settings()` (`WEIGHTFORGE_*` env vars or `.env`). No `os.environ` anywhere else.
+- **Files:** everything the backend writes goes under `settings.data_dir` (default `~/.weightforge`). Never write to the CWD.
+- **Any externally supplied path** must go through `backend.src.core.paths.safe_path(raw, roots, base=..., must_exist=...)`. Checkpoint reads use `validate_checkpoint_path()`, which allows `data_dir/models` plus `allowed_model_dirs`, with relative paths resolved inside `models/`.
+- **Service objects:** define accessors as `@singleton def get_x() -> X: return X()` (`backend.src.core.singletons`). Never use module-level globals. `reset_singletons()` rebuilds everything, and tests rely on it.
+- **Database:** `get_engine()`, `new_session()` and `init_db()` from `orchestrator/db_models.py`. Engines are lazy, and SQLite uses `NullPool`. Never create engines at import time.
+- **Auth:** each router still has its own copied `verify_bearer_token`. Slice 0.4 replaces it with one `Depends`. Don't add a seventh copy; if you need it sooner, do 0.4.
+- **Taxonomy rule (decided in 0.2):** a sparse edit is DIRECT_WSP if it touches ≤5% of elements, with a minimum of one, so a single-coordinate edit is always direct. See `manifest_validator.categorize_transformation`.
+
+**Tests** (`tests/t1`, `tests/t2`, `tests/conftest.py`)
+- `conftest.py` gives every test its own data dir and SQLite DB through env vars (which beat any `.env`), resets singletons, forces Hugging Face offline, and allows reading from the test's `tmp_path`.
+- Fixtures: `tiny_gpt2` (a 2-layer GPT-2 built locally from a config: `.path`, `.num_parameters`), `empirical_report(measurements, tolerance_band=, seeds=)` for T2, and `isolated_backend` (the data dir).
+- Mark T2 tests with `pytestmark = pytest.mark.empirical`. They're excluded by default.
+- Network is blocked except loopback (`pytest-socket --allow-hosts`). Order is randomised (`pytest-randomly`), and the seed is printed in the header.
+
+**Frontend** (`frontend/`)
+- Types come **only** from `src/api/schema.d.ts` (generated). `src/api/client.ts` re-exports them and wraps `openapi-fetch`. Never hand-write API types; regenerate instead. `openapi.json` must match `weightforge openapi` output (Slice 0.5 adds a CI drift check).
+- Server data goes through TanStack Query (`useQuery`, with keys like `["lineage", sessionId]`). After mutations, invalidate the relevant keys.
+- Tabs are routes in `App.tsx` (`/explorer`, `/activations`, `/transforms`, `/agent`, `/benchmarks`, `/catalog`).
+- Strict TypeScript, with no unused locals or parameters. Use `import type` for types (`verbatimModuleSyntax`).
+
+## 5. What is still fake or placeholder (don't build on it)
+
+Until the listed slice lands, these exist only as scaffolding:
+
+| Thing | Reality | Fixed in |
+|---|---|---|
+| Activation tracing and interventions | Run on a **random `SimpleTransformerStub`**, conjured for any `model_id`, with a hash "tokenizer" | 0.6 (fails honestly), 1.1–1.5 |
+| Benchmarks | Score = a formula over weight statistics, plus a bonus for patch size. No dataset. | 0.6 (501), 3.x |
+| GGUF/Ollama export | Not loadable by any real tool | 0.6 (501), 8.x |
+| "Agent" | No LLM. A budgeted tool-dispatch endpoint. | 6.x |
+| Rollback | Restores the *original baseline* (wiping stacked patches), and its verification can't fail | 2.1 |
+| UI model | Hardcoded `wf-sample-model` and fake layers, so default tabs 404 | 1.3 |
+| Auth token | Hardcoded `valid-secret-key` (backend default and `client.ts`) | 0.4 |
+| Catalog "Register" button | Sends a `step_id`, so registration always fails | 4.2 |
+
+Full details are in ARCHITECTURE.md §3–§6.
+
+## 6. Environment gotchas (already hit, don't rediscover them)
+
+- **Windows paths over 260 characters** break `venv`/`ensurepip` and git when working from deep temp folders. Keep venvs at the repo root (`.venv`). The repo has `git config core.longpaths true`.
+- **Port 5173 is used by another local project** on the owner's machine. That's why the UI runs on **5280** with `strictPort`. Vite fails loudly instead of drifting to another port, and `weightforge dev` then stops the API too. Never "fix" a port clash by killing someone else's process.
+- **`weightforge dev` shutdown on Windows:** uvicorn's reload child only stops on a console Ctrl+C. The UI watcher in `cli.py` terminates child processes explicitly; keep that if you touch `cli.py`.
+- **The symlink-escape test skips on Windows** without Developer Mode or admin rights. It runs on CI.
+- **LF→CRLF warnings** from git are the owner's global `core.autocrlf`. They're harmless.
+- **TypeScript is pinned to 5.9** because `openapi-typescript` 7 doesn't support TS 7 yet.
+- **No `gh` CLI** is installed. The remote is a private GitHub repo (`origin`).
+- **Versions verified** (`requirements.lock`): torch 2.15 (CPU), transformers 5.22, fastapi 0.162, pydantic 2.14, SQLAlchemy 2.0.57, pytest 9.2. Frontend: React 19.3, Vite 8.3, Tailwind 4.3, React Router 8.5, TanStack Query 5.105.
+
+## 7. Git history landmarks
+
+- `72df904`: **baseline**, the unmodified generated code. `git diff 72df904` shows everything we've changed.
+- `badfcfb`: the audit (ARCHITECTURE.md) and plan (ROADMAP.md).
+- After that, one commit (or a small group) per slice, titled `Slice X.Y: ...`.

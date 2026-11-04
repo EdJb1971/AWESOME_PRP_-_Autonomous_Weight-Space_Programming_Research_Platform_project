@@ -1,5 +1,13 @@
 # WeightForge
 
+
+> [!WARNING]
+> **Project status: rebuilding, in Phase 0 of [ROADMAP.md](ROADMAP.md).** This README was generated with the code and
+> describes the *target* design. Several features below are **simulated** in the current code: activation tracing runs
+> on a random stub model, benchmark scores are a formula, the GGUF/Ollama exports aren't loadable, and there is no LLM
+> agent yet. See [ARCHITECTURE.md](ARCHITECTURE.md) for what actually works. The setup, running and testing sections
+> below **are accurate**. New contributors and agents: start with [AGENTS.md](AGENTS.md).
+
 > **Rigorous, Local-First Weight-Space Programming (WSP) Platform for Autonomous Reasoning Agents**
 
 WeightForge is an experimentally rigorous, extensible, local-first platform designed to enable autonomous reasoning agents and AI safety researchers to inspect, diagnose, transform, and synthesize neural network parameters directly—without reliance on gradient descent or traditional backpropagation fine-tuning.
@@ -129,7 +137,7 @@ Traditional model adaptation techniques (e.g., gradient-based fine-tuning, stand
 
 ## API Contracts & Endpoints
 
-All endpoints reside under `/api/v1` and require Bearer token authentication (`Authorization: Bearer <LOCAL_SECRET_TOKEN>`). Default development secret: `valid-secret-key`.
+All endpoints reside under `/api/v1` and require Bearer token authentication (`Authorization: Bearer <WEIGHTFORGE_AUTH_TOKEN>`). Default development token: `valid-secret-key`. The live, always-current API reference is `/docs` on the running server (or `frontend/openapi.json`).
 
 | Domain | Method | Endpoint | Description |
 |---|---|---|---|
@@ -154,66 +162,46 @@ All endpoints reside under `/api/v1` and require Bearer token authentication (`A
 ## Getting Started & Installation
 
 ### Prerequisites
-- **Node.js**: v20+ with npm
-- **Python**: 3.12+
-- **Hardware Requirements**: Local workstation with >= 16 GB RAM (optional: CUDA/MPS accelerator with 8 GB VRAM)
+- **Python 3.11+** (developed on 3.14). On Windows, use the `py -3.14` launcher if your default `python` is older.
+- **Node.js 22.12+** with npm (for the workbench UI).
+- Optional: a CUDA GPU. PyPI's torch wheel is CPU-only on Windows; install a CUDA build from https://download.pytorch.org/whl first if you want one.
 
-### Setup Environment
+### Setup
+```bash
+py -3.14 -m venv .venv                     # or: python3 -m venv .venv
+.venv\Scripts\pip install -e ".[dev]" -c requirements.lock      # Windows
+# .venv/bin/pip install -e ".[dev]" -c requirements.lock         # macOS/Linux
+npm install --prefix frontend
+```
 
-1. **Clone repository and configure Python virtual environment**:
-   ```bash
-   git clone <repo-url>
-   cd weightforge
-   python3 -m venv venv
-   source venv/bin/activate
-   pip install -r requirements.txt
-   ```
-
-2. **Install Frontend Dependencies**:
-   ```bash
-   npm install
-   ```
-
-3. **Set Environment Variables (Optional)**:
-   ```bash
-   export LOCAL_SECRET_TOKEN="valid-secret-key"
-   export DATABASE_URL="sqlite+aiosqlite:///weightforge.db"
-   ```
+### Configuration (optional)
+All settings are `WEIGHTFORGE_*` environment variables or a `.env` file. See [.env.example](.env.example).
+Everything the backend writes (SQLite DB, exports) goes to `WEIGHTFORGE_DATA_DIR` (default `~/.weightforge`).
+Models can only be loaded from `<data dir>/models` and the folders listed in `WEIGHTFORGE_ALLOWED_MODEL_DIRS`.
 
 ---
 
 ## Running the Platform
 
-### Authoritative Startup Command
-To launch the WeightForge development server (frontend workbench and proxy):
 ```bash
-npm run dev
+.venv\Scripts\weightforge dev      # API on :8000 (auto-reload) + workbench UI on http://127.0.0.1:5280
+.venv\Scripts\weightforge serve    # API only, bound to 127.0.0.1:8000
 ```
-
-### Backend Service Entry Point
-The backend engine entry point is located at `backend/src/main.py`. To run the API backend standalone:
-```bash
-uvicorn backend.src.main:app --host 0.0.0.0 --port 8000 --reload
-```
+The UI deliberately avoids Vite's default port 5173. Change it with `WEIGHTFORGE_UI_PORT`.
+API requests need `Authorization: Bearer <token>` (dev default `valid-secret-key`, replaced by a generated token in Slice 0.4).
 
 ---
 
 ## Testing & Quality Assurance
 
-WeightForge enforces 100% test pass rates across hardware memory safety, forward activation hooking, weight rollback integrity, anti-leakage sanitization, and catalog indexing.
-
-### Authoritative Test Command
 ```bash
-pytest tests/
+.venv\Scripts\python -m pytest                # T1: deterministic, merge-gating, no network, ~10s
+.venv\Scripts\python -m pytest -m empirical   # T2: real-model demonstrations, writes reports/empirical/*.json
+npm --prefix frontend run typecheck           # strict TypeScript
+npm --prefix frontend run build               # typecheck + production build
 ```
-
-### Included Test Suites
-- `tests/test_inspection_and_hardware.py`: Memory guard bounds, eviction, path traversal barriers, tensor decomposition.
-- `tests/test_activations.py`: Residual hook registration, steer/patch/ablate causal effects, exception cleanup.
-- `tests/test_transforms.py`: In-memory sparse edits, low-rank updates, L2 norm limits, bitwise SHA-256 rollback equivalence.
-- `tests/test_benchmarks_and_orchestrator.py`: Multi-step agent loops, budget depletion (403 Forbidden), anti-leakage filters.
-- `tests/test_qa_agent_budget_and_controls.py`: Persisted session usage in SQLite, composite key data stripping.
-- `tests/test_catalog.py`: Catalog indexing gates, duplicate prevention (409 Conflict), regression detection rejections.
+After any API change, regenerate the frontend types: `weightforge openapi && npm --prefix frontend run gen:api`.
+Testing tiers and rules are defined in [ROADMAP.md](ROADMAP.md) (Core definitions).
 
 ---
 

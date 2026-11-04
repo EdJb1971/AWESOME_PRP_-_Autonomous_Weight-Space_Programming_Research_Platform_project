@@ -6,6 +6,20 @@
 
 ---
 
+## Where we are
+
+> **Last updated:** 2026-11-04 · **Phase:** 0 (Foundation → M1 "It runs")
+>
+> **Done:** 0.1 Packaging & config · 0.2 Honest test harness · 0.3 Frontend scaffold & typed client
+>
+> **Next:** **0.4 Cross-cutting API hygiene.** One `Depends` auth, a generated token, a domain exception hierarchy with one error handler, request size limits, and a UI token prompt. Then 0.5 (CI) and 0.6 (stop the lies), which completes M1.
+>
+> **State of the build:** T1 suite 65 passed / 1 skipped. `weightforge dev` runs the API and UI (port 5280). The frontend type-checks and builds. Simulated features are still live until 0.6: see [AGENTS.md §5](AGENTS.md).
+>
+> Update this block at the end of every slice. Conventions and gotchas for whoever picks this up: [AGENTS.md](AGENTS.md).
+
+---
+
 ## 1. North star
 
 **WeightForge is a local-first workbench where a researcher, or an AI agent working under their supervision, can:**
@@ -150,7 +164,8 @@ Goal: a clean checkout installs, runs and tests in one command each, and every e
 - **Done when:** the T1 suite passes twice in a row and passes in random order (`pytest-randomly`). It runs in under 60s on CPU with no network access (enforced with `pytest-socket`). `pytest -m empirical` runs and writes reports.
 - **Fixes:** the 12 errors, 2 failures, re-run collisions and order dependence.
 
-### - [ ] 0.3 Frontend scaffold & typed client (M)
+### - [x] 0.3 Frontend scaffold & typed client (M) ✅ 2026-11-04
+- **As built:** the dev command is `weightforge dev` (API with auto-reload plus the Vite UI, stopping both if either fails), not a root npm script. The UI dev port is **5280**, not Vite's 5173, which other local projects commonly occupy (`WEIGHTFORGE_UI_PORT` to change it). Regenerate types with `weightforge openapi && npm --prefix frontend run gen:api`. TypeScript is pinned to 5.9 because `openapi-typescript` doesn't yet support TS 7.
 - **Scope**
   - Move `package.json` into `frontend/`. Add `index.html`, `src/main.tsx`, `vite.config.ts` (React plugin, `/api` proxy to `:8000`), `tsconfig.json`, Tailwind 4 via `@tailwindcss/vite`, and `src/index.css` (with the `custom-scrollbar` definition).
   - Generate the TS client from `/openapi.json` (e.g. `openapi-typescript` + a thin fetch wrapper). Replace the hand-written `api/client.ts` types.
@@ -181,7 +196,7 @@ Goal: a clean checkout installs, runs and tests in one command each, and every e
 - **Scope**
   - Make the simulated features fail honestly: the GGUF/Ollama exporters return `501 Not Implemented` until Phase 8.
   - The benchmark endpoint returns `501` until Phase 3. The stub-model fallback is removed, so tracing an unknown `model_id` returns 404. The stub can still be loaded explicitly as `model_id="toy"`.
-  - Rewrite `README.md` to describe reality and link to this roadmap. Archive `ARCHITECTURE.json`, `CONTRACTS.json` and `BUILD_REPORT.json` into `docs/generated/`.
+  - Rewrite `README.md` to describe reality and link to this roadmap. Its setup, running and testing sections and a status banner were already corrected during handover prep on 2026-11-04; the feature sections remain. Archive `ARCHITECTURE.json`, `CONTRACTS.json` and `BUILD_REPORT.json` into `docs/generated/`.
 - **Done when:** no endpoint returns a fabricated number.
 - **Fixes:** D8, D11, the README claims (§7).
 
