@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { apiClient, PatchApplicationResult, VerificationReport } from "../../api/client";
+import { apiClient, type PatchApplicationResult, type VerificationReport } from "../../api/client";
 import { Sliders, Zap, Undo2, CheckCircle2, ShieldCheck, AlertCircle } from "lucide-react";
 
 interface PatchComposerProps {

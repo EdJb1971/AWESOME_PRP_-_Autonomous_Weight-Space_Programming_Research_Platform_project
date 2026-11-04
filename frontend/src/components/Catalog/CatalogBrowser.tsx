@@ -1,39 +1,26 @@
-import React, { useEffect, useState } from "react";
-import { apiClient, CatalogEntriesResponse, CatalogRecord } from "../../api/client";
-import { Database, Search, ShieldCheck, ChevronRight, X, ExternalLink } from "lucide-react";
+import React, { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { apiClient } from "../../api/client";
+import { Database, Search, ShieldCheck, ChevronRight, X } from "lucide-react";
 
-interface CatalogBrowserProps {
-  onSelectPatch?: (patchId: string) => void;
-}
-
-export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({ onSelectPatch }) => {
+export const CatalogBrowser: React.FC = () => {
   const [query, setQuery] = useState("");
   const [targetLayer, setTargetLayer] = useState("");
-  const [catalogData, setCatalogData] = useState<CatalogEntriesResponse | null>(null);
-  const [selectedEntry, setSelectedEntry] = useState<CatalogRecord | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const fetchEntries = async () => {
-    setLoading(true);
-    try {
-      const res = await apiClient.getCatalogEntries(query, targetLayer, 30);
-      setCatalogData(res);
-    } catch (_) {
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchEntries();
-  }, [query, targetLayer]);
-
-  const handleInspectDetail = async (catalogId: string) => {
-    try {
-      const rec = await apiClient.getCatalogEntryDetail(catalogId);
-      setSelectedEntry(rec);
-    } catch (_) {}
-  };
+  const entries = useQuery({
+    queryKey: ["catalog", "entries", query, targetLayer],
+    queryFn: () => apiClient.getCatalogEntries(query, targetLayer, 30),
+    placeholderData: (previous) => previous,
+  });
+  const detail = useQuery({
+    queryKey: ["catalog", "entry", selectedId],
+    queryFn: () => apiClient.getCatalogEntryDetail(selectedId!),
+    enabled: Boolean(selectedId),
+  });
+  const catalogData = entries.data ?? null;
+  const selectedEntry = selectedId ? detail.data ?? null : null;
+  const handleInspectDetail = (catalogId: string) => setSelectedId(catalogId);
 
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col h-full overflow-hidden">
@@ -70,12 +57,12 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({ onSelectPatch })
       </div>
 
       <div className="flex-1 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
-        {!catalogData || catalogData.entries.length === 0 ? (
+        {!catalogData || (catalogData.entries ?? []).length === 0 ? (
           <div className="p-12 text-center text-xs text-slate-500">
             No verified transformations match the filter criteria.
           </div>
         ) : (
-          catalogData.entries.map((entry) => (
+          (catalogData.entries ?? []).map((entry) => (
             <div
               key={entry.catalog_id}
               onClick={() => handleInspectDetail(entry.catalog_id)}
@@ -122,7 +109,7 @@ export const CatalogBrowser: React.FC<CatalogBrowserProps> = ({ onSelectPatch })
                 </h4>
               </div>
               <button
-                onClick={() => setSelectedEntry(null)}
+                onClick={() => setSelectedId(null)}
                 className="p-1 text-slate-400 hover:text-slate-200"
               >
                 <X className="w-4 h-4" />

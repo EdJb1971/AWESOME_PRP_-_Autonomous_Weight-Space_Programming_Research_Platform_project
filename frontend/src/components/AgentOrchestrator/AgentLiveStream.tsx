@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { apiClient, ToolCallResponse } from "../../api/client";
-import { Terminal, Play, Zap, CheckCircle2, AlertTriangle, Layers, Cpu } from "lucide-react";
+import { apiClient, type ToolCallResponse, type ToolName } from "../../api/client";
+import { Terminal, Play, Zap } from "lucide-react";
 
 interface AgentLiveStreamProps {
   modelId: string;
@@ -18,7 +18,7 @@ export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
   const [hypothesis, setHypothesis] = useState(
     "Sparse intervention on intermediate attention weights amplifies target entity recall without cross-domain regression."
   );
-  const [toolName, setToolName] = useState<string>("inspect_tensor");
+  const [toolName, setToolName] = useState<ToolName>("inspect_tensor");
   const [toolArgsRaw, setToolArgsRaw] = useState<string>(
     JSON.stringify({ model_id: modelId || "model-sample", tensor_name: "layer1.weight", max_singular_values: 4 }, null, 2)
   );
@@ -124,7 +124,7 @@ export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
             </span>
             <select
               value={toolName}
-              onChange={(e) => setToolName(e.target.value)}
+              onChange={(e) => setToolName(e.target.value as ToolName)}
               className="bg-slate-900 border border-slate-800 rounded px-2 py-1 text-xs text-slate-200 font-mono"
             >
               <option value="inspect_tensor">inspect_tensor</option>

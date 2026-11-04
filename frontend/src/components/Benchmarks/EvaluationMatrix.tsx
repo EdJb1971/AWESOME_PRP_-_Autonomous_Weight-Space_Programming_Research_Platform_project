@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { apiClient, BenchmarkEvaluationResult } from "../../api/client";
-import { ShieldCheck, Play, Zap, AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
+import { apiClient, type BenchmarkEvaluationResult } from "../../api/client";
+import { ShieldCheck, Play, Zap, CheckCircle2, XCircle } from "lucide-react";
 
 interface EvaluationMatrixProps {
   modelId: string;

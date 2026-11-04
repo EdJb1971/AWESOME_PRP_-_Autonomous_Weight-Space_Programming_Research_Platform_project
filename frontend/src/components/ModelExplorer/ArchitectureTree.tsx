@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { LayerInfo } from "../../api/client";
-import { Layers, Search, ChevronRight, Hash, Box } from "lucide-react";
+import type { LayerInfo } from "../../api/client";
+import { Layers, Search, ChevronRight, Box } from "lucide-react";
 
 interface ArchitectureTreeProps {
   layers: LayerInfo[];

@@ -33,14 +33,13 @@ class Settings(BaseSettings):
 
     host: str = Field("127.0.0.1", description="API bind address")
     port: int = Field(8000, description="API port")
+    ui_port: int = Field(5280, description="Workbench dev-server port (`weightforge dev`); not Vite's 5173, to avoid clashes")
     # Replaced by a generated per-install token in Slice 0.4.
     auth_token: str = Field("valid-secret-key", description="Bearer token required by every API route")
     cors_origins: List[str] = Field(
         default_factory=lambda: [
-            "http://localhost:5173",
-            "http://127.0.0.1:5173",
-            "http://localhost:3000",
-            "http://127.0.0.1:3000",
+            "http://localhost:5280",
+            "http://127.0.0.1:5280",
         ]
     )
 

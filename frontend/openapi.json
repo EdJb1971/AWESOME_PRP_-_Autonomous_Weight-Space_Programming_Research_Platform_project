@@ -1,0 +1,2292 @@
+{
+  "components": {
+    "schemas": {
+      "BenchmarkControls": {
+        "properties": {
+          "magnitude_matched_noise": {
+            "description": "Score achieved with noise matched to candidate delta norm",
+            "title": "Magnitude Matched Noise",
+            "type": "number"
+          },
+          "no_op_control": {
+            "description": "Score achieved under identity no-op control",
+            "title": "No Op Control",
+            "type": "number"
+          },
+          "random_perturbation": {
+            "description": "Score achieved with pure Gaussian noise",
+            "title": "Random Perturbation",
+            "type": "number"
+          },
+          "unmodified_baseline": {
+            "description": "Score achieved by original base weights",
+            "title": "Unmodified Baseline",
+            "type": "number"
+          }
+        },
+        "required": [
+          "unmodified_baseline",
+          "random_perturbation",
+          "magnitude_matched_noise",
+          "no_op_control"
+        ],
+        "title": "BenchmarkControls",
+        "type": "object"
+      },
+      "BenchmarkEvaluationResult": {
+        "properties": {
+          "candidate_score": {
+            "description": "Score achieved by candidate transformed model",
+            "title": "Candidate Score",
+            "type": "number"
+          },
+          "controls": {
+            "$ref": "#/components/schemas/BenchmarkControls",
+            "description": "Mandatory baseline and noise controls"
+          },
+          "delta_vs_baseline": {
+            "description": "Performance gain or loss relative to unmodified baseline",
+            "title": "Delta Vs Baseline",
+            "type": "number"
+          },
+          "evaluation_id": {
+            "description": "Unique evaluation run identifier",
+            "title": "Evaluation Id",
+            "type": "string"
+          },
+          "exposure_count": {
+            "description": "Times this benchmark split has been accessed",
+            "title": "Exposure Count",
+            "type": "integer"
+          },
+          "regression_detected": {
+            "description": "True if candidate performs worse than baseline or random controls",
+            "title": "Regression Detected",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "evaluation_id",
+          "candidate_score",
+          "controls",
+          "delta_vs_baseline",
+          "regression_detected",
+          "exposure_count"
+        ],
+        "title": "BenchmarkEvaluationResult",
+        "type": "object"
+      },
+      "BenchmarkRunRequest": {
+        "properties": {
+          "benchmark_suite": {
+            "description": "Name of diagnostic benchmark suite",
+            "title": "Benchmark Suite",
+            "type": "string"
+          },
+          "model_id": {
+            "description": "Target model identifier",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "patch_id": {
+            "description": "Patch identifier currently undergoing evaluation",
+            "title": "Patch Id",
+            "type": "string"
+          },
+          "split": {
+            "description": "Data split to evaluate against",
+            "enum": [
+              "val",
+              "test"
+            ],
+            "title": "Split",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "patch_id",
+          "benchmark_suite",
+          "split"
+        ],
+        "title": "BenchmarkRunRequest",
+        "type": "object"
+      },
+      "BudgetSpentInfo": {
+        "properties": {
+          "tokens_consumed": {
+            "title": "Tokens Consumed",
+            "type": "integer"
+          },
+          "tool_calls_remaining": {
+            "title": "Tool Calls Remaining",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tool_calls_remaining",
+          "tokens_consumed"
+        ],
+        "title": "BudgetSpentInfo",
+        "type": "object"
+      },
+      "CatalogEntriesResponse": {
+        "properties": {
+          "entries": {
+            "description": "Catalog items",
+            "items": {
+              "$ref": "#/components/schemas/CatalogEntryItem"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "total": {
+            "description": "Total number of matching catalog entries",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total"
+        ],
+        "title": "CatalogEntriesResponse",
+        "type": "object"
+      },
+      "CatalogEntryItem": {
+        "properties": {
+          "baseline_score": {
+            "title": "Baseline Score",
+            "type": "number"
+          },
+          "candidate_score": {
+            "title": "Candidate Score",
+            "type": "number"
+          },
+          "catalog_id": {
+            "title": "Catalog Id",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "hypothesis": {
+            "title": "Hypothesis",
+            "type": "string"
+          },
+          "patch_name": {
+            "title": "Patch Name",
+            "type": "string"
+          },
+          "target_layer": {
+            "title": "Target Layer",
+            "type": "string"
+          },
+          "transform_category": {
+            "title": "Transform Category",
+            "type": "string"
+          }
+        },
+        "required": [
+          "catalog_id",
+          "patch_name",
+          "target_layer",
+          "hypothesis",
+          "transform_category",
+          "baseline_score",
+          "candidate_score",
+          "created_at"
+        ],
+        "title": "CatalogEntryItem",
+        "type": "object"
+      },
+      "CatalogRecord": {
+        "properties": {
+          "affected_tensors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Affected Tensors",
+            "type": "array"
+          },
+          "baseline_score": {
+            "title": "Baseline Score",
+            "type": "number"
+          },
+          "candidate_score": {
+            "title": "Candidate Score",
+            "type": "number"
+          },
+          "catalog_id": {
+            "title": "Catalog Id",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "delta_vs_baseline": {
+            "title": "Delta Vs Baseline",
+            "type": "number"
+          },
+          "hypothesis": {
+            "title": "Hypothesis",
+            "type": "string"
+          },
+          "mathematical_definition": {
+            "additionalProperties": true,
+            "title": "Mathematical Definition",
+            "type": "object"
+          },
+          "patch_id": {
+            "title": "Patch Id",
+            "type": "string"
+          },
+          "patch_name": {
+            "title": "Patch Name",
+            "type": "string"
+          },
+          "regression_matrix": {
+            "additionalProperties": true,
+            "title": "Regression Matrix",
+            "type": "object"
+          },
+          "reproduction_conditions": {
+            "additionalProperties": true,
+            "title": "Reproduction Conditions",
+            "type": "object"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "target_layer": {
+            "title": "Target Layer",
+            "type": "string"
+          },
+          "transform_category": {
+            "title": "Transform Category",
+            "type": "string"
+          }
+        },
+        "required": [
+          "catalog_id",
+          "patch_id",
+          "session_id",
+          "patch_name",
+          "target_layer",
+          "hypothesis",
+          "transform_category",
+          "baseline_score",
+          "candidate_score",
+          "delta_vs_baseline",
+          "created_at"
+        ],
+        "title": "CatalogRecord",
+        "type": "object"
+      },
+      "CatalogRegistrationRequest": {
+        "properties": {
+          "hypothesis": {
+            "description": "Scientific hypothesis motivating this transformation",
+            "title": "Hypothesis",
+            "type": "string"
+          },
+          "patch_id": {
+            "description": "Identifier of the validated patch",
+            "title": "Patch Id",
+            "type": "string"
+          },
+          "reproduction_conditions": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reproduction environment, seeds, and hyperparameter specifications",
+            "title": "Reproduction Conditions"
+          },
+          "session_id": {
+            "description": "Research session identifier providing provenance",
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "patch_id",
+          "session_id",
+          "hypothesis"
+        ],
+        "title": "CatalogRegistrationRequest",
+        "type": "object"
+      },
+      "CatalogRegistrationResponse": {
+        "properties": {
+          "catalog_id": {
+            "description": "Assigned unique catalog identifier",
+            "title": "Catalog Id",
+            "type": "string"
+          },
+          "registered_at": {
+            "description": "ISO timestamp of catalog indexing",
+            "title": "Registered At",
+            "type": "string"
+          },
+          "status": {
+            "default": "indexed",
+            "description": "Registration confirmation status",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "catalog_id",
+          "registered_at"
+        ],
+        "title": "CatalogRegistrationResponse",
+        "type": "object"
+      },
+      "CausalEffectReport": {
+        "properties": {
+          "baseline_logits": {
+            "description": "Baseline top-k logit distribution",
+            "items": {
+              "type": "number"
+            },
+            "title": "Baseline Logits",
+            "type": "array"
+          },
+          "causal_effect_score": {
+            "description": "Normalized magnitude of causal shift",
+            "title": "Causal Effect Score",
+            "type": "number"
+          },
+          "intervened_logits": {
+            "description": "Intervened top-k logit distribution",
+            "items": {
+              "type": "number"
+            },
+            "title": "Intervened Logits",
+            "type": "array"
+          },
+          "intervention_id": {
+            "description": "Unique intervention identifier",
+            "title": "Intervention Id",
+            "type": "string"
+          },
+          "kl_divergence": {
+            "description": "Kullback-Leibler divergence between baseline and intervened logits",
+            "title": "Kl Divergence",
+            "type": "number"
+          }
+        },
+        "required": [
+          "intervention_id",
+          "baseline_logits",
+          "intervened_logits",
+          "kl_divergence",
+          "causal_effect_score"
+        ],
+        "title": "CausalEffectReport",
+        "type": "object"
+      },
+      "CausalInterventionSpec": {
+        "properties": {
+          "base_prompt": {
+            "description": "Base context input",
+            "title": "Base Prompt",
+            "type": "string"
+          },
+          "intervention_type": {
+            "description": "Type of causal intervention",
+            "enum": [
+              "patch",
+              "ablate",
+              "steer"
+            ],
+            "title": "Intervention Type",
+            "type": "string"
+          },
+          "model_id": {
+            "description": "Model identifier",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "source_prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Source donor prompt for patch operations",
+            "title": "Source Prompt"
+          },
+          "steering_scale": {
+            "default": 1.0,
+            "description": "Scale multiplier for steer intervention",
+            "title": "Steering Scale",
+            "type": "number"
+          },
+          "target_layer": {
+            "description": "Layer name to intervene upon",
+            "title": "Target Layer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "base_prompt",
+          "target_layer",
+          "intervention_type"
+        ],
+        "title": "CausalInterventionSpec",
+        "type": "object"
+      },
+      "CreateSessionRequest": {
+        "properties": {
+          "hypothesis": {
+            "description": "Scientific hypothesis guiding the research session",
+            "title": "Hypothesis",
+            "type": "string"
+          },
+          "max_token_budget": {
+            "default": 16000,
+            "description": "Aggregate token budget for transcripts",
+            "maximum": 128000.0,
+            "minimum": 500.0,
+            "title": "Max Token Budget",
+            "type": "integer"
+          },
+          "max_tool_calls": {
+            "default": 20,
+            "description": "Maximum allowed structured tool invocations",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Max Tool Calls",
+            "type": "integer"
+          },
+          "model_id": {
+            "description": "Target model identifier",
+            "title": "Model Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hypothesis",
+          "model_id"
+        ],
+        "title": "CreateSessionRequest",
+        "type": "object"
+      },
+      "CreateSessionResponse": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "remaining_calls": {
+            "title": "Remaining Calls",
+            "type": "integer"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "status",
+          "remaining_calls",
+          "created_at"
+        ],
+        "title": "CreateSessionResponse",
+        "type": "object"
+      },
+      "ExperimentLineageResponse": {
+        "properties": {
+          "hypothesis": {
+            "title": "Hypothesis",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/LineageStepNode"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "session_id",
+          "hypothesis",
+          "steps"
+        ],
+        "title": "ExperimentLineageResponse",
+        "type": "object"
+      },
+      "ExportResult": {
+        "properties": {
+          "export_path": {
+            "description": "Filesystem destination of exported model",
+            "title": "Export Path",
+            "type": "string"
+          },
+          "format": {
+            "description": "Exported format",
+            "title": "Format",
+            "type": "string"
+          },
+          "max_absolute_delta": {
+            "description": "Maximum absolute difference across tensors",
+            "title": "Max Absolute Delta",
+            "type": "number"
+          },
+          "verified": {
+            "description": "Whether parity check satisfied tolerance threshold",
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "export_path",
+          "format",
+          "max_absolute_delta",
+          "verified"
+        ],
+        "title": "ExportResult",
+        "type": "object"
+      },
+      "ExportSpec": {
+        "properties": {
+          "model_id": {
+            "description": "Model identifier",
+            "pattern": "^[a-zA-Z0-9_\\-]+$",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "parity_tolerance": {
+            "default": 0.001,
+            "description": "Maximum acceptable absolute numerical delta",
+            "title": "Parity Tolerance",
+            "type": "number"
+          },
+          "quantization": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional quantization method, e.g., Q4_K_M",
+            "title": "Quantization"
+          },
+          "target_format": {
+            "description": "Format to export: gguf or ollama",
+            "title": "Target Format",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "target_format"
+        ],
+        "title": "ExportSpec",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "InspectModelRequest": {
+        "properties": {
+          "checkpoint_path": {
+            "description": "Path to checkpoint file or directory",
+            "title": "Checkpoint Path",
+            "type": "string"
+          },
+          "model_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional model architecture hint",
+            "title": "Model Type"
+          }
+        },
+        "required": [
+          "checkpoint_path"
+        ],
+        "title": "InspectModelRequest",
+        "type": "object"
+      },
+      "InspectTensorRequest": {
+        "properties": {
+          "max_singular_values": {
+            "default": 8,
+            "description": "Number of top singular values to extract",
+            "maximum": 64.0,
+            "minimum": 1.0,
+            "title": "Max Singular Values",
+            "type": "integer"
+          },
+          "model_id": {
+            "description": "Registered model ID",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "tensor_name": {
+            "description": "Layer or parameter name to analyze",
+            "title": "Tensor Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "tensor_name"
+        ],
+        "title": "InspectTensorRequest",
+        "type": "object"
+      },
+      "LayerActivationStats": {
+        "properties": {
+          "l2_norm": {
+            "description": "L2 Frobenius norm of activation tensor",
+            "title": "L2 Norm",
+            "type": "number"
+          },
+          "mean": {
+            "description": "Mean activation value",
+            "title": "Mean",
+            "type": "number"
+          },
+          "sample_vector": {
+            "description": "Representative sample vector",
+            "items": {
+              "type": "number"
+            },
+            "title": "Sample Vector",
+            "type": "array"
+          },
+          "std": {
+            "description": "Standard deviation of activations",
+            "title": "Std",
+            "type": "number"
+          }
+        },
+        "required": [
+          "mean",
+          "std",
+          "l2_norm"
+        ],
+        "title": "LayerActivationStats",
+        "type": "object"
+      },
+      "LayerInfo": {
+        "properties": {
+          "device": {
+            "description": "Host or accelerator device location",
+            "title": "Device",
+            "type": "string"
+          },
+          "dtype": {
+            "description": "Data type as string",
+            "title": "Dtype",
+            "type": "string"
+          },
+          "name": {
+            "description": "Parameter tensor or layer name",
+            "title": "Name",
+            "type": "string"
+          },
+          "numel": {
+            "description": "Total number of scalar elements",
+            "title": "Numel",
+            "type": "integer"
+          },
+          "shape": {
+            "description": "Tensor dimension sizes",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Shape",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "shape",
+          "dtype",
+          "device",
+          "numel"
+        ],
+        "title": "LayerInfo",
+        "type": "object"
+      },
+      "LineageStepNode": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "metrics": {
+            "additionalProperties": true,
+            "title": "Metrics",
+            "type": "object"
+          },
+          "phase": {
+            "title": "Phase",
+            "type": "string"
+          },
+          "step_id": {
+            "title": "Step Id",
+            "type": "string"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step_id",
+          "phase",
+          "action",
+          "timestamp"
+        ],
+        "title": "LineageStepNode",
+        "type": "object"
+      },
+      "ModelArchitectureManifest": {
+        "properties": {
+          "layers": {
+            "description": "Manifest of enumerated layers",
+            "items": {
+              "$ref": "#/components/schemas/LayerInfo"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "model_id": {
+            "description": "Unique identifier for the inspected model",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "total_parameters": {
+            "description": "Aggregate scalar parameter count across all layers",
+            "title": "Total Parameters",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model_id",
+          "total_parameters"
+        ],
+        "title": "ModelArchitectureManifest",
+        "type": "object"
+      },
+      "PatchApplicationResult": {
+        "properties": {
+          "baseline_hash": {
+            "description": "Bitwise SHA-256 before application",
+            "title": "Baseline Hash",
+            "type": "string"
+          },
+          "budget_cleared": {
+            "description": "Whether modification respected max_delta_l2",
+            "title": "Budget Cleared",
+            "type": "boolean"
+          },
+          "category": {
+            "description": "Categorization of the transformation",
+            "title": "Category",
+            "type": "string"
+          },
+          "delta_norm": {
+            "description": "L2 Frobenius norm of modification",
+            "title": "Delta Norm",
+            "type": "number"
+          },
+          "patch_id": {
+            "description": "Identifier of applied patch",
+            "title": "Patch Id",
+            "type": "string"
+          },
+          "patched_hash": {
+            "description": "Bitwise SHA-256 after application",
+            "title": "Patched Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "patch_id",
+          "baseline_hash",
+          "patched_hash",
+          "delta_norm",
+          "budget_cleared",
+          "category"
+        ],
+        "title": "PatchApplicationResult",
+        "type": "object"
+      },
+      "PatchManifest": {
+        "properties": {
+          "indices": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Coordinate indices for sparse edits",
+            "title": "Indices"
+          },
+          "max_delta_l2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upper bound for L2 norm of parameter delta",
+            "title": "Max Delta L2"
+          },
+          "model_id": {
+            "description": "Model identifier",
+            "pattern": "^[a-zA-Z0-9_\\-]+$",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "operation": {
+            "$ref": "#/components/schemas/TransformOperation",
+            "description": "Mathematical transform operation"
+          },
+          "patch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Unique patch identifier",
+            "title": "Patch Id"
+          },
+          "patch_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "patch",
+            "description": "Descriptive name of the patch",
+            "title": "Patch Name"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rank r for low-rank updates (U @ V)",
+            "title": "Rank"
+          },
+          "scale_factor": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Multiplier for scalar scaling",
+            "title": "Scale Factor"
+          },
+          "target_layer": {
+            "description": "Target parameter tensor name",
+            "title": "Target Layer",
+            "type": "string"
+          },
+          "transform_type": {
+            "$ref": "#/components/schemas/TransformCategory",
+            "description": "Methodological categorization"
+          },
+          "u_matrix": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left low-rank factor U",
+            "title": "U Matrix"
+          },
+          "v_matrix": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Right low-rank factor V",
+            "title": "V Matrix"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Scalar delta values for sparse edits",
+            "title": "Values"
+          }
+        },
+        "required": [
+          "model_id",
+          "target_layer",
+          "transform_type",
+          "operation"
+        ],
+        "title": "PatchManifest",
+        "type": "object"
+      },
+      "RollbackRequest": {
+        "properties": {
+          "model_id": {
+            "description": "Model identifier",
+            "pattern": "^[a-zA-Z0-9_\\-]+$",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "patch_id": {
+            "description": "Identifier of patch to roll back",
+            "title": "Patch Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "patch_id"
+        ],
+        "title": "RollbackRequest",
+        "type": "object"
+      },
+      "SystemResourceResponse": {
+        "properties": {
+          "active_device": {
+            "description": "Currently selected acceleration device",
+            "title": "Active Device",
+            "type": "string"
+          },
+          "ram_allocated_mb": {
+            "description": "Host RAM allocated in megabytes",
+            "title": "Ram Allocated Mb",
+            "type": "number"
+          },
+          "threshold_exceeded": {
+            "description": "Whether VRAM or RAM thresholds are exceeded",
+            "title": "Threshold Exceeded",
+            "type": "boolean"
+          },
+          "vram_allocated_mb": {
+            "description": "Allocated VRAM in megabytes",
+            "title": "Vram Allocated Mb",
+            "type": "number"
+          },
+          "vram_reserved_mb": {
+            "description": "Reserved VRAM in megabytes",
+            "title": "Vram Reserved Mb",
+            "type": "number"
+          }
+        },
+        "required": [
+          "vram_allocated_mb",
+          "vram_reserved_mb",
+          "ram_allocated_mb",
+          "active_device",
+          "threshold_exceeded"
+        ],
+        "title": "SystemResourceResponse",
+        "type": "object"
+      },
+      "TensorSpectralSummary": {
+        "properties": {
+          "compact_summary_tokens": {
+            "description": "Token-bounded ASCII/numerical summary for LLMs",
+            "title": "Compact Summary Tokens",
+            "type": "string"
+          },
+          "l1_norm": {
+            "description": "L1 norm of parameter values",
+            "title": "L1 Norm",
+            "type": "number"
+          },
+          "l2_norm": {
+            "description": "Frobenius / L2 norm of parameter values",
+            "title": "L2 Norm",
+            "type": "number"
+          },
+          "outlier_ratio": {
+            "default": 0.0,
+            "description": "Fraction of values exceeding 3 standard deviations",
+            "title": "Outlier Ratio",
+            "type": "number"
+          },
+          "shape": {
+            "description": "Tensor shape dimensions",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Shape",
+            "type": "array"
+          },
+          "singular_values": {
+            "description": "Dominant singular values",
+            "items": {
+              "type": "number"
+            },
+            "title": "Singular Values",
+            "type": "array"
+          },
+          "sparsity_ratio": {
+            "description": "Proportion of near-zero values",
+            "title": "Sparsity Ratio",
+            "type": "number"
+          },
+          "tensor_name": {
+            "description": "Analyzed tensor layer name",
+            "title": "Tensor Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tensor_name",
+          "shape",
+          "sparsity_ratio",
+          "l1_norm",
+          "l2_norm",
+          "compact_summary_tokens"
+        ],
+        "title": "TensorSpectralSummary",
+        "type": "object"
+      },
+      "ToolCallRequest": {
+        "properties": {
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "tool_arguments": {
+            "additionalProperties": true,
+            "title": "Tool Arguments",
+            "type": "object"
+          },
+          "tool_name": {
+            "enum": [
+              "inspect_model",
+              "inspect_tensor",
+              "trace_activations",
+              "causal_intervene",
+              "apply_patch",
+              "rollback_patch",
+              "run_benchmark"
+            ],
+            "title": "Tool Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "tool_name",
+          "tool_arguments"
+        ],
+        "title": "ToolCallRequest",
+        "type": "object"
+      },
+      "ToolCallResponse": {
+        "properties": {
+          "budget_spent": {
+            "$ref": "#/components/schemas/BudgetSpentInfo"
+          },
+          "call_id": {
+            "title": "Call Id",
+            "type": "string"
+          },
+          "output": {
+            "additionalProperties": true,
+            "title": "Output",
+            "type": "object"
+          },
+          "tool_name": {
+            "title": "Tool Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id",
+          "tool_name",
+          "output",
+          "budget_spent"
+        ],
+        "title": "ToolCallResponse",
+        "type": "object"
+      },
+      "TraceRequest": {
+        "properties": {
+          "model_id": {
+            "description": "Registered model identifier",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "prompt": {
+            "description": "Input evaluation prompt",
+            "title": "Prompt",
+            "type": "string"
+          },
+          "target_layers": {
+            "description": "List of target layer names to trace",
+            "items": {
+              "type": "string"
+            },
+            "title": "Target Layers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "model_id",
+          "prompt",
+          "target_layers"
+        ],
+        "title": "TraceRequest",
+        "type": "object"
+      },
+      "TraceResult": {
+        "properties": {
+          "activations": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LayerActivationStats"
+            },
+            "description": "Layer-wise activation statistics and sample vectors",
+            "title": "Activations",
+            "type": "object"
+          },
+          "tokens": {
+            "description": "Token sequence passed to the model",
+            "items": {
+              "type": "string"
+            },
+            "title": "Tokens",
+            "type": "array"
+          },
+          "trace_id": {
+            "description": "Unique tracing execution identifier",
+            "title": "Trace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trace_id",
+          "tokens",
+          "activations"
+        ],
+        "title": "TraceResult",
+        "type": "object"
+      },
+      "TransformCategory": {
+        "enum": [
+          "DIRECT_WSP",
+          "HYBRID_WSP",
+          "CONVENTIONAL"
+        ],
+        "title": "TransformCategory",
+        "type": "string"
+      },
+      "TransformOperation": {
+        "enum": [
+          "sparse_edit",
+          "low_rank_update",
+          "scalar_scale"
+        ],
+        "title": "TransformOperation",
+        "type": "string"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "VerificationReport": {
+        "properties": {
+          "model_id": {
+            "description": "Model identifier",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "restored_at": {
+            "description": "ISO timestamp of rollback verification",
+            "title": "Restored At",
+            "type": "string"
+          },
+          "success": {
+            "description": "True if restored tensor matches baseline SHA-256 bitwise",
+            "title": "Success",
+            "type": "boolean"
+          },
+          "verified_hash": {
+            "description": "SHA-256 hash verified post-rollback",
+            "title": "Verified Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "model_id",
+          "verified_hash",
+          "restored_at"
+        ],
+        "title": "VerificationReport",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Experimental Weight-Space Programming Platform Backend",
+    "title": "WeightForge Engine",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/activations/intervene": {
+      "post": {
+        "operationId": "causal_intervene_api_v1_activations_intervene_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CausalInterventionSpec"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CausalEffectReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Causal Intervene",
+        "tags": [
+          "Activations & Interventions"
+        ]
+      }
+    },
+    "/api/v1/activations/trace": {
+      "post": {
+        "operationId": "trace_activations_api_v1_activations_trace_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TraceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trace Activations",
+        "tags": [
+          "Activations & Interventions"
+        ]
+      }
+    },
+    "/api/v1/agent/session": {
+      "post": {
+        "operationId": "create_agent_session_api_v1_agent_session_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Agent Session",
+        "tags": [
+          "Agent Orchestrator & Lineage"
+        ]
+      }
+    },
+    "/api/v1/agent/tool_call": {
+      "post": {
+        "operationId": "execute_agent_tool_call_api_v1_agent_tool_call_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolCallRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolCallResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Execute Agent Tool Call",
+        "tags": [
+          "Agent Orchestrator & Lineage"
+        ]
+      }
+    },
+    "/api/v1/benchmarks/run": {
+      "post": {
+        "operationId": "run_benchmark_api_v1_benchmarks_run_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BenchmarkRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkEvaluationResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Benchmark",
+        "tags": [
+          "Benchmarks & Controls"
+        ]
+      }
+    },
+    "/api/v1/catalog/entries": {
+      "get": {
+        "operationId": "list_catalog_entries_api_v1_catalog_entries_get",
+        "parameters": [
+          {
+            "description": "Keyword search across hypothesis and layer",
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keyword search across hypothesis and layer",
+              "title": "Query"
+            }
+          },
+          {
+            "description": "Target parameter tensor name",
+            "in": "query",
+            "name": "target_layer",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Target parameter tensor name",
+              "title": "Target Layer"
+            }
+          },
+          {
+            "description": "Maximum results to return",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Maximum results to return",
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogEntriesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Catalog Entries",
+        "tags": [
+          "Transformation Catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/entries/{catalog_id}": {
+      "get": {
+        "operationId": "get_catalog_entry_detail_api_v1_catalog_entries__catalog_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "catalog_id",
+            "required": true,
+            "schema": {
+              "title": "Catalog Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Catalog Entry Detail",
+        "tags": [
+          "Transformation Catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/register": {
+      "post": {
+        "operationId": "register_catalog_entry_api_v1_catalog_register_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogRegistrationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogRegistrationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register Catalog Entry",
+        "tags": [
+          "Transformation Catalog"
+        ]
+      }
+    },
+    "/api/v1/experiments/{session_id}/lineage": {
+      "get": {
+        "operationId": "get_session_lineage_api_v1_experiments__session_id__lineage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentLineageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Session Lineage",
+        "tags": [
+          "Agent Orchestrator & Lineage"
+        ]
+      }
+    },
+    "/api/v1/models/export": {
+      "post": {
+        "operationId": "export_model_api_v1_models_export_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportSpec"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Model",
+        "tags": [
+          "Inspection & Hardware"
+        ]
+      }
+    },
+    "/api/v1/models/inspect": {
+      "post": {
+        "operationId": "inspect_model_api_v1_models_inspect_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InspectModelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelArchitectureManifest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inspect Model",
+        "tags": [
+          "Inspection & Hardware"
+        ]
+      }
+    },
+    "/api/v1/models/inspect/tensor": {
+      "post": {
+        "operationId": "inspect_tensor_api_v1_models_inspect_tensor_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InspectTensorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TensorSpectralSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inspect Tensor",
+        "tags": [
+          "Inspection & Hardware"
+        ]
+      }
+    },
+    "/api/v1/system/resources": {
+      "get": {
+        "operationId": "get_system_resources_api_v1_system_resources_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemResourceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get System Resources",
+        "tags": [
+          "Inspection & Hardware"
+        ]
+      }
+    },
+    "/api/v1/transforms/apply": {
+      "post": {
+        "operationId": "apply_transform_patch_api_v1_transforms_apply_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchManifest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatchApplicationResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Transform Patch",
+        "tags": [
+          "Weight Transforms"
+        ]
+      }
+    },
+    "/api/v1/transforms/rollback": {
+      "post": {
+        "operationId": "rollback_transform_patch_api_v1_transforms_rollback_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RollbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rollback Transform Patch",
+        "tags": [
+          "Weight Transforms"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    }
+  }
+}

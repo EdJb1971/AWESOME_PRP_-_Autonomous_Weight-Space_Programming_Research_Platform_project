@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { apiClient, CausalEffectReport, TraceResult } from "../../api/client";
-import { Activity, Play, Zap, ArrowRight, ShieldCheck, AlertCircle } from "lucide-react";
+import { apiClient, type CausalEffectReport } from "../../api/client";
+import { Activity, Play, Zap, ArrowRight, AlertCircle } from "lucide-react";
 
 interface ActivationViewerProps {
   modelId: string;
@@ -17,7 +17,6 @@ export const ActivationViewer: React.FC<ActivationViewerProps> = ({
   const [steeringScale, setSteeringScale] = useState<number>(1.5);
 
   const [report, setReport] = useState<CausalEffectReport | null>(null);
-  const [traceResult, setTraceResult] = useState<TraceResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,9 +37,6 @@ export const ActivationViewer: React.FC<ActivationViewerProps> = ({
         steering_scale: steeringScale,
       });
       setReport(res);
-
-      const trace = await apiClient.traceActivations(modelId, basePrompt, [selectedLayer]);
-      setTraceResult(trace);
     } catch (err: any) {
       setError(err.message || "Intervention failed");
     } finally {

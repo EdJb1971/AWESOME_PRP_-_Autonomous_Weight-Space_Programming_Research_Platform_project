@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react";
-import { apiClient, TensorSpectralSummary } from "../../api/client";
+import React from "react";
+import { useQuery } from "@tanstack/react-query";
+import { apiClient } from "../../api/client";
 import { BarChart2, Activity, Zap, CheckCircle2, AlertCircle } from "lucide-react";
 
 interface TensorInspectorProps {
@@ -11,39 +12,15 @@ export const TensorInspector: React.FC<TensorInspectorProps> = ({
   modelId,
   selectedLayer,
 }) => {
-  const [summary, setSummary] = useState<TensorSpectralSummary | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!modelId || !selectedLayer) {
-      setSummary(null);
-      return;
-    }
-
-    let isMounted = true;
-    setLoading(true);
-    setError(null);
-
-    apiClient
-      .inspectTensor(modelId, selectedLayer, 8)
-      .then((data) => {
-        if (isMounted) {
-          setSummary(data);
-          setLoading(false);
-        }
-      })
-      .catch((err) => {
-        if (isMounted) {
-          setError(err.message || "Failed to analyze tensor");
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [modelId, selectedLayer]);
+  const query = useQuery({
+    queryKey: ["tensor", modelId, selectedLayer],
+    queryFn: () => apiClient.inspectTensor(modelId, selectedLayer!, 8),
+    enabled: Boolean(modelId && selectedLayer),
+  });
+  const summary = query.data ?? null;
+  const singularValues = summary?.singular_values ?? [];
+  const loading = query.isFetching;
+  const error = query.isError ? query.error.message || "Failed to analyze tensor" : null;
 
   if (!selectedLayer) {
     return (
@@ -106,7 +83,7 @@ export const TensorInspector: React.FC<TensorInspectorProps> = ({
             </div>
           </div>
 
-          {summary.singular_values.length > 0 && (
+          {singularValues.length > 0 && (
             <div className="bg-slate-950 p-3 rounded-lg border border-slate-800">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-medium text-slate-300">Top Singular Values (SVD Spectrum)</span>
@@ -114,8 +91,8 @@ export const TensorInspector: React.FC<TensorInspectorProps> = ({
               </div>
               <div className="flex items-end gap-1.5 h-20 pt-2 px-1 border-b border-slate-800">
                 {(() => {
-                  const maxVal = Math.max(...summary.singular_values, 1e-4);
-                  return summary.singular_values.map((val, idx) => {
+                  const maxVal = Math.max(...singularValues, 1e-4);
+                  return singularValues.map((val, idx) => {
                     const heightPct = Math.max(8, (val / maxVal) * 100);
                     return (
                       <div key={idx} className="flex-1 flex flex-col items-center gap-1 group">
