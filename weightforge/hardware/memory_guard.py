@@ -76,6 +76,14 @@ class HardwareMemoryGuard(IHardwareMemoryGuard):
             torch.cuda.empty_cache()
         return evicted_count
 
+    def cache_cpu_tensor(self, name: str, tensor: torch.Tensor) -> None:
+        """Refresh a CPU inspection cache after an atomic parameter write."""
+        self._allocated_slices[name] = tensor.detach().cpu().clone()
+
+    def forget_tensors(self, names: list[str]) -> None:
+        for name in names:
+            self._allocated_slices.pop(name, None)
+
     async def allocate_tensor_slice(
         self,
         layer_name: str,

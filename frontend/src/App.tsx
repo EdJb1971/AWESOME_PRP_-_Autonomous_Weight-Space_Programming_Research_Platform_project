@@ -48,9 +48,9 @@ export const App: React.FC = () => {
 
 const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => {
   const queryClient = useQueryClient();
-  const [modelId] = useState<string>("");
-  const [layers] = useState<LayerInfo[]>([]);
-  const totalParams = layers.reduce((sum, l) => sum + l.numel, 0);
+  const [modelId, setModelId] = useState<string>("");
+  const [layers, setLayers] = useState<LayerInfo[]>([]);
+  const [totalParams, setTotalParams] = useState(0);
   const [selectedLayer, setSelectedLayer] = useState<string | null>(null);
   const [, setActivePatchId] = useState<string | null>(null);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
@@ -121,7 +121,7 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
         </div>
       </header>
 
-      <div role="status" className="bg-amber-950/40 border-b border-amber-900 px-4 py-2 text-xs text-amber-200">Research build: real model loading is available. Live inspection and editing are being connected in roadmap order.</div>
+      <div role="status" className="bg-amber-950/40 border-b border-amber-900 px-4 py-2 text-xs text-amber-200">{modelId ? `Live model selected: ${modelId}. Inspection and edits use its actual parameters.` : "Research build: load a real model in Model Explorer to inspect or edit its parameters."}</div>
       <main className="flex-1 p-4 overflow-hidden">
         <Routes>
           <Route path="/" element={<Navigate to="/explorer" replace />} />
@@ -129,7 +129,7 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
             path="/explorer"
             element={
               <div className="flex flex-col gap-4 h-full overflow-auto">
-                <ModelLoadPanel />
+                <ModelLoadPanel selectedId={modelId} onSelect={(model) => { setModelId(model.model_id); setLayers(model.parameters); setTotalParams(model.num_parameters); setSelectedLayer(null); }} onUnload={(id) => { if (id === modelId) { setModelId(""); setLayers([]); setTotalParams(0); setSelectedLayer(null); } }} />
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 min-h-80 flex-1">
                 <ArchitectureTree
                   layers={layers}
@@ -146,7 +146,7 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
           <Route path="/activations" element={<ActivationViewer />} />
           <Route
             path="/transforms"
-            element={<PatchComposer modelId={modelId} selectedLayer={selectedLayer} onPatchApplied={setActivePatchId} />}
+            element={<PatchComposer key={`${modelId}:${selectedLayer}`} modelId={modelId} selectedLayer={selectedLayer} onPatchApplied={setActivePatchId} />}
           />
           <Route
             path="/agent"

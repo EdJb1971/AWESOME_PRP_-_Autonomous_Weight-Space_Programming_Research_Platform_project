@@ -806,6 +806,8 @@ export interface components {
             model_type: string;
             /** Num Parameters */
             num_parameters: number;
+            /** Parameters */
+            parameters: components["schemas"]["LayerInfo"][];
             /** Source Revision */
             source_revision: string | null;
             /** State Id */
@@ -815,7 +817,7 @@ export interface components {
         PatchApplicationResult: {
             /**
              * Baseline Hash
-             * @description Bitwise SHA-256 before application
+             * @description Bitwise SHA-256 of the checkpoint parameter baseline
              */
             baseline_hash: string;
             /**
@@ -829,8 +831,13 @@ export interface components {
              */
             category: string;
             /**
+             * Content Digest
+             * @description Actual live model contents after edit
+             */
+            content_digest?: string | null;
+            /**
              * Delta Norm
-             * @description L2 Frobenius norm of modification
+             * @description Constructed delta L2 norm; realised post-cast reporting ships in 2.3
              */
             delta_norm: number;
             /**
@@ -843,6 +850,11 @@ export interface components {
              * @description Bitwise SHA-256 after application
              */
             patched_hash: string;
+            /**
+             * State Id
+             * @description Logical state after edit, for a loaded inference model
+             */
+            state_id?: string | null;
         };
         /** PatchManifest */
         PatchManifest: {
@@ -1105,6 +1117,11 @@ export interface components {
         /** VerificationReport */
         VerificationReport: {
             /**
+             * Content Digest
+             * @description Actual whole-model digest after restoration, when loaded
+             */
+            content_digest?: string | null;
+            /**
              * Model Id
              * @description Model identifier
              */
@@ -1121,19 +1138,24 @@ export interface components {
              */
             restores_original_baseline: true;
             /**
+             * State Id
+             * @description Logical model state after baseline restoration
+             */
+            state_id?: string | null;
+            /**
              * Success
-             * @description Baseline write completed; live-state verification is not implemented until 2.1
+             * @description Live parameter hash matches its checkpoint baseline; this is not stacked undo
              */
             success: boolean;
             /**
              * Verification Scope
-             * @default stored_baseline_only
+             * @default live_parameter
              * @constant
              */
-            verification_scope: "stored_baseline_only";
+            verification_scope: "live_parameter";
             /**
              * Verified Hash
-             * @description Legacy field: hash of the stored baseline copy, not a live-state verification
+             * @description SHA-256 of the live parameter read back after baseline restoration
              */
             verified_hash: string;
         };

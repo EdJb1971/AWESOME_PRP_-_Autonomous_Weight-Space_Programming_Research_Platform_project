@@ -14,9 +14,10 @@ import torch
 from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
 
 from weightforge.config import get_settings
-from weightforge.core.errors import Invalid, NotFound
+from weightforge.core.errors import Invalid, NotFound, StateIntegrityError
 from weightforge.core.paths import safe_path
 from weightforge.core.singletons import singleton
+from weightforge.hardware.schemas import LayerInfo
 from weightforge.hardware.tensor_loader import get_tensor_loader, validate_checkpoint_path
 from weightforge.runtime.adapters import ArchitectureAdapter, get_adapter
 from weightforge.runtime.checkpoints import checkpoint_files, read_json, safetensor_metadata, verify_shard_index
@@ -51,6 +52,27 @@ class ModelHandle:
     state_id: str
     source_revision: str | None = None
     lock: threading.RLock = field(default_factory=threading.RLock)
+    applied_manifests: list[dict] = field(default_factory=list)
+    expected_digest: str = ""
+
+    def __post_init__(self):
+        self.expected_digest = self.base_fingerprint
+
+    def verify_state(self) -> str:
+        actual = content_digest(self.module)
+        if actual != self.expected_digest:
+            raise StateIntegrityError("Live model contents differ from its recorded logical state")
+        return actual
+
+    def record_patch(self, manifest: dict) -> None:
+        self.applied_manifests.append(manifest)
+        self.refresh_state_id()
+
+    def refresh_state_id(self) -> None:
+        self.state_id = hashlib.sha256(
+            json.dumps([self.base_fingerprint, self.applied_manifests], sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        self.expected_digest = content_digest(self.module)
 
     def info(self) -> ModelInfo:
         points = self.adapter.hook_points(self.config)
@@ -64,9 +86,13 @@ class ModelHandle:
                 device=str(parameter.device),
                 dtype=str(parameter.dtype),
                 num_parameters=sum(p.numel() for p in self.module.parameters()),
+                parameters=[
+                    LayerInfo(name=name, shape=list(p.shape), dtype=str(p.dtype), device=str(p.device), numel=p.numel())
+                    for name, p in self.module.named_parameters(remove_duplicate=False)
+                ],
                 base_fingerprint=self.base_fingerprint,
                 state_id=self.state_id,
-                content_digest=content_digest(self.module),
+                content_digest=self.verify_state(),
                 hook_points={name: point.module_path for name, point in points.items()},
                 hook_kinds={name: point.kind for name, point in points.items()},
             )
@@ -162,6 +188,7 @@ class ModelRuntime:
         with self._lock:
             handle = self.get(model_id)
             with handle.lock:
+                get_tensor_loader().forget_model(model_id)
                 del self._handles[model_id]
 
     def load(self, request: LoadModelRequest) -> ModelHandle:
@@ -317,12 +344,17 @@ class ModelRuntime:
             handle = ModelHandle(
                 uuid.uuid4().hex, module, tokenizer, config, adapter, directory, fingerprint, state_id, revision
             )
+            # Own writable parameter storage; never rely on checkpoint mmap copy-on-write behavior.
+            with torch.no_grad():
+                for parameter in module.parameters():
+                    parameter.data = parameter.detach().clone()
             # Cache is advisory only: never accept a stale file signature as proof of live values.
             cache_dir = settings.data_dir / "fingerprints"
             cache_dir.mkdir(parents=True, exist_ok=True)
             key = hashlib.sha256(json.dumps([signatures, request.dtype], sort_keys=True).encode()).hexdigest()
             cache_path = cache_dir / f"{key}.json"
             cache_path.write_text(json.dumps({"files": signatures, "base_fingerprint": fingerprint}), encoding="utf-8")
+            get_tensor_loader().register_live_model(handle, roots=roots, allow_pickle=request.allow_pickle)
             self._handles[handle.model_id] = handle
             return handle
         except (OSError, ValueError, RuntimeError, KeyError, AttributeError) as exc:

@@ -23,7 +23,7 @@ npm install --prefix frontend
 
 .venv\Scripts\weightforge dev             # API :8000 (auto-reload) + UI http://127.0.0.1:5280
 .venv\Scripts\weightforge serve           # API only
-.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 300 passed, 2 skipped
+.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 314 passed, 2 skipped
 .venv\Scripts\python -m pytest -m empirical   # T2 demonstrations -> reports/empirical/*.json
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
@@ -57,7 +57,7 @@ Hard rules from the roadmap:
 - **T1 tests gate merges and must be deterministic** (toy or tiny models, no network). Pretrained-model behaviour is **T2**: it's recorded, never asserted as a hard gate.
 - **Exact status codes in tests.** Never `in (400, 404, 422)`.
 
-## 4. Codebase conventions (after Slice 1.1)
+## 4. Codebase conventions (after Slice 1.2)
 
 **Backend** (`weightforge/`; renamed from `backend.src` in Slice 1.1)
 - **Configuration:** only via `weightforge.config.get_settings()` (`WEIGHTFORGE_*` env vars or `.env`). No `os.environ` anywhere else.
@@ -89,7 +89,7 @@ Hard rules from the roadmap:
 | Benchmarks | 501 at service and API/tool boundaries; synthetic scoring and controls deleted | 3.x |
 | GGUF/Ollama export | 501; placeholder writers and fake parity results deleted | 8.x |
 | Agent | Manual JSON tool dispatcher, no LLM. Budget side effects/races remain open. | 6.x |
-| Rollback | Original baseline restore, not stacked undo. Response `verification_scope=stored_baseline_only`; no independent live-state check. | 2.1 |
+| Rollback | Checkpoint parameter baseline restore with live read-back verification (`live_parameter`); resets earlier edits on that parameter. Stacked undo/persistence remain open. | 2.1–2.2 |
 | UI model loading | Empty checkpoint state; the fake model/layer list is gone. Real loading/module-vs-parameter wiring remains open. | 1.3 |
 | Catalog | New registration 501; stored metadata is `legacy_unverified`, with no replay guarantee | 3.x–4.x |
 

@@ -23,7 +23,7 @@ class UniversalModelInspector:
         valid_path = validate_checkpoint_path(checkpoint_path)
 
         if not model_id:
-            model_id = f"wf-{valid_path.stem}-{uuid.uuid4().hex[:6]}"
+            model_id = f"wf-{uuid.uuid4().hex}"
 
         try:
             manifest = self.loader.register_model_checkpoint(

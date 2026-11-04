@@ -2,6 +2,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from weightforge.hardware.schemas import LayerInfo
+
 
 class LoadModelRequest(BaseModel):
     checkpoint_path: str | None = Field(None, min_length=1, max_length=4096)
@@ -26,12 +28,15 @@ class ModelInfo(BaseModel):
     device: str
     dtype: str
     num_parameters: int
+    parameters: list[LayerInfo]
     base_fingerprint: str
     state_id: str
     content_digest: str
     hook_points: dict[str, str]
     hook_kinds: dict[str, Literal["pre", "post"]]
-    capabilities: list[str] = Field(default_factory=lambda: ["forward", "tokenization"])
+    capabilities: list[str] = Field(
+        default_factory=lambda: ["forward", "tokenization", "inspection", "weight_edits", "baseline_restore"]
+    )
 
 
 class UnloadResult(BaseModel):

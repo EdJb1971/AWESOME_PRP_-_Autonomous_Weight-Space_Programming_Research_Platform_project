@@ -17,8 +17,8 @@ The returned revision identifies Hub loads; local directories have a null revisi
 Supported adapters are `gpt2`, `llama` and `qwen2`. Hook mappings distinguish pre-hooks
 (`blocks[i].resid_pre`) from post-hooks (`resid_post`, `attn.out`, `mlp.out`, `embed`, `unembed`,
 `ln_final`). These names resolve against the real loaded module; real tracing is connected in Slice 1.4.
-The workbench currently lists loaded modules and their identity. Connecting parameter inspection and
-editing is Slice 1.2, and module/parameter selection is Slice 1.3.
+The workbench lists loaded models and their identity. Slice 1.2 connects parameter inspection and
+editing to their actual live values; see [live weights](live-weights.md). The separate module tree is Slice 1.3.
 
 Configuration, tokenizer references, checkpoint shards and sidecars pass the shared path gate.
 Custom architecture/tokenizer classes, `auto_map`, adapter-only and quantized checkpoints are rejected.

@@ -1,11 +1,20 @@
 import React, { useState } from "react";
-import { apiClient, type PatchApplicationResult, type VerificationReport } from "../../api/client";
+import { apiClient, type PatchManifest, type PatchApplicationResult, type VerificationReport } from "../../api/client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Sliders, Zap, Undo2, CheckCircle2, ShieldCheck, AlertCircle } from "lucide-react";
 
 interface PatchComposerProps {
   modelId: string;
   selectedLayer: string | null;
   onPatchApplied?: (patchId: string) => void;
+}
+
+function numericInput(raw: string, name: string, integer = false): number {
+  const value = Number(raw);
+  if (!raw.trim() || !Number.isFinite(value) || (integer && (!Number.isInteger(value) || value < 0))) {
+    throw new Error(`${name} must be ${integer ? "a non-negative integer" : "a finite number"}`);
+  }
+  return value;
 }
 
 export const PatchComposer: React.FC<PatchComposerProps> = ({
@@ -26,6 +35,13 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
   const [rollbackReport, setRollbackReport] = useState<VerificationReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const refresh = async () => { await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["models"] }),
+    queryClient.invalidateQueries({ queryKey: ["tensor", modelId] }),
+  ]); };
+  const apply = useMutation({ mutationFn: apiClient.applyPatch, onSuccess: refresh });
+  const rollback = useMutation({ mutationFn: (patchId: string) => apiClient.rollbackPatch(modelId, patchId), onSuccess: refresh });
 
   const handleApply = async () => {
     if (!selectedLayer) {
@@ -37,31 +53,27 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
     setRollbackReport(null);
 
     try {
-      const payload: any = {
+      const payload: PatchManifest = {
         model_id: modelId,
         patch_name: patchName,
         target_layer: selectedLayer,
         transform_type: transformType,
         operation,
-        max_delta_l2: parseFloat(maxDeltaL2),
+        max_delta_l2: numericInput(maxDeltaL2, "L2 budget"),
       };
 
       if (operation === "sparse_edit") {
-        payload.indices = [[parseInt(coordRow, 10) || 0, parseInt(coordCol, 10) || 0]];
-        payload.values = [parseFloat(editValue) || 0.0];
+        payload.indices = [[numericInput(coordRow, "Row", true), numericInput(coordCol, "Column", true)]];
+        payload.values = [numericInput(editValue, "Delta")];
       } else if (operation === "scalar_scale") {
-        payload.scale_factor = parseFloat(scaleFactor) || 1.0;
-      } else if (operation === "low_rank_update") {
-        payload.rank = 1;
-        payload.u_matrix = [[0.1], [0.2]];
-        payload.v_matrix = [[0.3, 0.4]];
+        payload.scale_factor = numericInput(scaleFactor, "Scale");
       }
 
-      const result = await apiClient.applyPatch(payload);
+      const result = await apply.mutateAsync(payload);
       setAppliedPatch(result);
       if (onPatchApplied) onPatchApplied(result.patch_id);
-    } catch (err: any) {
-      setError(err.message || "Patch application failed");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Patch application failed");
     } finally {
       setLoading(false);
     }
@@ -72,11 +84,11 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const report = await apiClient.rollbackPatch(modelId, appliedPatch.patch_id);
+      const report = await rollback.mutateAsync(appliedPatch.patch_id);
       setRollbackReport(report);
       setAppliedPatch(null);
-    } catch (err: any) {
-      setError(err.message || "Rollback verification failed");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Rollback verification failed");
     } finally {
       setLoading(false);
     }
@@ -84,7 +96,7 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
 
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col h-full overflow-y-auto custom-scrollbar">
-      <p role="note" className="text-xs text-amber-200 mb-3">Experimental in-memory edits only. Rollback resets the original baseline, including earlier stacked edits; independent live-state verification ships in 2.1.</p>
+      <p role="note" className="text-xs text-amber-200 mb-3">Edits change the selected model’s actual parameters. Baseline restoration verifies the live parameter but resets earlier edits on that parameter. Stacked undo and persistence ship in 2.1–2.2. Low-rank factors can be supplied through the API; their workbench editor is planned in 2.3.</p>
       <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-3">
         <div className="flex items-center gap-2">
           <Sliders className="w-5 h-5 text-indigo-400" />
@@ -111,7 +123,7 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
           <label className="text-[10px] text-slate-400 block mb-1 uppercase tracking-wider">Category</label>
           <select
             value={transformType}
-            onChange={(e) => setTransformType(e.target.value as any)}
+            onChange={(e) => setTransformType(e.target.value as PatchManifest["transform_type"])}
             className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-indigo-500"
           >
             <option value="DIRECT_WSP">Direct WSP</option>
@@ -123,11 +135,10 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
           <label className="text-[10px] text-slate-400 block mb-1 uppercase tracking-wider">Operation</label>
           <select
             value={operation}
-            onChange={(e) => setOperation(e.target.value as any)}
+            onChange={(e) => setOperation(e.target.value as PatchManifest["operation"])}
             className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-indigo-500"
           >
             <option value="sparse_edit">Sparse Coordinate Edit</option>
-            <option value="low_rank_update">Low-Rank Factorization (r=1)</option>
             <option value="scalar_scale">Scalar Scale</option>
           </select>
         </div>
@@ -238,7 +249,7 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
             </div>
           </div>
           <div className="text-[11px] font-mono text-slate-400">
-            Delta Frobenius L2 Norm: <span className="text-slate-200">{appliedPatch.delta_norm.toFixed(4)}</span> (Within Budget: {appliedPatch.budget_cleared ? "YES" : "NO"})
+            Constructed delta L2 norm: <span className="text-slate-200">{appliedPatch.delta_norm.toFixed(4)}</span> (Within Budget: {appliedPatch.budget_cleared ? "YES" : "NO"})
           </div>
         </div>
       )}
@@ -246,9 +257,10 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
       {rollbackReport && (
         <div className="p-3 bg-emerald-950/40 border border-emerald-800 rounded-lg text-xs font-mono text-emerald-300 flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>Stored baseline restored. Live-state verification and stacked undo are not implemented.</span>
+          <span>Checkpoint baseline restored and live parameter verified. Stacked undo is not implemented.</span>
         </div>
       )}
+      {appliedPatch?.state_id && <details className="text-xs font-mono break-all"><summary>Edited model identity</summary><p>State ID: {appliedPatch.state_id}</p><p>Content digest: {appliedPatch.content_digest}</p></details>}
     </div>
   );
 };

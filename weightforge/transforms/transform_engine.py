@@ -1,8 +1,10 @@
 import logging
+import math
 
 import torch
+from starlette.concurrency import run_in_threadpool
 
-from weightforge.core.errors import Invalid
+from weightforge.core.errors import Invalid, StateIntegrityError
 from weightforge.core.singletons import singleton
 from weightforge.hardware.memory_guard import get_memory_guard
 from weightforge.hardware.tensor_loader import get_tensor_loader
@@ -74,15 +76,30 @@ class WeightTransformEngine:
         return delta
 
     async def apply_patch(self, manifest: PatchManifest) -> PatchApplicationResult:
-        lock = self.rollback_manager.get_layer_lock(manifest.model_id, manifest.target_layer)
-        async with lock:
+        return await run_in_threadpool(self._apply_locked, manifest)
+
+    def _apply_locked(self, manifest: PatchManifest) -> PatchApplicationResult:
+        with (
+            self.loader.model_lock(manifest.model_id),
+            self.loader.parameter_lock(manifest.model_id, manifest.target_layer),
+        ):
+            handle = self.loader.runtime_handle(manifest.model_id)
+            if handle is not None:
+                handle.verify_state()
             current_tensor = self.loader.load_tensor_slice(manifest.model_id, manifest.target_layer)
             current_shape = current_tensor.shape
             current_dtype = current_tensor.dtype
 
             # Compute delta tensor and validate dimension boundaries
-            delta_tensor = self._construct_delta_tensor(manifest, current_tensor)
+            try:
+                delta_tensor = self._construct_delta_tensor(manifest, current_tensor)
+            except (ValueError, RuntimeError, TypeError) as exc:
+                if isinstance(exc, Invalid):
+                    raise
+                raise Invalid("Invalid edit dimensions or values") from exc
             delta_norm = compute_delta_l2_norm(delta_tensor)
+            if not math.isfinite(delta_norm):
+                raise Invalid("Transform delta exceeds finite numeric limits")
 
             # Check L2 budget limits before committing or storing rollback state
             if manifest.max_delta_l2 is not None and delta_norm > manifest.max_delta_l2:
@@ -95,6 +112,8 @@ class WeightTransformEngine:
 
             # Compute modified tensor
             patched_tensor = (current_tensor + delta_tensor).to(current_dtype)
+            if not torch.isfinite(patched_tensor).all() or not torch.isfinite(delta_tensor).all():
+                raise Invalid("Transform produced non-finite parameter values")
             patched_hash = self.rollback_manager.compute_sha256(patched_tensor)
 
             # Save pre-patch state and establish immutable baseline hash only after all validations succeed
@@ -106,8 +125,13 @@ class WeightTransformEngine:
             )
 
             # Commit updated tensor in loader and memory guard
-            self.loader.override_active_tensor(manifest.model_id, manifest.target_layer, patched_tensor)
-            await self.guard.allocate_tensor_slice(manifest.target_layer, patched_tensor, device="cpu")
+            self.loader.write_parameter(manifest.model_id, manifest.target_layer, patched_tensor)
+            live_hash = self.rollback_manager.compute_sha256(
+                self.loader.load_tensor_slice(manifest.model_id, manifest.target_layer)
+            )
+            if live_hash != patched_hash:
+                raise StateIntegrityError("Live parameter write differs from the computed patch")
+            self.guard.cache_cpu_tensor(manifest.target_layer, patched_tensor)
 
             logger.info(
                 "Applied patch %s on %s/%s. Delta norm: %.4f. Baseline: %s -> Patched: %s",
@@ -119,6 +143,14 @@ class WeightTransformEngine:
                 patched_hash,
             )
 
+            state_id = None
+            digest = None
+            handle = self.loader.runtime_handle(manifest.model_id)
+            if handle is not None:
+                from weightforge.runtime.models import content_digest
+
+                handle.record_patch({**manifest.model_dump(mode="json"), "transform_type": resolved_cat.value})
+                state_id, digest = handle.state_id, content_digest(handle.module)
             return PatchApplicationResult(
                 patch_id=manifest.patch_id,  # type: ignore
                 baseline_hash=baseline_hash,
@@ -126,6 +158,8 @@ class WeightTransformEngine:
                 delta_norm=round(delta_norm, 6),
                 budget_cleared=True,
                 category=resolved_cat.value,
+                state_id=state_id,
+                content_digest=digest,
             )
 
 

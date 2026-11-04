@@ -3,7 +3,7 @@ from enum import Enum
 from typing import Literal
 
 import torch
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class TransformCategory(str, Enum):
@@ -19,6 +19,7 @@ class TransformOperation(str, Enum):
 
 
 class PatchManifest(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
     patch_id: str | None = Field(None, description="Unique patch identifier")
     model_id: str = Field(..., pattern=r"^[a-zA-Z0-9_\-]+$", description="Model identifier")
     patch_name: str | None = Field("patch", description="Descriptive name of the patch")
@@ -31,7 +32,7 @@ class PatchManifest(BaseModel):
     u_matrix: list[list[float]] | None = Field(None, description="Left low-rank factor U")
     v_matrix: list[list[float]] | None = Field(None, description="Right low-rank factor V")
     scale_factor: float | None = Field(None, description="Multiplier for scalar scaling")
-    max_delta_l2: float | None = Field(None, description="Upper bound for L2 norm of parameter delta")
+    max_delta_l2: float | None = Field(None, ge=0, description="Upper bound for L2 norm of parameter delta")
 
     @model_validator(mode="after")
     def validate_manifest(self) -> "PatchManifest":
@@ -56,24 +57,26 @@ class PatchManifest(BaseModel):
 
 
 class PatchApplicationResult(BaseModel):
+    state_id: str | None = Field(None, description="Logical state after edit, for a loaded inference model")
+    content_digest: str | None = Field(None, description="Actual live model contents after edit")
     patch_id: str = Field(..., description="Identifier of applied patch")
-    baseline_hash: str = Field(..., description="Bitwise SHA-256 before application")
+    baseline_hash: str = Field(..., description="Bitwise SHA-256 of the checkpoint parameter baseline")
     patched_hash: str = Field(..., description="Bitwise SHA-256 after application")
-    delta_norm: float = Field(..., description="L2 Frobenius norm of modification")
+    delta_norm: float = Field(..., description="Constructed delta L2 norm; realised post-cast reporting ships in 2.3")
     budget_cleared: bool = Field(..., description="Whether modification respected max_delta_l2")
     category: str = Field(..., description="Categorization of the transformation")
 
 
 class VerificationReport(BaseModel):
-    verification_scope: Literal["stored_baseline_only"] = "stored_baseline_only"
+    verification_scope: Literal["live_parameter"] = "live_parameter"
+    state_id: str | None = Field(None, description="Logical model state after baseline restoration")
+    content_digest: str | None = Field(None, description="Actual whole-model digest after restoration, when loaded")
     restores_original_baseline: Literal[True] = True
     success: bool = Field(
-        ..., description="Baseline write completed; live-state verification is not implemented until 2.1"
+        ..., description="Live parameter hash matches its checkpoint baseline; this is not stacked undo"
     )
     model_id: str = Field(..., description="Model identifier")
-    verified_hash: str = Field(
-        ..., description="Legacy field: hash of the stored baseline copy, not a live-state verification"
-    )
+    verified_hash: str = Field(..., description="SHA-256 of the live parameter read back after baseline restoration")
     restored_at: str = Field(..., description="ISO timestamp of baseline restoration")
 
 

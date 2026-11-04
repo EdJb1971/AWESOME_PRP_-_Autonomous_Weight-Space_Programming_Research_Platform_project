@@ -1,12 +1,17 @@
+"""Lazy checkpoint discovery and live parameter access, with one parameter store per ID."""
+
 import hashlib
 import pickle
+import threading
+import uuid
 from pathlib import Path
 
 import torch
 from safetensors import safe_open
+from safetensors.torch import save_file
 
 from weightforge.config import get_settings
-from weightforge.core.errors import Invalid, NotFound
+from weightforge.core.errors import Conflict, Invalid, NotFound
 from weightforge.core.paths import safe_path
 from weightforge.core.singletons import singleton
 from weightforge.hardware.schemas import LayerInfo, ModelArchitectureManifest
@@ -19,17 +24,26 @@ def get_allowed_storage_roots() -> list[Path]:
 
 
 def validate_checkpoint_path(checkpoint_path: str) -> Path:
-    """Relative paths are resolved against the data dir's ``models/`` folder."""
     return safe_path(checkpoint_path, get_allowed_storage_roots(), base=get_settings().models_dir)
 
 
 class TensorLoader:
-    """Zero-copy parameter discovery using safetensors mmap and in-memory override tracking."""
+    """Header-only IDs own lazy parameter containers; runtime IDs share the actual HF module.
+
+    A parameter container has no tokenizer or forward implementation. Registering a header-only
+    checkpoint never invents an inference model. Runtime publication attaches its real module.
+    """
 
     def __init__(self):
         self._registered_models: dict[str, dict[str, Path]] = {}
+        self._checkpoint_keys: dict[str, dict[str, str]] = {}
+        self._source_roots: dict[str, list[Path]] = {}
+        self._modules: dict[str, torch.nn.Module] = {}
+        self._runtime_handles: dict[str, object] = {}
+        self._base_hashes: dict[str, dict[str, str]] = {}
         self._pickle_cache: dict[Path, tuple[tuple[int, int], dict]] = {}
-        self._active_overrides: dict[str, dict[str, torch.Tensor]] = {}
+        self._locks: dict[tuple[str, str], threading.RLock] = {}
+        self._registry_lock = threading.RLock()
 
     def _pickle_state(self, path: Path) -> dict:
         stat = path.stat()
@@ -52,100 +66,181 @@ class TensorLoader:
     ) -> ModelArchitectureManifest:
         if model_id == "toy":
             raise Invalid("The model ID toy is reserved for the explicit activation demo.")
-        valid_path = validate_checkpoint_path(checkpoint_path)
-        files = checkpoint_files(valid_path, allow_pickle=allow_pickle)
-        tensor_locations: dict[str, Path] = {}
-        layers: list[LayerInfo] = []
+        if model_id in self._runtime_handles:
+            raise Conflict("Unload the live runtime model before registering its ID again")
+        path = validate_checkpoint_path(checkpoint_path)
+        files = checkpoint_files(path, allow_pickle=allow_pickle)
+        locations = {}
+        layers = []
         all_metadata = {}
-        for path in files:
-            if path.suffix == ".safetensors":
-                metadata, _ = safetensor_metadata([path])
+        for file in files:
+            if file.suffix == ".safetensors":
+                metadata, _ = safetensor_metadata([file])
                 all_metadata.update(metadata)
                 entries = [(name, shape, dtype) for name, (shape, dtype, _) in metadata.items()]
             else:
                 entries = [
-                    (name, list(value.shape), str(value.dtype)) for name, value in self._pickle_state(path).items()
+                    (name, list(value.shape), str(value.dtype)) for name, value in self._pickle_state(file).items()
                 ]
             for name, shape, dtype in entries:
-                if name in tensor_locations:
+                if name in locations:
                     raise Invalid(f"Duplicate checkpoint tensor: {name}")
-                tensor_locations[name] = path
+                locations[name] = file
                 numel = 1
                 for dimension in shape:
                     numel *= dimension
                 layers.append(LayerInfo(name=name, shape=shape, dtype=dtype, device="cpu (mmap)", numel=numel))
-        if valid_path.is_dir() and all_metadata:
-            verify_shard_index(valid_path, all_metadata, [valid_path])
-        self._registered_models[model_id] = tensor_locations
-        self._active_overrides.pop(model_id, None)
+        if path.is_dir() and all_metadata:
+            verify_shard_index(path, all_metadata, [path])
+        with self._registry_lock:
+            self.forget_model(model_id)
+            self._registered_models[model_id] = locations
+            self._checkpoint_keys[model_id] = {name: name for name in locations}
+            self._source_roots[model_id] = [path if path.is_dir() else path.parent]
+            self._modules[model_id] = torch.nn.Module()
+            self._base_hashes[model_id] = {}
         return ModelArchitectureManifest(
             model_id=model_id, total_parameters=sum(t.numel for t in layers), layers=layers
         )
 
+    def register_live_model(self, handle, *, roots: list[Path], allow_pickle: bool = False) -> None:
+        """Attach validated checkpoint provenance to exactly the module owned by the runtime."""
+        model_id = handle.model_id
+        files = checkpoint_files(handle.checkpoint_path, roots=roots, allow_pickle=allow_pickle)
+        locations = {}
+        keys = {}
+        for file in files:
+            names = safetensor_metadata([file])[0] if file.suffix == ".safetensors" else self._pickle_state(file)
+            for source_name in names:
+                name = source_name
+                if handle.adapter.model_type == "gpt2" and not name.startswith(("transformer.", "lm_head.")):
+                    name = "transformer." + name
+                locations[name], keys[name] = file, source_name
+        parameters = dict(handle.module.named_parameters(remove_duplicate=False))
+        for name, parameter in parameters.items():
+            if name not in locations:
+                alias = next(
+                    (other for other, tensor in parameters.items() if tensor is parameter and other in locations), None
+                )
+                if alias is None:
+                    raise Invalid(f"No checkpoint source for parameter: {name}")
+                locations[name], keys[name] = locations[alias], keys[alias]
+        with self._registry_lock:
+            self._registered_models[model_id] = {name: locations[name] for name in parameters}
+            self._checkpoint_keys[model_id] = {name: keys[name] for name in parameters}
+            self._source_roots[model_id] = roots
+            self._modules[model_id] = handle.module
+            self._runtime_handles[model_id] = handle
+            self._base_hashes[model_id] = {name: self.compute_tensor_sha256(p) for name, p in parameters.items()}
+
     def register_in_memory_model(self, model_id: str, state_dict: dict[str, torch.Tensor]) -> ModelArchitectureManifest:
-        """Allows registering in-memory tensor state directly."""
+        """Persist an immutable source, then expose a lazy parameter-only module (no inference)."""
         if model_id == "toy":
             raise Invalid("The model ID toy is reserved for the explicit activation demo.")
-        layers: list[LayerInfo] = []
-        total_params = 0
-        self._registered_models[model_id] = {}
-        self._active_overrides[model_id] = {}
+        directory = get_settings().models_dir / "parameter-snapshots"
+        directory.mkdir(parents=True, exist_ok=True)
+        path = directory / f"{uuid.uuid4().hex}.safetensors"
+        save_file({name: tensor.detach().cpu().contiguous().clone() for name, tensor in state_dict.items()}, path)
+        return self.register_model_checkpoint(model_id, str(path))
 
-        for key, tensor in state_dict.items():
-            self._active_overrides[model_id][key] = tensor.detach().cpu().clone()
-            shape = list(tensor.shape)
-            numel = tensor.numel()
-            total_params += numel
-            layers.append(
-                LayerInfo(
-                    name=key,
-                    shape=shape,
-                    dtype=str(tensor.dtype),
-                    device="cpu",
-                    numel=numel,
-                )
-            )
-        return ModelArchitectureManifest(
-            model_id=model_id,
-            total_parameters=total_params,
-            layers=layers,
-        )
+    def forget_model(self, model_id: str) -> None:
+        names = list(self._registered_models.get(model_id, {}))
+        self._registered_models.pop(model_id, None)
+        self._checkpoint_keys.pop(model_id, None)
+        self._source_roots.pop(model_id, None)
+        self._modules.pop(model_id, None)
+        self._runtime_handles.pop(model_id, None)
+        self._base_hashes.pop(model_id, None)
+        self._locks = {key: value for key, value in self._locks.items() if key[0] != model_id}
+        from weightforge.transforms.rollback_manager import get_rollback_manager
 
-    def override_active_tensor(self, model_id: str, tensor_name: str, tensor: torch.Tensor) -> None:
-        if model_id not in self._active_overrides:
-            self._active_overrides[model_id] = {}
-        self._active_overrides[model_id][tensor_name] = tensor.detach().cpu().clone()
+        get_rollback_manager().forget_model(model_id)
+        from weightforge.hardware.memory_guard import get_memory_guard
+
+        get_memory_guard().forget_tensors(names)
+
+    def runtime_handle(self, model_id: str):
+        return self._runtime_handles.get(model_id)
+
+    def load_baseline_tensor(self, model_id: str, name: str) -> torch.Tensor:
+        if model_id not in self._registered_models or name not in self._registered_models[model_id]:
+            raise NotFound(f"Checkpoint parameter {name!r} for model {model_id!r} not found")
+        path = safe_path(self._registered_models[model_id][name], self._source_roots[model_id])
+        key = self._checkpoint_keys[model_id][name]
+        if path.suffix == ".safetensors":
+            with safe_open(str(path), framework="pt", device="cpu") as source:
+                tensor = source.get_tensor(key).clone()
+        else:
+            tensor = self._pickle_state(path)[key].detach().cpu().clone()
+        try:
+            parameter = self._modules[model_id].get_parameter(name)
+            if tensor.shape != parameter.shape:
+                raise Conflict("Checkpoint baseline shape changed since registration")
+            tensor = tensor.to(parameter.dtype)
+        except AttributeError:
+            pass
+        expected_hash = self._base_hashes[model_id].get(name)
+        actual_hash = self.compute_tensor_sha256(tensor)
+        if expected_hash is not None and actual_hash != expected_hash:
+            raise Conflict("Checkpoint baseline changed since model registration")
+        self._base_hashes[model_id][name] = actual_hash
+        return tensor
+
+    def parameter(self, model_id: str, name: str) -> torch.nn.Parameter:
+        if model_id not in self._modules:
+            raise NotFound(f"Model {model_id!r} is not registered in loader")
+        module = self._modules[model_id]
+        try:
+            return module.get_parameter(name)
+        except AttributeError:
+            if model_id in self._runtime_handles:
+                raise NotFound(f"Parameter {name!r} not found in model {model_id!r}") from None
+        source = self.load_baseline_tensor(model_id, name)
+        parts = name.split(".")
+        if not all(parts):
+            raise Invalid("Invalid parameter name")
+        owner = module
+        for part in parts[:-1]:
+            if part not in owner._modules:
+                if hasattr(owner, part):
+                    raise Invalid("Checkpoint parameter namespace collides with a module attribute")
+                owner.add_module(part, torch.nn.Module())
+            owner = owner.get_submodule(part)
+        if hasattr(owner, parts[-1]):
+            raise Invalid("Checkpoint parameter namespace collides with a module attribute")
+        owner.register_parameter(parts[-1], torch.nn.Parameter(source, requires_grad=False))
+        return module.get_parameter(name)
+
+    def canonical_name(self, model_id: str, name: str) -> str:
+        parameter = self.parameter(model_id, name)
+        return next(key for key, tensor in self._modules[model_id].named_parameters() if tensor is parameter)
+
+    def parameter_lock(self, model_id: str, name: str):
+        with self._registry_lock:
+            canonical = self.canonical_name(model_id, name)
+            return self._locks.setdefault((model_id, canonical), threading.RLock())
+
+    def model_lock(self, model_id: str):
+        handle = self.runtime_handle(model_id)
+        return handle.lock if handle is not None else self._registry_lock
+
+    def write_parameter(self, model_id: str, name: str, tensor: torch.Tensor) -> None:
+        with self.parameter_lock(model_id, name), torch.no_grad():
+            parameter = self.parameter(model_id, name)
+            if parameter.shape != tensor.shape:
+                raise Invalid("Parameter write shape mismatch")
+            parameter.copy_(tensor.to(device=parameter.device, dtype=parameter.dtype))
 
     def load_tensor_slice(self, model_id: str, tensor_name: str) -> torch.Tensor:
-        if model_id in self._active_overrides and tensor_name in self._active_overrides[model_id]:
-            return self._active_overrides[model_id][tensor_name].clone()
-
-        if model_id not in self._registered_models:
-            raise NotFound(f"Model '{model_id}' is not registered in loader")
-        locations = self._registered_models[model_id]
-        if tensor_name not in locations:
-            raise NotFound(f"Tensor '{tensor_name}' not found in model '{model_id}'")
-
-        fpath = locations[tensor_name]
-        if fpath.name.endswith(".safetensors"):
-            with safe_open(str(fpath), framework="pt", device="cpu") as f:
-                return f.get_tensor(tensor_name)
-        else:
-            weights = self._pickle_state(fpath)
-            return weights[tensor_name]
+        with self.model_lock(model_id), self.parameter_lock(model_id, tensor_name):
+            return self.parameter(model_id, tensor_name).detach().cpu().clone()
 
     def get_all_tensor_names(self, model_id: str) -> list[str]:
-        names = set()
-        if model_id in self._registered_models:
-            names.update(self._registered_models[model_id].keys())
-        if model_id in self._active_overrides:
-            names.update(self._active_overrides[model_id].keys())
-        return list(names)
+        return sorted(self._registered_models.get(model_id, {}))
 
     def compute_tensor_sha256(self, tensor: torch.Tensor) -> str:
         tensor_cpu = tensor.detach().cpu().contiguous()
-        raw_bytes = tensor_cpu.numpy().tobytes()
-        return hashlib.sha256(raw_bytes).hexdigest()
+        return hashlib.sha256(tensor_cpu.reshape(-1).view(torch.uint8).numpy().tobytes()).hexdigest()
 
 
 @singleton

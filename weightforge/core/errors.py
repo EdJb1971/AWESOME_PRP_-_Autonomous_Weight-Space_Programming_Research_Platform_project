@@ -21,6 +21,10 @@ class Conflict(DomainError, ValueError):
     code = "conflict"
 
 
+class StateIntegrityError(Conflict):
+    code = "state_integrity_error"
+
+
 class Invalid(DomainError, ValueError):
     status_code = 400
     code = "invalid"

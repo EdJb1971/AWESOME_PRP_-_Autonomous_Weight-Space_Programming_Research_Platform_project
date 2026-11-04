@@ -868,6 +868,13 @@
             "title": "Num Parameters",
             "type": "integer"
           },
+          "parameters": {
+            "items": {
+              "$ref": "#/components/schemas/LayerInfo"
+            },
+            "title": "Parameters",
+            "type": "array"
+          },
           "source_revision": {
             "anyOf": [
               {
@@ -892,6 +899,7 @@
           "device",
           "dtype",
           "num_parameters",
+          "parameters",
           "base_fingerprint",
           "state_id",
           "content_digest",
@@ -904,7 +912,7 @@
       "PatchApplicationResult": {
         "properties": {
           "baseline_hash": {
-            "description": "Bitwise SHA-256 before application",
+            "description": "Bitwise SHA-256 of the checkpoint parameter baseline",
             "title": "Baseline Hash",
             "type": "string"
           },
@@ -918,8 +926,20 @@
             "title": "Category",
             "type": "string"
           },
+          "content_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Actual live model contents after edit",
+            "title": "Content Digest"
+          },
           "delta_norm": {
-            "description": "L2 Frobenius norm of modification",
+            "description": "Constructed delta L2 norm; realised post-cast reporting ships in 2.3",
             "title": "Delta Norm",
             "type": "number"
           },
@@ -932,6 +952,18 @@
             "description": "Bitwise SHA-256 after application",
             "title": "Patched Hash",
             "type": "string"
+          },
+          "state_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Logical state after edit, for a loaded inference model",
+            "title": "State Id"
           }
         },
         "required": [
@@ -968,6 +1000,7 @@
           "max_delta_l2": {
             "anyOf": [
               {
+                "minimum": 0.0,
                 "type": "number"
               },
               {
@@ -1443,6 +1476,18 @@
       },
       "VerificationReport": {
         "properties": {
+          "content_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Actual whole-model digest after restoration, when loaded",
+            "title": "Content Digest"
+          },
           "model_id": {
             "description": "Model identifier",
             "title": "Model Id",
@@ -1459,19 +1504,31 @@
             "title": "Restores Original Baseline",
             "type": "boolean"
           },
+          "state_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Logical model state after baseline restoration",
+            "title": "State Id"
+          },
           "success": {
-            "description": "Baseline write completed; live-state verification is not implemented until 2.1",
+            "description": "Live parameter hash matches its checkpoint baseline; this is not stacked undo",
             "title": "Success",
             "type": "boolean"
           },
           "verification_scope": {
-            "const": "stored_baseline_only",
-            "default": "stored_baseline_only",
+            "const": "live_parameter",
+            "default": "live_parameter",
             "title": "Verification Scope",
             "type": "string"
           },
           "verified_hash": {
-            "description": "Legacy field: hash of the stored baseline copy, not a live-state verification",
+            "description": "SHA-256 of the live parameter read back after baseline restoration",
             "title": "Verified Hash",
             "type": "string"
           }

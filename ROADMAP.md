@@ -10,11 +10,11 @@
 
 > **Last updated:** 2026-11-04 · **Phase:** 1 (M1 foundation reached; starting one true model)
 >
-> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime
+> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights
 >
-> **Next:** **1.2 Weights live in the model.** Connect inspection, patches and checkpoint baselines to the runtime’s actual parameters, and remove the override dictionary.
+> **Next:** **1.3 Module tree vs parameter list.** Separate inference modules from tensor ownership in the API/workbench, with a bounded module-trace smoke path.
 >
-> **State of the build:** local T1 300 passed / 2 Windows symlink skips; 8 real-API browser tests; lint/format, strict core typing, contracts, tooling and frontend build pass. Real GPT-2/Llama/Qwen2 runtime, tokenizer and hook adapters are implemented. The pretrained GPT-2 CPU comparison recorded 20/20 exact logits and 20/20 exact greedy generations (same-environment R2); no T2 thresholds gate merges. Main remains unchanged. Hosted [correctness checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41800897001) passed on Windows and Linux, including browser and dependency jobs. Empirical preview explicitly records that its hosted runner has no GPT-2 cache.
+> **State of the build:** local T1 314 passed / 2 Windows symlink skips; 8 real-API browser tests; lint/format, strict core typing, contracts, tooling and frontend build pass. Real GPT-2/Llama/Qwen2 runtime, tokenizer and adapters are implemented. Inspection/edits share the live module, checkpoint-derived restoration is read-back verified, and unexpected live writes fail integrity checks. Slice 1.2 [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41804510344) passed on both platforms, including contracts/browser/audits. The pretrained GPT-2 CPU comparison recorded 20/20 exact logits and 20/20 exact greedy generations (same-environment R2); no T2 thresholds gate merges. Main remains unchanged. Hosted [correctness checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41800897001) passed on Windows and Linux, including browser and dependency jobs. Empirical preview explicitly records that its hosted runner has no GPT-2 cache.
 >
 > Update this block at the end of every slice. Conventions and gotchas: [AGENTS.md](AGENTS.md).
 
@@ -247,7 +247,7 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
 
 > **As built (1.1):** Package rename complete. HF’s meta materialization preserves non-persistent buffers; strict preflight also supports original GPT-2 naming/masks. Fingerprint records are advisory: every load rehashes actual values even when file metadata matches. Transformers minimum is now 5.22 for the verified loading API. Local T1 300 passed / 2 Windows symlink skips; 8 browser tests. The local pretrained GPT-2 comparison recorded 20/20 exact logits and greedy outputs (CPU R2). [Runtime/evidence details](docs/runtime.md), [slice branch](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/tree/slice-1.1-runtime), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41800897001). Main is unchanged.
 
-### - [ ] 1.2 Weights live in the model (M)
+### - [x] 1.2 Weights live in the model (M) ✅ 2026-11-04
 - **Scope**
   - The patch engine reads and writes `handle.module`'s parameters directly, under `torch.no_grad()`, with a per-parameter lock. The `_active_overrides` dict is deleted.
   - Tensor reads for inspection come from the live parameter, so they show patches.
@@ -257,6 +257,8 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
   - Roll it back, and the `content_digest` equals `base_fingerprint` (**R1**) and the logits are bit-identical to before (**R2**, same process).
   - Re-registering a model starts from a clean baseline (digest verified).
 - **Fixes:** S1 (closed), D9.
+
+> **As built (1.2):** Runtime IDs share one module for forward passes, inspection and edits. Header-only IDs remain explicitly non-inference parameter containers, preserving lazy inspection. Baselines come from checkpoint files; writable storage is cloned, tied aliases share locks, and apply/restore read back live values. State/content records and hard integrity refusal are implemented with full scans; incremental verification and stacked undo remain 2.1. T1 314 passed / 2 Windows symlink skips; 8 real-API browser checks cover selection, edit and baseline restoration. Pretrained T2 re-run remains 20/20 exact logits/generations. [Details](docs/live-weights.md), [slice branch](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/tree/slice-1.2-live-weights), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41804510344).
 
 ### - [ ] 1.3 Module tree vs. parameter list (S)
 - **Scope**
@@ -312,7 +314,7 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
     - `apply` pushes onto the stack.
     - `revert(patch_id)` reverts that patch only. A patch in the middle of the stack can be reverted only if it commutes, i.e. the patches touch disjoint indices. Otherwise you must revert from the top down.
     - `reset(model)` returns to the baseline.
-  - Patch IDs are server-generated UUIDs, and duplicates are rejected.
+  - Patch IDs are server-generated UUIDs, and duplicates are rejected (active duplicate refusal already ships in 1.2). Canonical portable state manifests exclude ephemeral runtime model IDs. The workbench lists each model’s active stack and provides explicit revert/reset/recovery controls.
   - **Deterministic application (R1 by construction).** Each op computes in fp32 on CPU with deterministic kernels, then casts once to the parameter dtype. The manifest stores the **post-patch values of every touched element** in the parameter's dtype (and the pre-patch values, for revert). Apply and revert are *writes of stored values*, never re-computations. This makes the result independent of device, BLAS or GPU. Large dense edits (scalar scale of a whole matrix, low-rank) store the full post-patch and pre-patch tensors as content-addressed safetensors blobs. The op parameters (U, V, α) are kept alongside for provenance and display, but **replay never recomputes from them**.
   - **Both identifiers are maintained** (see *Core definitions*):
     - `state_id` updates on every push or pop.

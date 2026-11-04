@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiClient, type LoadModelRequest } from "../../api/client";
+import { apiClient, type LoadModelRequest, type ModelInfo } from "../../api/client";
 
-export function ModelLoadPanel() {
+export function ModelLoadPanel({ selectedId, onSelect, onUnload }: { selectedId: string; onSelect: (model: ModelInfo) => void; onUnload: (id: string) => void }) {
   const client = useQueryClient();
   const [source, setSource] = useState("");
   const [sourceKind, setSourceKind] = useState<"local" | "hub">("local");
@@ -10,11 +10,11 @@ export function ModelLoadPanel() {
   const models = useQuery({ queryKey: ["models"], queryFn: apiClient.listModels });
   const load = useMutation({
     mutationFn: (body: LoadModelRequest) => apiClient.loadModel(body),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["models"] }),
+    onSuccess: (model) => { onSelect(model); return client.invalidateQueries({ queryKey: ["models"] }); },
   });
   const unload = useMutation({
     mutationFn: apiClient.unloadModel,
-    onSuccess: () => client.invalidateQueries({ queryKey: ["models"] }),
+    onSuccess: (result) => { onUnload(result.model_id); return client.invalidateQueries({ queryKey: ["models"] }); },
   });
   return <section aria-label="Model runtime" className="rounded-lg border border-slate-800 bg-slate-900 p-4 space-y-3">
     <h2 className="font-semibold">Load a real model</h2>
@@ -42,7 +42,8 @@ export function ModelLoadPanel() {
         <dl className="font-mono break-all space-y-1 py-2"><dt>Model ID</dt><dd>{model.model_id}</dd><dt>Base fingerprint / content digest</dt><dd>{model.content_digest}</dd><dt>Logical state ID</dt><dd>{model.state_id}</dd></dl>
         <p>{Object.keys(model.hook_points).length} canonical hook points validated against the loaded module.</p>
       </details>
-      <p className="text-amber-200">Loaded for real forward passes and tokenization. Live inspection, editing and tracing are the next roadmap slices.</p>
+      <button className="rounded bg-indigo-700 px-3 py-1 disabled:opacity-50" disabled={selectedId === model.model_id} onClick={() => onSelect(model)}>{selectedId === model.model_id ? "Selected for inspection and edits" : "Select for inspection and edits"}</button>
+      <p className="text-amber-200">Edits change this live model. Baseline restoration resets earlier edits on that parameter; stacked undo is planned in 2.1. Real tracing is planned in 1.4.</p>
     </article>)}</div>
   </section>;
 }

@@ -79,7 +79,7 @@ def test_apply_sparse_patch_and_rollback(setup_test_model):
     rb_response = client.post("/api/v1/transforms/rollback", json=rb_payload, headers=AUTH_HEADERS)
     assert rb_response.status_code == 200, rb_response.text
     rb_data = rb_response.json()
-    assert rb_data["verification_scope"] == "stored_baseline_only"
+    assert rb_data["verification_scope"] == "live_parameter"
     assert rb_data["restores_original_baseline"] is True
     assert rb_data["success"] is True
     assert rb_data["verified_hash"] == orig_hash

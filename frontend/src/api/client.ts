@@ -10,6 +10,7 @@ import type { components, paths } from "./schema";
 
 type Schemas = components["schemas"];
 export type LoadModelRequest = Schemas["LoadModelRequest"];
+export type ModelInfo = Schemas["ModelInfo"];
 
 export type SystemResourceResponse = Schemas["SystemResourceResponse"];
 export type LayerInfo = Schemas["LayerInfo"];
