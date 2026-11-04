@@ -24,6 +24,14 @@
 
 These are implementation claims, not evidence that a weight edit successfully repairs a pretrained model. The original synthetic research results were removed; the evaluation foundation is still planned.
 
+### Planned research interfaces and current gaps (2026-11-05)
+
+The [experiment design](docs/experiment-design.md) aligns future work around independent objectives, methods, runtime adapters and evaluation. This is a documentation decision, not a new implemented capability. Slice 3.1 remains next and all completion ticks are unchanged.
+
+Existing live-state identity, tracing/interventions, realised edits, reversible journals and saved checkpoints provide the foundations. Generic versioned experiment specifications, objective-specific evaluation decisions, grouped/conversational protocols, preservation panels, complete trial archives and cross-model experiment matrices are **not implemented**; they are assigned to 3.x–6.x. Current chronological lineage is not the planned experiment DAG. Runtime loading of external checkpoints provides measured contents, not their earlier modification provenance.
+
+Arbitrary-checkpoint numerical/behavioural comparison and selective reference restoration are **not implemented** (9.7). Current journal replay and baseline recovery cover known WeightForge history; they are not a general forensics or unknown-original recovery service. Approval/search threat modelling must precede autonomous candidate search (6.2); resource admission remains 7.x. No rename, semantic swap, unlearning or tampering-detection result is claimed.
+
 ## Changes since the audit
 
 Sections 0–10 below describe the codebase **as generated**. Fixes land slice by slice ([ROADMAP.md](ROADMAP.md)), and this log records what changed at each slice. A row's “still open” list is historical; consult the current overview and roadmap for what remains today.

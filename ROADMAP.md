@@ -14,6 +14,8 @@
 >
 > **Next:** **3.1 Dataset registry.** Hashed/schema-validated JSONL imports and named splits, starter sets and val/test label-safe read endpoints.
 >
+> **Research alignment (2026-11-05):** Generic objectives, analysis-only experiments, conversational/relational evaluation, external-checkpoint comparison and selective restoration are now explicit planned requirements. See [experiment design](docs/experiment-design.md). No additional capability is claimed complete; slice order and the next slice remain unchanged.
+>
 > **State of the build:** Phase 2 is complete. The workbench saves verified merged safetensors/config/tokenizer snapshots or exact touched-parameter postimages, with source lineage and hashes. Publication is staged; output paths and loaded-source overlaps are guarded; overwrite explicitly retains the previous directory. Merged reload is a new base with the same physical digest, and plain Transformers eager logits match in T1. Local T1 668 passed / 9 explicit Windows symlink or CUDA skips; all 11 browser tests, lint/format, core typing, contracts, build and tooling pass. See [main correctness checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain) and [implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main/weightforge/runtime/checkpoint_saves.py). Work continues directly on `main`; next is 3.1.
 >
 > Update this block at the end of every slice. Conventions and gotchas: [AGENTS.md](AGENTS.md).
@@ -28,12 +30,18 @@
 2. see inside it (weights, activations, attention, the logit lens),
 3. form a causal hypothesis and test it with activation interventions,
 4. turn a confirmed hypothesis into a precise weight edit,
-5. prove that the edit does what it claims, and nothing else, against honest controls with statistics,
+5. measure whether the edit achieves its declared objective, and its observed side effects, against honest controls with statistics and explicit limits on the conclusions,
 6. and publish it as a **reproducible artifact**: anyone with the same base model can re-apply it and get **bit-identical weights** on any machine, plus **statistically equivalent results** (exactly equal on the same machine). See *Reproducibility guarantee levels* below.
 
 ### Research anchor
 
 This project is motivated by [Sparks of Weight-Space Programming](https://rikiyat.github.io/blog/weight-space-programming/) (2026-11-02). The authors report both successful targeted repairs and negative results. WeightForge should make such claims independently testable: record the agent's evidence access and feedback budget, preserve unsuccessful trials, and measure held-out effects and side effects. The additions in 3.2 and 6.2 make those experimental conditions explicit; they are planned work, not current capabilities.
+
+### Research scope and architectural direction
+
+Support investigations of knowledge renaming, bidirectional concept swaps, selective association removal, relational and conversational consistency, model comparison and restoration. These are research objectives, not promised outcomes or separate hard-coded engines. A changed answer does not establish a changed representation; failed retrieval does not prove erasure; finite tests cannot establish complete preservation or semantic equivalence. Differences in weights do not establish intent or causal responsibility.
+
+Keep objectives, modification methods, model adapters and evaluation independent. Analysis-only experiments are first-class. Use a small versioned experiment specification, introduced incrementally in 3.2/4.2, rather than a general workflow language. Preserve unsuccessful and inconclusive trials independently of the verified-artifact catalog. Equivalent protocols should run across supported models, methods, entity pairs and seeds, with unsupported combinations reported explicitly. [Design and scope boundaries](docs/experiment-design.md).
 
 ### What "world-class" means here
 
@@ -388,24 +396,32 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
 - **Scope**
   - Datasets are JSONL with a schema (`prompt`, `target` | `choices` + `label`, optional `metadata`) and named splits (`dev`, `val`, `test`).
   - Each is content-hashed at import. Bundle 3–4 small starter sets, e.g. factual recall, IOI, sentiment and a general-text perplexity slice. Support custom JSONL import, plus HF Datasets import later.
+  - Define bounded, validated optional metadata for example IDs, related-example groups and relation categories (direct, inverse, paraphrase, neighbourhood). Hash it with the dataset. Group identifiers support later split-leakage checks; they are not a claim of semantic deduplication. Do not introduce conversation execution or arbitrary workflow instructions in this slice.
   - **Labels never leave the server.** Dataset-reading endpoints return only prompts for `val`/`test`.
+  - Free-form metadata stays server-side. Held-out public projections use an explicit field allowlist and server-assigned opaque identifiers, never researcher-provided metadata/IDs that could encode targets.
   - **Import surface (security with the feature):** streamed upload with a size cap, line-length and record-count caps, strict JSON parsing (no duplicate keys, UTF-8 only) and schema validation for every record before registration. The importer rejects the whole file on the first invalid record and reports the line. Dataset text is stored as data and never interpolated into prompts or tool arguments without escaping.
 - **Done when (T1):**
   - You can import a JSONL file and see its content hash. A re-import of the identical file is deduplicated.
   - A schema test shows no endpoint response model can carry a `val`/`test` label.
   - Oversize, malformed, wrong-encoding and schema-violating files are rejected with the offending line number.
+  - Related-example metadata round-trips internally and changes the content hash; public projections cannot expose held-out targets through metadata or identifiers.
 
 ### - [ ] 3.2 Evaluation engine (L)
 - **Scope**
+  - Introduce a versioned evaluation protocol: desired behavioural changes, preservation requirements, metric direction/thresholds, dataset/split/group references, controls and declared decision rules. Keep it independent of the algorithm that produced a state; allow baseline-only and externally supplied states. Use typed supported metrics, not executable expressions or arbitrary plugin code.
+  - Extend dataset records with a versioned, bounded conversation form when implementing multi-turn execution. Record ordered messages, model-generated history, reset/truncation policy, turn/token limits and challenge conditions. Score direct/inverse/paraphrase/multi-hop groups and conversation turns separately; do not count correlated turns as independent evidence.
   - Record the exact generation settings and stopping rules, prompt format, tokenizer revision, sample counts and completion/token-limit rates. Report failure-mode repair separately from broader task gains. Account for actual forward invocations, examples/sequences and generated tokens, rather than treating every tool call as an equal unit of evaluation access.
   - Run a model *state* on a dataset split with batching. Metrics: accuracy (exact match or multiple choice), mean target log-prob, logit difference, and perplexity for LM slices.
   - Each result records `(state_hash, dataset_hash, split, seed, code_version, metrics, per-example scores)`. Results are cached by that key.
+  - Cache identity also covers the full protocol, generation/prompt settings, tokenizer/config identity, environment and implementation version, plus both state identifiers. Store errors, incomplete runs and missing metrics explicitly; never convert them into success or fabricated zero scores.
 - **Done when**
   - **T1:**
     - On toy models with closed-form outputs, every metric equals its hand-computed value.
     - Two runs in deterministic mode give identical per-example scores (**R2**).
     - The cache key includes `state_id` *and* `content_digest`. A digest mismatch invalidates the cache instead of serving it.
     - A re-run hits the cache.
+    - The same protocol evaluates states produced by two different edit operations and a loaded external checkpoint without algorithm-specific branches. A baseline-only evaluation writes no weights. A changed protocol or generation setting misses the cache.
+    - A scripted multi-turn fixture reproduces history/reset/truncation and per-turn scores; related groups remain distinct in reports. Unsupported protocol versions/metrics fail before inference.
   - **T2:** GPT-2 small accuracy on the bundled factual-recall set is recorded with its CI. Variation across nightly runs on the same machine is expected to be zero.
 - **Fixes:** D2 (the "score" formula is deleted), §3.7.
 
@@ -416,25 +432,29 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
   3. **random-direction controls** with the same norm in the **same parameter subspace** (the same indices for sparse edits, the same rank for low-rank), N seeds,
   4. a **magnitude-matched shuffle** (the candidate's values permuted over its own indices),
   5. a **no-op** check (re-apply and revert, to prove the measurement is stable).
-- Report effect sizes with **bootstrap confidence intervals** and a paired test versus baseline. The candidate passes only if it beats the baseline and the 95th percentile of the random controls.
+- Report effect sizes with **bootstrap confidence intervals** and a paired test versus baseline. For the default targeted-improvement protocol, the candidate passes only if it beats the baseline and the 95th percentile of the random controls. Other objectives declare metric direction, preservation bounds and applicable controls before evaluation; descriptive studies may have no pass/fail decision. Missing required evidence produces an inconclusive result, not a pass. Record candidate counts and adaptive feedback exposure; account for repeated selection/multiple comparisons when making confirmatory claims. Bootstrap related examples/conversations at the independent-group level.
 - **Done when**
   - **T1 (the statistics and the decision rule, on known ground truth):**
     - **Statistics:** the bootstrap CI and the paired test reach nominal coverage (95% ± 2%) on synthetic score distributions with a known true effect, over 1,000 simulations. The false-positive rate is ≤ 5% when the true effect is zero.
     - **Decision rule on a toy model:** on the planted-feature toy model with a toy dataset, an edit constructed analytically to strengthen the planted feature is accepted. Edits drawn from the random-subspace control distribution are rejected at the expected rate. A zero edit is rejected.
     - **Determinism:** control seeds are recorded, and re-running with the same seeds reproduces the control scores exactly (**R2**).
+    - **Objective semantics:** planted improvement, suppression and preservation fixtures use their declared directions/bounds; descriptive and incomplete reports cannot be labelled verified successes. Grouped resampling preserves complete groups and a changed decision rule creates a new protocol identity.
   - **T2:** for a GPT-2 small edit produced by the Phase 1 workflow, the full control report (effect, CI, control distribution, decision) is recorded. Whether that particular edit passes is a research result, not a test criterion.
 - **Fixes:** D2, D17, §3.7 (controls, no-op, seeding, rigged gate).
 
 ### - [ ] 3.4 Off-target regression suite (M)
 - **Scope:** every evaluation of a candidate also runs a **side-effect panel**: general perplexity, 2–3 unrelated tasks and neighbourhood prompts near the edited behaviour. The result is a regression matrix with thresholds you can configure per experiment.
+  - Express preservation independently of target success, including direct/inverse relations, paraphrases, indirect references and conversational challenges where applicable. Reports state coverage, unavailable checks and observed contradictions; never claim that all unrelated knowledge is preserved. Baseline-only studies may report the panel without a candidate decision.
 - **Done when (T1):** on a toy model, an edit constructed to improve its target while degrading a separate "general" toy task beyond the threshold is flagged and blocked from the catalog. Thresholds are read from experiment config, and the matrix records which check failed.
 
 ### - [ ] 3.5 Contamination controls (S)
 - **Scope**
   - The `test` split is **locked**. It can be evaluated only through an explicit "final evaluation" action, which is rate-limited by an exposure cap and recorded.
   - Exposure counts update atomically under a unique constraint.
+  - Check declared related-example groups across dev/val/test and reject group overlap by default, with any researcher override recorded as contamination rather than a clean held-out claim. Freeze confirmatory protocols before final evaluation; record prior search/selection and feedback exposure. Learned directions, probes and editing examples use development data, not locked test targets.
   - The leakage guard becomes **allowlist-by-schema**: agents receive only the fields of typed response models. The substring blocklist is deleted.
 - **Done when (T1):** concurrent evals never double-count (a parallel test with 50 concurrent requests). Hitting the cap returns 403. A response-schema test proves no label field is ever serialised to an agent.
+  - A paraphrase group spanning dev/test is rejected or explicitly marked contaminated; changing a frozen protocol requires a new identity and does not reset exposure history.
 - **Fixes:** D12 (exposure), D13, §3.7 leakage guard.
 
 ---
@@ -450,15 +470,19 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
 
 ### - [ ] 4.2 Typed experiment DAG (M)
 - **Scope**
+  - Add a versioned experiment specification referencing the 3.2 protocol: hypothesis/objective, model-state references, candidate method/configuration, permitted operations, parameter/resource constraints, evidence policy, seeds and approval policy. Analysis-only experiments need no patch. REST, UI, scripting and supervised agents use the same validated specification; no hard-coded Rename/Swap/Forget subsystems.
+  - Record planned versus actual execution, method/version, environment, failures and unsuccessful/inconclusive outcomes. Support bounded experiment matrices across supported model families, entity pairs, methods and seeds; preserve every trial and explicit unsupported cells, not just the best candidate. Scheduling and hardware admission remain 6.x/7.x.
   - The DB gets real tables: `experiments`, `runs` (`run_id`, `parent_run_id`, `kind`, `inputs`, `outputs`, `state_id_before`, `state_id_after`, `content_digest_before`, `content_digest_after`, `started_at`, `finished_at`, `status`), `patches`, `evaluations`, `datasets`.
   - Branching works naturally: revert and try something else, and you get a new branch.
   - Migrations move to **Alembic**. Add unique constraints, and use atomic updates or row locks for counters.
 - **Done when (T1):** the DAG for a session with a revert shows two branches. Concurrency tests (parallel tool calls) show no lost updates. Each run's recorded `content_digest_after` matches a fresh verify.
+  - One specification runs with two candidate methods and with no mutation; invalid versions fail before side effects. A small scripted matrix retains successes, failures, skipped incompatibilities and costs. Specification serialization round-trips its identity and all trial statuses without implying equal parameter coordinates across architectures; portable archive import/export follows in 4.3.
 - **Fixes:** S5, D12 (budget races), §3.8 "DAG is a flat list", §3.10.
 
 ### - [ ] 4.3 Catalog v2: reproducible artifacts (M)
 - **Scope**
   - Register from an **evaluation ID** that passed controls and the regression panel. The catalog stores the patch manifests (full payload), the base-model fingerprint, the evaluation results with CIs, dataset hashes, the hypothesis (taken from the experiment), the environment (torch/transformers versions, device, dtype) and seeds.
+  - Separate the complete experiment archive from the verified-artifact catalog: negative, inconclusive, failed and analysis-only runs remain exportable with evidence and limitations, without a verified-edit badge. Archive provenance records all compared checkpoint identities and whether their modification history is known, self-reported or unavailable. Hash verification proves integrity, not authorship or intent.
   - A **Replay** action:
     1. loads the base and checks `base_fingerprint`;
     2. re-applies the stored values;
@@ -474,6 +498,7 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
     - A cross-device replay (CPU vs. CUDA where available) reaches **R1**, and its outputs satisfy **R3**.
     - Replays with a seed change satisfy **R4** (same decision, metrics within the original CIs).
     - A `.wfpatch` that is tampered with, zip-slipped, oversize or has a mismatched base is rejected before any weights change.
+    - A failed or analysis-only experiment can be archived and re-opened with its status intact, but cannot acquire a verified-edit badge through archive import. Objective-specific acceptance and preservation requirements are recorded with every verified artifact.
   - **T2:** a replay across two physically different machines (in the nightly job, where available) records the levels achieved.
 - **Fixes:** D3, §3.9 entirely, S7.
 
@@ -501,6 +526,7 @@ By now the UI works end to end, because each slice added minimal wiring. This ph
 
 ### - [ ] 5.6 Experiment graph & catalog (M)
 - **Scope:** an interactive DAG (branches, `state_id` and `content_digest` with verified/unverified badges, click-through to inputs and outputs), compare two runs, the catalog browser with replay status badges, and `.wfpatch` import/export.
+  - Author objectives, preservation panels and analysis-only experiments through validated forms. Compare grouped/turn-level evidence and matrix cells, including negative/inconclusive outcomes. Distinguish verified contents from known edit history and observed behaviour from interpretation. Templates are editable specifications using the same engine.
 
 ---
 
@@ -523,11 +549,13 @@ By now the UI works end to end, because each slice added minimal wiring. This ph
 
 ### - [ ] 6.2 Budgets & approvals, done right (S)
 - **Scope**
+  - Complete a threat-model review before enabling autonomous candidate search: untrusted dataset/model instructions, approval bypass, destructive changes, deceptive objectives, weakening safeguards and export/publication boundaries. Bind approvals to the concrete candidate state, operation and scope; changed candidates require fresh approval under the policy. Keep source checkpoints immutable and retain verifiable derived artifacts. Local export and external publication are separate permissions.
   - Add explicit experimental evidence policies (weights-only, attention-only, activation access, or output access) and enforce them at tool dispatch. Record policy and feedback budgets in provenance, and distinguish one-shot edits from iterative search. Test that disallowed forward passes and exhausted evaluation budgets cannot be bypassed through another tool.
   - The budget (calls, tokens, wall-clock, GPU-seconds) is **reserved atomically before** any side effect, and settled after.
   - Mutating tools (`apply_patch`, `final_evaluation`, `register_catalog`) can require **human approval**. The policy is configurable per session.
   - Sessions have real states: `active`, `paused`, `completed` and `aborted`.
 - **Done when:** the budget-bypass probe from ARCHITECTURE.md §8.2 is a regression test and fails to bypass. An unapproved mutation is never executed.
+  - Stale approval cannot authorize a different state or publication; repeated candidates consume actual evaluation/search budgets, and stopping, denial or exhaustion retains completed and failed trial evidence.
 - **Fixes:** D6, D18, §3.8 session binding and status.
 
 ### - [ ] 6.3 Built-in research agent (L)
@@ -535,6 +563,7 @@ By now the UI works end to end, because each slice added minimal wiring. This ph
   - A provider-agnostic agent runner, defaulting to a Claude model via the Anthropic SDK, with a local-model option.
   - It runs a structured loop: **hypothesis → plan → tool calls → interim notes → conclusion**, written to the experiment DAG.
   - Prompt templates for the standard research recipes: locate a fact, find a steering direction, design an edit, validate.
+  - Candidate search consumes the same experiment specification and evaluation services as manual research. Record every attempted candidate, stopping/selection rules and unsuccessful conclusions; reject unsupported methods rather than silently substituting a different experiment.
 - **Done when**
   - **T1 (mechanics, with a scripted fake LLM):**
     - A deterministic mock provider replays a fixed tool-call script. The runner is checked for correct budget reservation, approval pauses, DAG writes and transcript persistence.
@@ -605,8 +634,14 @@ These are what make WeightForge stand out. Each builds on the runtime, eval and 
 - [ ] **9.2 Linear probes** (M): train probes on cached activations, show probe accuracy by layer, and use probe directions as steering vectors.
 - [ ] **9.3 Sparse autoencoders** (L): load pretrained SAEs for supported models, decompose activations into features, browse top-activating examples, and steer or ablate by feature.
 - [ ] **9.4 Rank-one model editing** (L): ROME/MEMIT-style locate-then-edit for factual associations, producing standard low-rank patches that flow through the same controls and catalog.
-- [ ] **9.5 Task arithmetic** (M): task vectors (fine-tuned − base), negation and interpolation as patch types, plus weight diffing between two checkpoints of the same architecture.
+- [ ] **9.5 Task arithmetic** (M): task vectors (fine-tuned − base), negation and interpolation as patch types, plus weight diffing between two checkpoints of the same architecture. Reuse this comparison foundation in 9.7 rather than introducing a second tensor-diff engine.
 - [ ] **9.6 Circuit view** (L): combine patching results into a circuit graph (nodes = components, edges = verified effects) attached to the experiment.
+
+### - [ ] 9.7 Checkpoint comparison and selective restoration (L)
+- **Scope:** compare compatible checkpoints, including ones edited or fine-tuned outside WeightForge. Report structural/name/shape/dtype/tokenizer/config compatibility before numerical comparison; identify changed canonical parameters and tied aliases, per-layer/subspace differences and behavioural/activation differences through the common protocol. Unequal names/shapes must not be silently aligned. Cross-architecture comparisons are behavioural unless a separate validated alignment is supplied.
+  - Distinguish trusted original, related reference and no-reference investigations. Without an original, do not label differences as detected tampering, infer intent or promise recovery. Content fingerprints do not authenticate an alleged original.
+  - With a compatible reference, propose bounded selective parameter restoration as ordinary reversible, previewed patches with before/after verification and provenance. Test causal association using restore/reapply/ablation controls and the preservation panel; a weight difference alone is descriptive evidence. Restoration relative to a related checkpoint is an intervention, not guaranteed recovery of an unknown original.
+- **Done when:** **T1:** compare independently saved tiny checkpoints with planted sparse/dense changes and aliases; recover exact changed sets/deltas, reject incompatible mappings, and restore then undo selected values at **R1**, checking both state IDs and content digests. A planted behavioural effect reverses under restoration with the common engine. No-reference reports cannot carry a verified tampering/intent/recovery claim. **T2:** record an external fine-tuned checkpoint comparison, selective-restoration outcomes and collateral effects, including negative/inconclusive results.
 
 ---
 
