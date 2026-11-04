@@ -11,7 +11,7 @@ from pathlib import Path
 
 import psutil
 import torch
-from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, PreTrainedTokenizerFast
 
 from weightforge.config import get_settings
 from weightforge.core.errors import Invalid, NotFound, StateIntegrityError
@@ -115,7 +115,7 @@ def validate_config(directory: Path, roots: list[Path]):
                         raise Invalid("Tokenizer file references must name a local sidecar")
                     safe_path(value, roots, base=directory)
             tokenizer_class = data.get("tokenizer_class")
-            if tokenizer_class and (
+            if tokenizer_class is not None and (
                 not isinstance(tokenizer_class, str)
                 or tokenizer_class
                 not in {
@@ -276,7 +276,18 @@ class ModelRuntime:
         try:
             if not any((directory / name).is_file() for name in ("tokenizer.json", "tokenizer.model", "vocab.json")):
                 raise Invalid("Missing local tokenizer files")
-            tokenizer = AutoTokenizer.from_pretrained(directory, local_files_only=True, trust_remote_code=False)
+            tokenizer_config = directory / "tokenizer_config.json"
+            declared_tokenizer = (
+                read_json(safe_path(tokenizer_config, roots)).get("tokenizer_class")
+                if tokenizer_config.exists()
+                else None
+            )
+            tokenizer_loader = (
+                PreTrainedTokenizerFast
+                if declared_tokenizer in {"TokenizersBackend", "PreTrainedTokenizerFast"}
+                else AutoTokenizer
+            )
+            tokenizer = tokenizer_loader.from_pretrained(directory, local_files_only=True, trust_remote_code=False)
             if len(tokenizer) > config.vocab_size:
                 raise Invalid("Tokenizer vocabulary exceeds model vocabulary")
             # This creates only metadata; from_pretrained below uses HF's meta materialization,
@@ -357,7 +368,7 @@ class ModelRuntime:
             get_tensor_loader().register_live_model(handle, roots=roots, allow_pickle=request.allow_pickle)
             self._handles[handle.model_id] = handle
             return handle
-        except (OSError, ValueError, RuntimeError, KeyError, AttributeError) as exc:
+        except (OSError, ValueError, RuntimeError, KeyError, AttributeError, ImportError) as exc:
             if isinstance(exc, Invalid):
                 raise
             raise Invalid(f"Unable to load supported local model: {exc}") from exc

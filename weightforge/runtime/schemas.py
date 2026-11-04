@@ -43,6 +43,9 @@ class ModelInfo(BaseModel):
             "baseline_restore",
             "structure",
             "module_trace",
+            "token_traces",
+            "logit_lens",
+            "activation_cache",
         ]
     )
 

@@ -1,12 +1,11 @@
 """Module ownership and a bounded single-hook trace for the explorer."""
 
-import uuid
 from typing import Literal
 
 import torch
 from pydantic import BaseModel, Field
 
-from weightforge.core.errors import Invalid, NotFound
+from weightforge.core.errors import Invalid
 from weightforge.hardware.schemas import LayerInfo
 from weightforge.runtime.models import get_model_runtime
 
@@ -94,7 +93,7 @@ def encoded_prompt(handle, prompt: str, *, max_tokens: int = 128):
         raise Invalid("Tokenizer produced IDs outside the model vocabulary")
     ceiling = min(max_tokens, getattr(handle.config, "max_position_embeddings", max_tokens))
     if not ids or len(ids) > ceiling:
-        raise Invalid(f"Prompt must encode to 1–{ceiling} tokens")
+        raise Invalid(f"Prompt must encode to 1â€“{ceiling} tokens")
     return torch.tensor([ids], dtype=torch.long, device=next(handle.module.parameters()).device)
 
 
@@ -107,55 +106,26 @@ def activation_tensor(value) -> torch.Tensor:
 
 
 def trace_module(model_id: str, request: ModuleTraceRequest) -> ModuleTraceResult:
-    request = ModuleTraceRequest.model_validate(request)
-    handle = get_model_runtime().get(model_id)
-    with handle.lock:
-        digest = handle.verify_state()
-        point = handle.adapter.hook_points(handle.config).get(request.hook_point)
-        if point is None:
-            raise NotFound("Canonical hook point not found")
-        ids = encoded_prompt(handle, request.prompt)
-        width = handle.config.vocab_size if request.hook_point == "unembed" else handle.config.hidden_size
-        if ids.numel() * width * 4 > 32 * 1024**2:
-            raise Invalid("Requested activation exceeds the 32 MiB trace limit")
-        captured = []
+    from weightforge.activations.real_tracer import RealTraceRequest, trace_real_model
 
-        def capture(value):
-            tensor = activation_tensor(value)
-            if tensor.numel() * tensor.element_size() > 32 * 1024**2:
-                raise Invalid("Activation exceeds the trace limit")
-            captured.append(tensor.detach().float().cpu().clone())
-
-        module = handle.module.get_submodule(point.module_path)
-        hook = (
-            module.register_forward_pre_hook(lambda _module, inputs: capture(inputs))
-            if point.kind == "pre"
-            else module.register_forward_hook(lambda _module, _inputs, output: capture(output))
-        )
-        try:
-            with torch.inference_mode():
-                handle.module(input_ids=ids, use_cache=False)
-        finally:
-            hook.remove()
-        handle.verify_state()
-        if len(captured) != 1:
-            raise Invalid("Expected the selected hook to execute exactly once")
-        tensor = captured[0]
-        if not torch.isfinite(tensor).all():
-            raise Invalid("Non-finite model activations cannot be summarized")
-        tensor = tensor.double()
-        return ModuleTraceResult(
-            trace_id=uuid.uuid4().hex,
-            model_id=model_id,
-            state_id=handle.state_id,
-            content_digest=digest,
-            hook_point=request.hook_point,
-            hook_kind=point.kind,
-            module_path=point.module_path,
-            token_ids=ids[0].tolist(),
-            tokens=handle.tokenizer.convert_ids_to_tokens(ids[0].tolist()),
-            shape=list(tensor.shape),
-            mean=tensor.mean().item(),
-            std=tensor.std(unbiased=False).item(),
-            l2_norm=tensor.norm().item(),
-        )
+    result = trace_real_model(
+        model_id,
+        RealTraceRequest(prompts=[request.prompt], hook_points=[request.hook_point]),
+        capture_limit=32 * 1024**2,
+    )
+    point = result.activations[request.hook_point]
+    return ModuleTraceResult(
+        trace_id=result.trace_id,
+        model_id=model_id,
+        state_id=result.state_id,
+        content_digest=result.content_digest,
+        hook_point=request.hook_point,
+        hook_kind=point.hook_kind,
+        module_path=point.module_path,
+        token_ids=result.inputs[0].token_ids,
+        tokens=result.inputs[0].tokens,
+        shape=point.shape,
+        mean=point.mean,
+        std=point.std,
+        l2_norm=point.l2_norm,
+    )

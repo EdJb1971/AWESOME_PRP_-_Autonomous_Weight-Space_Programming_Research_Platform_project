@@ -1,6 +1,69 @@
 {
   "components": {
     "schemas": {
+      "ActivationPositions": {
+        "properties": {
+          "dtype": {
+            "title": "Dtype",
+            "type": "string"
+          },
+          "hook_kind": {
+            "enum": [
+              "pre",
+              "post"
+            ],
+            "title": "Hook Kind",
+            "type": "string"
+          },
+          "l2_norm": {
+            "title": "L2 Norm",
+            "type": "number"
+          },
+          "mean": {
+            "title": "Mean",
+            "type": "number"
+          },
+          "module_path": {
+            "title": "Module Path",
+            "type": "string"
+          },
+          "position_norms": {
+            "description": "One unpadded norm per input/token position",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Position Norms",
+            "type": "array"
+          },
+          "shape": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Shape",
+            "type": "array"
+          },
+          "std": {
+            "description": "Population standard deviation over unpadded activations",
+            "title": "Std",
+            "type": "number"
+          }
+        },
+        "required": [
+          "module_path",
+          "hook_kind",
+          "shape",
+          "dtype",
+          "position_norms",
+          "mean",
+          "std",
+          "l2_norm"
+        ],
+        "title": "ActivationPositions",
+        "type": "object"
+      },
       "BenchmarkRunRequest": {
         "properties": {
           "benchmark_suite": {
@@ -676,6 +739,62 @@
           "numel"
         ],
         "title": "LayerInfo",
+        "type": "object"
+      },
+      "LensLayer": {
+        "properties": {
+          "hook_point": {
+            "title": "Hook Point",
+            "type": "string"
+          },
+          "top_tokens": {
+            "items": {
+              "items": {
+                "items": {
+                  "$ref": "#/components/schemas/LensToken"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "title": "Top Tokens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "hook_point",
+          "top_tokens"
+        ],
+        "title": "LensLayer",
+        "type": "object"
+      },
+      "LensToken": {
+        "properties": {
+          "logit": {
+            "title": "Logit",
+            "type": "number"
+          },
+          "token": {
+            "maxLength": 256,
+            "title": "Token",
+            "type": "string"
+          },
+          "token_id": {
+            "title": "Token Id",
+            "type": "integer"
+          },
+          "token_truncated": {
+            "default": false,
+            "title": "Token Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "token_id",
+          "token",
+          "logit"
+        ],
+        "title": "LensToken",
         "type": "object"
       },
       "LineageStepNode": {
@@ -1387,6 +1506,155 @@
         "title": "PatchManifest",
         "type": "object"
       },
+      "RealTraceRequest": {
+        "properties": {
+          "cache_activations": {
+            "default": false,
+            "title": "Cache Activations",
+            "type": "boolean"
+          },
+          "hook_points": {
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Hook Points",
+            "type": "array"
+          },
+          "include_logit_lens": {
+            "default": false,
+            "title": "Include Logit Lens",
+            "type": "boolean"
+          },
+          "prompts": {
+            "items": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Prompts",
+            "type": "array"
+          },
+          "top_k": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Top K",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "prompts",
+          "hook_points"
+        ],
+        "title": "RealTraceRequest",
+        "type": "object"
+      },
+      "RealTraceResult": {
+        "properties": {
+          "activations": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ActivationPositions"
+            },
+            "maxProperties": 16,
+            "minProperties": 1,
+            "title": "Activations",
+            "type": "object"
+          },
+          "base_fingerprint": {
+            "title": "Base Fingerprint",
+            "type": "string"
+          },
+          "cache_available": {
+            "title": "Cache Available",
+            "type": "boolean"
+          },
+          "cache_points": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 160,
+            "title": "Cache Points",
+            "type": "array"
+          },
+          "config_digest": {
+            "title": "Config Digest",
+            "type": "string"
+          },
+          "content_digest": {
+            "title": "Content Digest",
+            "type": "string"
+          },
+          "environment": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Environment",
+            "type": "object"
+          },
+          "execution_kind": {
+            "const": "real_model",
+            "default": "real_model",
+            "title": "Execution Kind",
+            "type": "string"
+          },
+          "inputs": {
+            "items": {
+              "$ref": "#/components/schemas/TraceInput"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Inputs",
+            "type": "array"
+          },
+          "logit_lens": {
+            "items": {
+              "$ref": "#/components/schemas/LensLayer"
+            },
+            "maxItems": 128,
+            "title": "Logit Lens",
+            "type": "array"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "state_id": {
+            "title": "State Id",
+            "type": "string"
+          },
+          "tokenizer_digest": {
+            "title": "Tokenizer Digest",
+            "type": "string"
+          },
+          "trace_id": {
+            "title": "Trace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trace_id",
+          "model_id",
+          "base_fingerprint",
+          "state_id",
+          "content_digest",
+          "config_digest",
+          "tokenizer_digest",
+          "environment",
+          "inputs",
+          "activations",
+          "logit_lens",
+          "cache_available",
+          "cache_points"
+        ],
+        "title": "RealTraceResult",
+        "type": "object"
+      },
       "RollbackRequest": {
         "properties": {
           "model_id": {
@@ -1566,6 +1834,34 @@
           "budget_spent"
         ],
         "title": "ToolCallResponse",
+        "type": "object"
+      },
+      "TraceInput": {
+        "properties": {
+          "token_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 128,
+            "minItems": 1,
+            "title": "Token Ids",
+            "type": "array"
+          },
+          "tokens": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 128,
+            "minItems": 1,
+            "title": "Tokens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "token_ids",
+          "tokens"
+        ],
+        "title": "TraceInput",
         "type": "object"
       },
       "TraceRequest": {
@@ -4078,6 +4374,279 @@
           }
         ],
         "summary": "Trace Selected Module",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
+    "/api/v1/models/{model_id}/traces": {
+      "post": {
+        "operationId": "trace_tokens_api_v1_models__model_id__traces_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RealTraceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RealTraceResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Trace Tokens",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
+    "/api/v1/models/{model_id}/traces/{trace_id}": {
+      "get": {
+        "operationId": "cached_trace_api_v1_models__model_id__traces__trace_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "trace_id",
+            "required": true,
+            "schema": {
+              "title": "Trace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RealTraceResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cached Trace",
         "tags": [
           "Model runtime"
         ]

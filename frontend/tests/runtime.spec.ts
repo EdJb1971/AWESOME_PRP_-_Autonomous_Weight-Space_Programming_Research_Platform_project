@@ -16,9 +16,14 @@ test("load and unload a real local model with visible identity", async ({ page }
   await expect(panel.getByRole("button", { name: "Selected for inspection and edits" })).toBeVisible();
   const modules = page.getByRole("region", { name: "Module tree" });
   await modules.getByRole("button", { name: "transformer.h.0 GPT2Block", exact: true }).click();
+  await modules.getByRole("checkbox", { name: "Save full activations locally" }).check();
   await modules.getByRole("button", { name: "Trace selected module" }).click();
   await expect(modules.getByTestId("module-trace")).toContainText("Measured real-model activation");
   await expect(modules.getByTestId("module-trace")).toContainText("blocks[0].resid_pre");
+  await expect(modules.getByRole("table", { name: "Token norms blocks[0].resid_pre" })).toBeVisible();
+  await expect(modules.getByRole("region", { name: "Logit lens" })).toBeVisible();
+  await modules.getByRole("button", { name: "Verify saved snapshot" }).click();
+  await expect(modules.getByText("Saved activation payload hash verified.")).toBeVisible();
   await page.getByRole("button", { name: /^lm_head.weight/ }).click();
   await expect(page.getByRole("heading", { name: "Tensor Parameter Inspector" })).toBeVisible();
   await expect(page.getByText("Computing spectral decomposition", { exact: false })).toHaveCount(0);

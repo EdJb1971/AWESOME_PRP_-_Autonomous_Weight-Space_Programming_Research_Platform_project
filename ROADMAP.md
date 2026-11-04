@@ -10,11 +10,11 @@
 
 > **Last updated:** 2026-11-05 · **Phase:** 1 (M1 foundation reached; starting one true model)
 >
-> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing
+> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache
 >
-> **Next:** **1.4 Real activation tracing.** Extend canonical traces with per-token positions, batches, activation caching and the logit lens.
+> **Next:** **1.5 Interventions done right.** Real reference ablations, aligned patching, directional steering, target-token metrics and layer/position sweeps.
 >
-> **State of the build:** local T1 334 passed / 2 Windows symlink skips; 8 real-API browser tests; lint/format, core typing, contracts, tooling and build green. Real model runtime, live parameter edits, ownership/module tree and bounded canonical traces are implemented. [Hosted correctness](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41828898270) passed on Windows/Linux with browser/contracts/audits. Local pretrained T2 records exact GPT-2 logits/generation and a successful explorer API flow; hosted previews explicitly record absent model caches. Main remains unchanged.
+> **State of the build:** local T1 359 passed / 3 Windows symlink skips; 8 real-API browser tests; lint/format, core typing, contracts, tooling and build green. Real runtime, live edits, ownership, batched token traces, logit lens and verified snapshots are implemented. [Hosted correctness](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41832257393) passed Windows/Linux, browser/contracts and audits. Four local pretrained/latency T2 demonstrations ran with no band violations; hosted previews explicitly record absent model caches. Main remains unchanged.
 >
 > Update this block at the end of every slice. Conventions and gotchas: [AGENTS.md](AGENTS.md).
 
@@ -272,7 +272,7 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
 
 > **As built (1.3):** Separate module and parameter API tables, resolved owners/tied aliases and independent UI selections. A bounded real single-hook aggregate trace ships here to satisfy the module-trace smoke criterion; per-token/cache/lens remain 1.4. Local T1 334 passed / 2 Windows symlink skips; browser load→module trace→parameter inspect/edit/restore→unload has no 4xx. Pretrained GPT-2 records the corresponding API flow within status/ownership bands. [Details](docs/model-structure.md), [slice branch](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/tree/slice-1.3-model-structure), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41828898270) all green.
 
-### - [ ] 1.4 Real activation tracing (M)
+### - [x] 1.4 Real activation tracing (M) ✅ 2026-11-05
 - **Scope**
   - Trace any canonical hook point **per token position**. Return the tokens as strings, per-position norms, and summary stats. Optionally store full activations to an on-disk cache (safetensors, keyed by trace ID) so the UI and later interventions can reuse them without re-running.
   - True residual-stream points come from the adapter (pre and post block), not MLP outputs. Batch prompts.
@@ -286,6 +286,8 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
     - Activation cache round-trips are lossless.
   - **T2:** for GPT-2 small, a set of 10 factual prompts records the layer at which the correct answer first enters the logit-lens top-5. The expectation band is "late layers" (configurable). Results are recorded, not gated.
 - **Fixes:** §3.5 "residual stream" mislabelling.
+
+> **As built (1.4):** Real batched masked captures preserve dtype, expose unpadded token norms, and project residuals through actual final normalization/unembedding. Last-layer lens equality is checked independently for all adapters. Optional UUID snapshots are versioned and payload-hash verified, retaining original state identity. Traces record functional config/tokenizer/source/environment evidence. T1 359 passed / 3 Windows symlink skips; 8 browser checks include lens and cache verification. Four local T2 demonstrations ran; lens coverage 9/10 and mean entry fraction 0.7778 are within declared bands. [Details](docs/real-tracing.md), [slice branch](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/tree/slice-1.4-token-traces), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41832257393) green. Cache retention/resource policies remain Phase 7.
 
 ### - [ ] 1.5 Interventions done right (L)
 - **Scope**

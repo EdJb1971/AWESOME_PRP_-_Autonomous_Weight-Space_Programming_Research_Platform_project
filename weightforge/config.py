@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     max_vram_mb: float = Field(7680.0, description="VRAM ceiling in MB")
     max_ram_mb: float = Field(15360.0, description="Host RAM ceiling in MB")
     empirical_model_dir: Path | None = Field(None, description="Local GPT-2 small directory for offline T2 comparisons")
+    empirical_lens_late_min: float = Field(
+        0.5, ge=0, le=1, description="T2 lower expectation for normalized first top-5 lens entry"
+    )
 
     @field_validator("auth_token")
     @classmethod

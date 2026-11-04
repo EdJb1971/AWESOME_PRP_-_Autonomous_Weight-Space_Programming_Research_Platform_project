@@ -294,6 +294,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models/{model_id}/traces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trace Tokens */
+        post: operations["trace_tokens_api_v1_models__model_id__traces_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/{model_id}/traces/{trace_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cached Trace */
+        get: operations["cached_trace_api_v1_models__model_id__traces__trace_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/resources": {
         parameters: {
             query?: never;
@@ -366,6 +400,34 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActivationPositions */
+        ActivationPositions: {
+            /** Dtype */
+            dtype: string;
+            /**
+             * Hook Kind
+             * @enum {string}
+             */
+            hook_kind: "pre" | "post";
+            /** L2 Norm */
+            l2_norm: number;
+            /** Mean */
+            mean: number;
+            /** Module Path */
+            module_path: string;
+            /**
+             * Position Norms
+             * @description One unpadded norm per input/token position
+             */
+            position_norms: number[][];
+            /** Shape */
+            shape: number[];
+            /**
+             * Std
+             * @description Population standard deviation over unpadded activations
+             */
+            std: number;
+        };
         /** BenchmarkRunRequest */
         BenchmarkRunRequest: {
             /**
@@ -754,6 +816,27 @@ export interface components {
              */
             shape: number[];
         };
+        /** LensLayer */
+        LensLayer: {
+            /** Hook Point */
+            hook_point: string;
+            /** Top Tokens */
+            top_tokens: components["schemas"]["LensToken"][][][];
+        };
+        /** LensToken */
+        LensToken: {
+            /** Logit */
+            logit: number;
+            /** Token */
+            token: string;
+            /** Token Id */
+            token_id: number;
+            /**
+             * Token Truncated
+             * @default false
+             */
+            token_truncated: boolean;
+        };
         /** LineageStepNode */
         LineageStepNode: {
             /** Action */
@@ -1054,6 +1137,67 @@ export interface components {
              */
             values?: number[] | null;
         };
+        /** RealTraceRequest */
+        RealTraceRequest: {
+            /**
+             * Cache Activations
+             * @default false
+             */
+            cache_activations: boolean;
+            /** Hook Points */
+            hook_points: string[];
+            /**
+             * Include Logit Lens
+             * @default false
+             */
+            include_logit_lens: boolean;
+            /** Prompts */
+            prompts: string[];
+            /**
+             * Top K
+             * @default 5
+             */
+            top_k: number;
+        };
+        /** RealTraceResult */
+        RealTraceResult: {
+            /** Activations */
+            activations: {
+                [key: string]: components["schemas"]["ActivationPositions"];
+            };
+            /** Base Fingerprint */
+            base_fingerprint: string;
+            /** Cache Available */
+            cache_available: boolean;
+            /** Cache Points */
+            cache_points: string[];
+            /** Config Digest */
+            config_digest: string;
+            /** Content Digest */
+            content_digest: string;
+            /** Environment */
+            environment: {
+                [key: string]: string;
+            };
+            /**
+             * Execution Kind
+             * @default real_model
+             * @constant
+             */
+            execution_kind: "real_model";
+            /** Inputs */
+            inputs: components["schemas"]["TraceInput"][];
+            /** Logit Lens */
+            logit_lens: components["schemas"]["LensLayer"][];
+            /** Model Id */
+            model_id: string;
+            /** State Id */
+            state_id: string;
+            /** Tokenizer Digest */
+            tokenizer_digest: string;
+            /** Trace Id */
+            trace_id: string;
+        };
         /** RollbackRequest */
         RollbackRequest: {
             /**
@@ -1164,6 +1308,13 @@ export interface components {
             };
             /** Tool Name */
             tool_name: string;
+        };
+        /** TraceInput */
+        TraceInput: {
+            /** Token Ids */
+            token_ids: number[];
+            /** Tokens */
+            tokens: string[];
         };
         /** TraceRequest */
         TraceRequest: {
@@ -3063,6 +3214,217 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModuleTraceResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    trace_tokens_api_v1_models__model_id__traces_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RealTraceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RealTraceResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cached_trace_api_v1_models__model_id__traces__trace_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+                trace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RealTraceResult"];
                 };
             };
             /** @description Bad Request */
