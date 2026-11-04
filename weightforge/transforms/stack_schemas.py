@@ -3,6 +3,13 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class OperationProvenance(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    request_digest: str = Field(..., pattern=r"^[0-9a-f]{64}$")
+    rank: int | None = Field(None, ge=1, le=8192)
+    scale_factor: float | None = None
+
+
 class PatchRecord(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     patch_id: str = Field(..., pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -18,13 +25,15 @@ class PatchRecord(BaseModel):
     storage: Literal["sparse", "dense"]
     before_hash: str = Field(..., pattern=r"^[0-9a-f]{64}$")
     after_hash: str = Field(..., pattern=r"^[0-9a-f]{64}$")
-    provenance: dict = Field(default_factory=dict)
+    provenance: OperationProvenance
 
     def state_manifest(self) -> dict:
         return self.model_dump(exclude={"before_hash", "after_hash", "provenance"})
 
 
 class PatchStack(BaseModel):
+    journal_id: str | None = None
+    journal_revision: int | None = None
     model_id: str
     state_id: str | None
     content_digest: str | None
@@ -39,3 +48,8 @@ class VerifyRequest(BaseModel):
 
 class ResetRequest(BaseModel):
     recover_corruption: bool = False
+
+
+class RestoreJournalRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    journal_id: str = Field(..., pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")

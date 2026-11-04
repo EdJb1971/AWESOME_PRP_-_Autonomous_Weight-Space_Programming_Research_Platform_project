@@ -59,6 +59,8 @@ class Settings(BaseSettings):
         0.5, ge=0, le=1, description="T2 lower expectation for normalized first top-5 lens entry"
     )
     max_patch_blob_bytes: int = Field(512 * 1024**2, ge=1024, description="Maximum stored patch-value payload size")
+    max_patch_journal_bytes: int = Field(8 * 1024**2, ge=1024, le=64 * 1024**2)
+    max_patch_restore_bytes: int = Field(1024**3, ge=1024, description="CPU before/after staging budget for restore")
     max_active_patches: int = Field(128, ge=1, le=4096, description="Active patch limit per model")
 
     @field_validator("auth_token")

@@ -31,6 +31,8 @@ export default defineConfig({
         WEIGHTFORGE_ALLOWED_MODEL_DIRS: "[]",
         HF_HUB_OFFLINE: "1",
         TRANSFORMERS_OFFLINE: "1",
+        OMP_NUM_THREADS: "1",
+        MKL_NUM_THREADS: "1",
         WEIGHTFORGE_AUTH_TOKEN: "test-only-token-00000000000000000000000000000000",
       },
     },

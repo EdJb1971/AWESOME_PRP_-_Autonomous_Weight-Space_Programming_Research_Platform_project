@@ -242,6 +242,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models/patch-journals/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saved Patch Journals */
+        get: operations["saved_patch_journals_api_v1_models_patch_journals_saved_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models/{model_id}": {
         parameters: {
             query?: never;
@@ -322,6 +339,23 @@ export interface paths {
         put?: never;
         /** Replay Patch */
         post: operations["replay_patch_api_v1_models__model_id__patches_replay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/{model_id}/patches/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Patch Journal */
+        post: operations["restore_patch_journal_api_v1_models__model_id__patches_restore_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1080,6 +1114,34 @@ export interface components {
             /** Top Probability Changes */
             top_probability_changes: components["schemas"]["ProbabilityChange"][];
         };
+        /** JournalSummary */
+        JournalSummary: {
+            /** Base Fingerprint */
+            base_fingerprint?: string | null;
+            /** Checkpoint Path */
+            checkpoint_path?: string | null;
+            /** Content Digest */
+            content_digest?: string | null;
+            /** Dtype */
+            dtype?: string | null;
+            /**
+             * Integrity
+             * @enum {string}
+             */
+            integrity: "metadata_verified" | "corrupted";
+            /** Integrity Error */
+            integrity_error?: string | null;
+            /** Journal Id */
+            journal_id: string;
+            /** Patch Count */
+            patch_count?: number | null;
+            /** Revision */
+            revision?: number | null;
+            /** State Id */
+            state_id?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+        };
         /** LayerActivationStats */
         LayerActivationStats: {
             /**
@@ -1322,6 +1384,15 @@ export interface components {
             /** Trace Id */
             trace_id: string;
         };
+        /** OperationProvenance */
+        OperationProvenance: {
+            /** Rank */
+            rank?: number | null;
+            /** Request Digest */
+            request_digest: string;
+            /** Scale Factor */
+            scale_factor?: number | null;
+        };
         /** ParameterInfo */
         ParameterInfo: {
             /**
@@ -1489,10 +1560,7 @@ export interface components {
             patch_name: string;
             /** Payload Digest */
             payload_digest: string;
-            /** Provenance */
-            provenance?: {
-                [key: string]: unknown;
-            };
+            provenance: components["schemas"]["OperationProvenance"];
             /** Shape */
             shape: number[];
             /**
@@ -1516,6 +1584,10 @@ export interface components {
             integrity: "verified" | "corrupted" | "parameter_container";
             /** Integrity Error */
             integrity_error?: string | null;
+            /** Journal Id */
+            journal_id?: string | null;
+            /** Journal Revision */
+            journal_revision?: number | null;
             /** Model Id */
             model_id: string;
             /** Patches */
@@ -1604,6 +1676,11 @@ export interface components {
              * @default false
              */
             recover_corruption: boolean;
+        };
+        /** RestoreJournalRequest */
+        RestoreJournalRequest: {
+            /** Journal Id */
+            journal_id: string;
         };
         /** RollbackRequest */
         RollbackRequest: {
@@ -3474,6 +3551,110 @@ export interface operations {
             };
         };
     };
+    saved_patch_journals_api_v1_models_patch_journals_saved_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalSummary"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     model_info_api_v1_models__model_id__get: {
         parameters: {
             query?: never;
@@ -4009,6 +4190,113 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PatchRecord"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    restore_patch_journal_api_v1_models__model_id__patches_restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreJournalRequest"];
             };
         };
         responses: {

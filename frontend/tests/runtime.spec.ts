@@ -1,5 +1,14 @@
 import { expect, test } from "@playwright/test";
 
+test.beforeEach(async ({ request }) => {
+  const headers = { Authorization: "Bearer test-only-token-00000000000000000000000000000000" };
+  const response = await request.get("/api/v1/models", { headers });
+  expect(response.status()).toBe(200);
+  for (const model of await response.json()) {
+    expect((await request.delete(`/api/v1/models/${model.model_id}`, { headers })).status()).toBe(200);
+  }
+});
+
 test("load and unload a real local model with visible identity", async ({ page }) => {
   const failures: string[] = [];
   page.on("response", (response) => { if (response.url().includes("/api/") && response.status() >= 400) failures.push(`${response.status()} ${response.url()}`); });
@@ -17,7 +26,9 @@ test("load and unload a real local model with visible identity", async ({ page }
   const modules = page.getByRole("region", { name: "Module tree" });
   await modules.getByRole("button", { name: "transformer.h.0 GPT2Block", exact: true }).click();
   await modules.getByRole("checkbox", { name: "Save full activations locally" }).check();
+  const traceResponse = page.waitForResponse((response) => response.url().endsWith("/traces") && response.request().method() === "POST");
   await modules.getByRole("button", { name: "Trace selected module" }).click();
+  expect((await traceResponse).status()).toBe(200);
   await expect(modules.getByTestId("module-trace")).toContainText("Measured real-model activation");
   await expect(modules.getByTestId("module-trace")).toContainText("blocks[0].resid_pre");
   await expect(modules.getByRole("table", { name: "Token norms blocks[0].resid_pre" })).toBeVisible();
@@ -66,6 +77,43 @@ test("load and unload a real local model with visible identity", async ({ page }
   await panel.getByRole("button", { name: "Unload gpt2" }).click();
   await expect(panel.getByText("No real models loaded.")).toBeVisible();
   expect(failures).toEqual([]);
+});
+
+test("saved journal restores exact identity after unloading and reloading the base", async ({ page }, testInfo) => {
+  await page.addInitScript(() => sessionStorage.setItem("weightforge.authToken", "test-only-token-00000000000000000000000000000000"));
+  await page.goto("/explorer");
+  const panel = page.getByRole("region", { name: "Model runtime" });
+  await panel.getByRole("textbox", { name: "Checkpoint path or Hub ID" }).fill("browser-tiny");
+  await panel.getByRole("button", { name: "Load model", exact: true }).click();
+  await page.getByRole("button", { name: /^lm_head.weight/ }).click();
+  await page.getByRole("link", { name: "Weight Transforms" }).click();
+  const stack = page.getByRole("region", { name: "Active patch stack" });
+  await expect(stack).toContainText("0 active patches");
+  const appliedResponse = page.waitForResponse((response) => response.url().endsWith("/transforms/apply") && response.status() === 200);
+  const stackResponse = page.waitForResponse((response) => response.url().endsWith("/patches") && response.status() === 200);
+  await page.getByRole("button", { name: "Apply In-Memory Patch" }).click();
+  const applied = await (await appliedResponse).json();
+  const saved = await (await stackResponse).json();
+  await expect(stack).toContainText("1 active patches");
+  await page.getByRole("link", { name: "Model Explorer" }).click();
+  await panel.getByRole("button", { name: "Unload gpt2" }).click();
+  await expect(panel.getByText("No real models loaded.")).toBeVisible();
+  await panel.getByRole("textbox", { name: "Checkpoint path or Hub ID" }).fill("browser-tiny");
+  await panel.getByRole("button", { name: "Load model", exact: true }).click();
+  await expect(panel.getByRole("button", { name: "Selected for inspection and edits" })).toBeVisible();
+  await page.getByRole("link", { name: "Weight Transforms" }).click();
+  await stack.getByRole("combobox", { name: "Saved journal" }).selectOption(saved.journal_id);
+  const restoredResponse = page.waitForResponse((response) => response.url().endsWith("/patches/restore"));
+  await stack.getByRole("button", { name: "Restore saved stack", exact: true }).click();
+  const restored = await restoredResponse;
+  expect(restored.status()).toBe(200);
+  expect(await restored.json()).toMatchObject({ state_id: applied.state_id, content_digest: applied.content_digest, verification_scope: "full_model" });
+  await expect(stack).toContainText("1 active patches");
+  await expect(stack.getByRole("status")).toContainText("full_model");
+  await stack.screenshot({ path: testInfo.outputPath("restored-journal.png") });
+  await page.getByRole("link", { name: "Model Explorer" }).click();
+  await panel.getByRole("button", { name: "Unload gpt2" }).click();
+  await expect(panel.getByText("No real models loaded.")).toBeVisible();
 });
 
 test("unsafe load paths show a useful failure", async ({ page }) => {

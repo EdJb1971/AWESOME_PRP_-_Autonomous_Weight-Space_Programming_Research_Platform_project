@@ -8,13 +8,13 @@
 
 ## Where we are
 
-> **Last updated:** 2026-11-05 · **Phase:** 2 (trustworthy patch stacks implemented)
+> **Last updated:** 2026-11-05 · **Phase:** 2 (durable patch stacks implemented)
 >
-> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify
+> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify · 2.2 Durable journals/restart restore
 >
-> **Next:** **2.2 Patch persistence & replay.** Durable journals and state records, restart restore, and full base/payload/state verification.
+> **Next:** **2.3 Edit operations, hardened.** Realised post-cast budgets and rounding, richer edits, bounded factor uploads and dry-run.
 >
-> **State of the build:** Slice 2.1 adds ordered per-model patch journals, individual/disjoint-middle undo, stored-value R1 replay, incremental state/content records, corruption diagnostics and explicit baseline recovery. Local T1 452 passed / 6 explicit Windows symlink or CUDA skips; all 8 browser tests, contracts, build, lint/format, core typing and tooling checks pass. [Hosted correctness checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41868576797) passed all four jobs: Windows T1 453 passed / 5 skips, Linux T1 457 passed / 1 CUDA skip, contracts/browser and dependency audits. All completed slices are consolidated into `main`, preserving their commits. Future slices are developed and verified directly on `main` at the owner's request; separate slice branches and PRs are optional.
+> **State of the build:** Inference-model journals now save automatically under the data directory and restore explicitly onto a verified matching base. Restore checks metadata, payload/provenance hashes, ordered preimages and both state identifiers before/full after publication. Atomic replacement, revision CAS and live/ledger rollback protect failures and stale writers. Local T1 492 passed / 7 explicit Windows symlink or CUDA skips; all 9 real-API browser tests, lint/format, strict core typing, contracts, build and tooling pass. See [main correctness checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain) and [implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main/weightforge/transforms/journals.py). Work continues directly on `main`; the next slice is 2.3.
 >
 > Update this block at the end of every slice. Conventions and gotchas: [AGENTS.md](AGENTS.md).
 
@@ -336,7 +336,7 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
 
 > **As built (2.1):** Ordered journals use canonical physical parameter targets; touched pre/post values live in bounded content-addressed safetensors, with hash-addressed operation provenance. CPU fp32 deterministic computation casts once; replay writes saved fp32/fp16/bf16 values and verifies the full model (R1). Individual/disjoint-middle revert, non-commuting refusal, atomic write/ledger failure rollback, fast/full verification and checkpoint-checked reset/recovery are wired into the API and workbench. Explicit canonical client UUIDs remain accepted for compatibility; duplicate application is refused. Fast verification checks parameters touched since load/reset, while full verification detects arbitrary live corruption and names parameters. Journal durability remains 2.2; realised budgets remain 2.3. CPU replay is tested; CUDA replay explicitly skips when unavailable. The existing 20-prompt pretrained reference demonstration was rerun: logits and greedy generation both match exactly, with unchanged base/content digest (R2, this machine). [Details](docs/patch-stacks.md), [hosted correctness checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/pull/2/checks), [draft review](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/pull/2).
 
-### - [ ] 2.2 Patch persistence & replay (M)
+### - [x] 2.2 Patch persistence & replay (M) ✅ 2026-11-05
 - **Scope**
   - A patch manifest stores the **full payload** (indices/values, or U/V stored as a safetensors blob in the data dir), target model fingerprint, parameter name, dtype, and the pre/post hashes.
   - Applied stacks persist across restarts, together with each `state_id → content_digest` record.
@@ -347,6 +347,8 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
   - Tampering with a payload blob on disk is detected on restore.
   - Swapping the base checkpoint file for a different one is detected before any patch is applied.
 - **Fixes:** S3, §3.6 (5).
+
+> **As built (2.2):** Inference-model mutations save bounded versioned/checksummed JSON journals, full active/history records and state/digest records. Value payloads and full operation provenance remain hash-addressed in the data dir. Atomic fsynced temporary-file replacement and local cross-process locks/revision CAS prevent partial heads and lost updates; failed storage commits roll back live values and ledger. Restore is explicit after loading a matching base, validates and stages the entire current stack before writes, rereads every baseline parameter and fully verifies both IDs. Retired UUID/state history and undo survive restart. The workbench lists saved/damaged journals with pagination and supports exact-identity unload/reload/restore. T1 includes a fresh Python process, sparse/dense/low-rank fp32/fp16/bf16 R1 recovery, changed-base/tamper/missing-state refusal, rename/partial-write rollback, parallel/stale writers, bounds/auth/symlinks. Local 492 passed / 7 skips; all 9 browser tests pass with a reviewed restore screenshot. No new pretrained/T2 behavior is claimed. Header-only containers remain live-only; 2.1 orphan blobs cannot reconstruct a lost stack; hardware power-loss/distributed-filesystem guarantees and portable artifact import are not claimed. [Details](docs/patch-persistence.md), [implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main/weightforge/transforms/journals.py), [main correctness checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain).
 
 ### - [ ] 2.3 Edit operations, hardened (M)
 - **Scope**

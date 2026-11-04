@@ -1,5 +1,7 @@
 # Patch stacks (Slice 2.1)
 
+> Slice 2.2 adds automatic durable journals and explicit restart restore. See [Patch persistence](patch-persistence.md) for current storage, restore and concurrency behavior. Session-only statements below describe the original 2.1 implementation.
+
 Weight edits now form an ordered journal for each loaded model. Revert restores only the selected patch's saved preimage. An earlier sparse patch can be reverted when every later edit of the same physical parameter touches disjoint coordinates. Overlapping sparse edits and dense edits must be reverted from the top down; refusal is HTTP 409. Tied parameter aliases share a canonical target and lock.
 
 Each patch has a generated UUID. Explicit canonical UUIDs remain accepted for client compatibility, but applying a previously used UUID is refused. Stored-value replay may use the same UUID on another matching base; an active duplicate or a different manifest under the same UUID is refused. Portable state manifests exclude ephemeral runtime model IDs and whole-parameter contextual hashes. Operation requests are retained in hash-addressed JSON sidecars for provenance.

@@ -1,9 +1,10 @@
-"""In-memory ordered patch journals backed by hash-checked value blobs (durability is Slice 2.2)."""
+"""Ordered live patch stacks with atomic, revisioned durable journals."""
 
 import datetime
 import hashlib
 import json
 import threading
+import uuid
 
 import torch
 from starlette.concurrency import run_in_threadpool
@@ -14,8 +15,9 @@ from weightforge.core.singletons import singleton
 from weightforge.hardware.memory_guard import get_memory_guard
 from weightforge.hardware.tensor_loader import get_tensor_loader
 from weightforge.runtime.digests import combine_leaves, parameter_digest
+from weightforge.transforms.journals import JournalDocument, journal_lock, read_journal, save_journal, timestamp
 from weightforge.transforms.manifest_validator import VerificationReport
-from weightforge.transforms.payloads import blob_root, load_payload, store_payload
+from weightforge.transforms.payloads import load_payload, load_provenance, store_payload, store_provenance
 from weightforge.transforms.stack_schemas import PatchRecord, PatchStack
 
 
@@ -25,6 +27,8 @@ class RollbackManager:
         self._expected: dict[tuple[str, str], str] = {}
         self._used_ids: set[str] = set()
         self._identities: dict[str, dict] = {}
+        self._bindings: dict[str, tuple[str, int]] = {}
+        self._history: dict[str, dict[str, PatchRecord]] = {}
         self._records_lock = threading.RLock()
 
     def compute_sha256(self, tensor):
@@ -34,6 +38,8 @@ class RollbackManager:
     def forget_model(self, model_id):
         with self._records_lock:
             self._records.pop(model_id, None)
+            self._bindings.pop(model_id, None)
+            self._history.pop(model_id, None)
             self._expected = {key: value for key, value in self._expected.items() if key[0] != model_id}
 
     def has_patch(self, patch_id):
@@ -62,6 +68,7 @@ class RollbackManager:
             get_memory_guard().cache_cpu_tensor(name, candidate)
             if handle is not None:
                 handle.commit_state([record.state_manifest() for record in records], {name: candidate})
+                self._persist(model_id, records)
         except BaseException:
             # Restore directly even if the writer itself failed or partially wrote. Metadata is unpublished.
             with torch.no_grad():
@@ -73,6 +80,35 @@ class RollbackManager:
             raise
         self._records[model_id] = records
         self._expected[model_id, name] = expected_hash
+
+    def _persist(self, model_id, records):
+        handle = get_tensor_loader().runtime_handle(model_id)
+        if handle is None:
+            return
+        history = dict(self._history.get(model_id, {}))
+        for record in records:
+            if record.patch_id not in history:
+                load_provenance(record)
+                history[record.patch_id] = record
+        if len(history) > 4096 or len(handle.state_records) > 16384:
+            raise Invalid("Patch journal history/state-record budget is exhausted")
+        journal_id, revision = self._bindings.get(model_id, (str(uuid.uuid4()), 0))
+        document = JournalDocument(
+            journal_id=journal_id,
+            revision=revision + 1,
+            updated_at=timestamp(),
+            checkpoint_path=str(handle.checkpoint_path),
+            dtype=str(next(handle.module.parameters()).dtype).removeprefix("torch."),
+            base_fingerprint=handle.base_fingerprint,
+            state_id=handle.state_id,
+            content_digest=handle.expected_digest,
+            patches=records,
+            history=list(history.values()),
+            state_records=handle.state_records,
+        )
+        save_journal(document, revision)
+        self._bindings[model_id] = journal_id, document.revision
+        self._history[model_id] = history
 
     def apply_values(self, manifest, candidate, indices, category):
         loader = get_tensor_loader()
@@ -102,15 +138,7 @@ class RollbackManager:
             provenance.pop("patch_id", None)
             # Full operation parameters retained in a bounded JSON sidecar, not multiplied into stack responses.
             data = json.dumps(provenance, sort_keys=True, separators=(",", ":")).encode()
-            request_hash = hashlib.sha256(data).hexdigest()
-            root = blob_root()
-            from weightforge.core.paths import safe_path
-
-            path = safe_path(f"{request_hash}.json", [root], base=root, must_exist=False)
-            if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() != request_hash:
-                raise StateIntegrityError("Stored patch provenance is corrupt")
-            if not path.exists():
-                path.write_bytes(data)
+            request_hash = store_provenance(data)
             record = PatchRecord(
                 patch_id=manifest.patch_id,
                 base_fingerprint=base,
@@ -249,6 +277,8 @@ class RollbackManager:
             except StateIntegrityError as exc:
                 error, digest = str(exc), None
             return PatchStack(
+                journal_id=self._bindings.get(model_id, (None, None))[0],
+                journal_revision=self._bindings.get(model_id, (None, None))[1],
                 model_id=model_id,
                 state_id=handle.state_id if handle else None,
                 content_digest=digest,
@@ -281,6 +311,7 @@ class RollbackManager:
                     loader.write_parameter(model_id, name, tensor)
                 handle.commit_state([], baseline)
                 handle.verify_state()
+                self._persist(model_id, [])
             except BaseException:
                 with torch.no_grad():
                     for name, tensor in previous.items():
@@ -292,6 +323,108 @@ class RollbackManager:
             self._expected = {key: value for key, value in self._expected.items() if key[0] != model_id}
             get_memory_guard().forget_tensors(list(parameters))
             return self.report(model_id, mode="full")
+
+    def restore(self, model_id, journal_id):
+        from filelock import Timeout
+
+        loader = get_tensor_loader()
+        handle = loader.runtime_handle(model_id)
+        if handle is None:
+            raise NotFound("Restore requires a loaded inference model")
+        try:
+            with handle.lock, loader._registry_lock, self._records_lock, journal_lock(journal_id):
+                document = read_journal(journal_id)
+                handle.verify_state()
+                if self._records.get(model_id) or handle.expected_digest != handle.base_fingerprint:
+                    raise Conflict("Restore requires a freshly loaded or reset baseline model")
+                if document.base_fingerprint != handle.base_fingerprint:
+                    raise StateIntegrityError("Saved journal base fingerprint differs from the loaded checkpoint")
+                if len(document.patches) > get_settings().max_active_patches:
+                    raise Invalid("Saved stack exceeds the active-patch budget")
+                for record in document.history:
+                    known = self._identities.get(record.patch_id)
+                    if known is not None and known != record.state_manifest():
+                        raise StateIntegrityError("Saved patch UUID conflicts with known identity")
+                # Re-read every unique baseline parameter before any patch write. A source modified
+                # after this model was loaded must fail too, including untouched parameters.
+                try:
+                    for name, _ in handle.module.named_parameters():
+                        loader.load_baseline_tensor(model_id, name)
+                except Conflict as exc:
+                    raise StateIntegrityError("Checkpoint baseline changed since this model was loaded") from exc
+                parameters = {}
+                for record in document.patches:
+                    name = loader.canonical_name(model_id, record.target_layer)
+                    parameter = loader.parameter(model_id, name)
+                    if (
+                        name != record.target_layer
+                        or list(parameter.shape) != record.shape
+                        or str(parameter.dtype) != record.dtype
+                    ):
+                        raise StateIntegrityError("Saved patch parameter metadata differs from the loaded model")
+                    parameters[name] = parameter
+                if (
+                    sum(p.numel() * p.element_size() * 2 for p in parameters.values())
+                    > get_settings().max_patch_restore_bytes
+                ):
+                    raise Invalid("Saved stack exceeds its restore staging byte budget")
+                before = {name: loader.load_tensor_slice(model_id, name) for name in parameters}
+                candidates = {name: value.clone() for name, value in before.items()}
+                for record in document.patches:
+                    request = load_provenance(record)
+                    if loader.canonical_name(model_id, request.target_layer) != record.target_layer:
+                        raise StateIntegrityError("Saved operation provenance targets a different parameter")
+                    values = load_payload(record)
+                    candidate = candidates[record.target_layer]
+                    selected = candidate.reshape(-1)[values["indices"]] if record.storage == "sparse" else candidate
+                    if not torch.equal(
+                        selected.reshape(-1).view(torch.uint8), values["before"].reshape(-1).view(torch.uint8)
+                    ):
+                        raise StateIntegrityError("Saved patch preimage differs from the reconstructed stack")
+                    if record.storage == "sparse":
+                        candidate.reshape(-1)[values["indices"]] = values["after"]
+                    else:
+                        candidate.copy_(values["after"])
+                leaves = dict(handle.parameter_hashes)
+                for name, parameter in handle.module.named_parameters(remove_duplicate=False):
+                    for target, written in parameters.items():
+                        if parameter is written:
+                            leaves[name] = parameter_digest(candidates[target])
+                if combine_leaves(leaves) != document.content_digest:
+                    raise StateIntegrityError("Reconstructed stack differs from the saved content digest")
+                states = {**handle.state_records, **document.state_records}
+                if any(states[key] != value for key, value in handle.state_records.items()):
+                    raise StateIntegrityError("Saved state records conflict with known contents")
+                snapshot = handle.ledger_snapshot()
+                try:
+                    for name, value in candidates.items():
+                        loader.write_parameter(model_id, name, value)
+                    handle.state_records = states
+                    handle.commit_state([record.state_manifest() for record in document.patches], candidates)
+                    if handle.state_id != document.state_id or handle.verify_state() != document.content_digest:
+                        raise StateIntegrityError("Restored live state differs from the saved journal")
+                except BaseException:
+                    with torch.no_grad():
+                        for name, value in before.items():
+                            parameter = loader.parameter(model_id, name)
+                            parameter.copy_(value.to(parameter))
+                    handle.restore_ledger(snapshot)
+                    get_memory_guard().forget_tensors(list(parameters))
+                    raise
+                self._records[model_id] = list(document.patches)
+                self._bindings[model_id] = journal_id, document.revision
+                self._history[model_id] = {record.patch_id: record for record in document.history}
+                self._used_ids.update(self._history[model_id])
+                self._identities.update({record.patch_id: record.state_manifest() for record in document.history})
+                self._expected.update(
+                    {(model_id, name): self.compute_sha256(value) for name, value in candidates.items()}
+                )
+                get_memory_guard().forget_tensors(list(parameters))
+                return self.report(model_id, mode="full")
+        except Timeout as exc:
+            raise Conflict("Saved journal is busy; retry restore") from exc
+        except OSError as exc:
+            raise StateIntegrityError("Unable to read saved journal or its payloads") from exc
 
 
 @singleton

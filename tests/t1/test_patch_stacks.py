@@ -302,7 +302,7 @@ def test_cpu_payload_replay_cuda_r1(model):
     apply(model)
     saved = identity(model)
     record = get_rollback_manager().stack(model.model_id).patches[0]
-    other = get_model_runtime().load(LoadModelRequest(checkpoint_path=str(model.checkpoint_path), device="cuda"))
+    other = get_model_runtime().load(LoadModelRequest(checkpoint_path=str(model.checkpoint_path), device="cuda:0"))
     get_rollback_manager().replay(other.model_id, record)
     assert (other.state_id, other.verify_state()) == saved[:2]
     assert torch.equal(other.module.lm_head.weight.cpu(), saved[2])

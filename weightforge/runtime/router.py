@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from weightforge.activations.intervention_schemas import (
     InterventionRequest,
@@ -27,13 +27,25 @@ from weightforge.runtime.structure import (
     model_structure,
     trace_module,
 )
+from weightforge.transforms.journals import JournalSummary, list_journals
 from weightforge.transforms.manifest_validator import VerificationReport
 from weightforge.transforms.rollback_manager import get_rollback_manager
-from weightforge.transforms.stack_schemas import PatchRecord, PatchStack, ResetRequest, VerifyRequest
+from weightforge.transforms.stack_schemas import (
+    PatchRecord,
+    PatchStack,
+    ResetRequest,
+    RestoreJournalRequest,
+    VerifyRequest,
+)
 
 router = APIRouter(
     prefix="/api/v1/models", tags=["Model runtime"], dependencies=[Depends(require_token)], responses=ERROR_RESPONSES
 )
+
+
+@router.get("/patch-journals/saved", response_model=list[JournalSummary])
+def saved_patch_journals(limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0, le=10000)):
+    return list_journals(limit, offset)
 
 
 @router.post("/load", response_model=ModelInfo)
@@ -113,6 +125,11 @@ def revert_patch(model_id: str, patch_id: str):
 @router.post("/{model_id}/patches/replay", response_model=VerificationReport)
 def replay_patch(model_id: str, record: PatchRecord):
     return get_rollback_manager().replay(model_id, record)
+
+
+@router.post("/{model_id}/patches/restore", response_model=VerificationReport)
+def restore_patch_journal(model_id: str, request: RestoreJournalRequest):
+    return get_rollback_manager().restore(model_id, request.journal_id)
 
 
 @router.post("/{model_id}/verify", response_model=VerificationReport)

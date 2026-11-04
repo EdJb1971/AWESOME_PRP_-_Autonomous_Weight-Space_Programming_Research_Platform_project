@@ -39,6 +39,7 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
   const refresh = async () => { await Promise.all([
     queryClient.invalidateQueries({ queryKey: ["models"] }),
     queryClient.invalidateQueries({ queryKey: ["patches", modelId] }),
+    queryClient.invalidateQueries({ queryKey: ["patch-journals"] }),
     queryClient.invalidateQueries({ queryKey: ["structure", modelId] }),
     queryClient.invalidateQueries({ queryKey: ["tensor", modelId] }),
   ]); };
@@ -81,7 +82,7 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
 
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col h-full overflow-y-auto custom-scrollbar">
-      <p role="note" className="text-xs text-amber-200 mb-3">Edits change the selected model’s actual parameters. Individual revert preserves other edits when their coordinates are disjoint. Persistent journals ship in 2.2. Low-rank factors can be supplied through the API; their workbench editor is planned in 2.3.</p>
+      <p role="note" className="text-xs text-amber-200 mb-3">Edits change the selected model’s actual parameters. Individual revert preserves other edits when their coordinates are disjoint. Inference-model journals save automatically and restore explicitly after restart. Low-rank factors can be supplied through the API; their workbench editor is planned in 2.3.</p>
       <PatchStack key={modelId} modelId={modelId} />
       <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-3">
         <div className="flex items-center gap-2">

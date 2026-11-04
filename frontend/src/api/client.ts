@@ -114,6 +114,8 @@ async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Re
 }
 
 export const apiClient = {
+  savedPatchJournals: (offset = 0) => unwrap(http.GET("/api/v1/models/patch-journals/saved", { params: { query: { offset, limit: 50 } } })),
+  restorePatchJournal: (modelId: string, journalId: string) => unwrap(http.POST("/api/v1/models/{model_id}/patches/restore", { params: { path: { model_id: modelId } }, body: { journal_id: journalId } })),
   patchStack: (modelId: string) => unwrap(http.GET("/api/v1/models/{model_id}/patches", { params: { path: { model_id: modelId } } })),
   revertPatch: (modelId: string, patchId: string) => unwrap(http.POST("/api/v1/models/{model_id}/patches/{patch_id}/revert", { params: { path: { model_id: modelId, patch_id: patchId } } })),
   verifyModel: (modelId: string, mode: "fast" | "full") => unwrap(http.POST("/api/v1/models/{model_id}/verify", { params: { path: { model_id: modelId } }, body: { mode } })),

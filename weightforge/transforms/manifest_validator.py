@@ -32,7 +32,7 @@ class PatchManifest(BaseModel):
     operation: TransformOperation = Field(..., description="Mathematical transform operation")
     indices: list[list[int]] | None = Field(None, max_length=65536, description="Coordinate indices for sparse edits")
     values: list[float] | None = Field(None, max_length=65536, description="Scalar delta values for sparse edits")
-    rank: int | None = Field(None, description="Rank r for low-rank updates (U @ V)")
+    rank: int | None = Field(None, ge=1, le=8192, description="Rank r for low-rank updates (U @ V)")
     u_matrix: list[list[float]] | None = Field(None, description="Left low-rank factor U")
     v_matrix: list[list[float]] | None = Field(None, description="Right low-rank factor V")
     scale_factor: float | None = Field(None, description="Multiplier for scalar scaling")

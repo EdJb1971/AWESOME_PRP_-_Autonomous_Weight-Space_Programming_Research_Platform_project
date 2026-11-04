@@ -1,6 +1,7 @@
 """Content-addressed safetensors values: no user-controlled paths or pickle payloads."""
 
 import hashlib
+import json
 import math
 import re
 import uuid
@@ -32,6 +33,59 @@ def file_digest(path):
         for chunk in iter(lambda: stream.read(1024**2), b""):
             result.update(chunk)
     return result.hexdigest()
+
+
+def load_provenance(record):
+    from weightforge.transforms.journals import unique_keys
+    from weightforge.transforms.manifest_validator import PatchManifest
+
+    digest = record.provenance.request_digest
+    if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise StateIntegrityError("Patch is missing its operation provenance digest")
+    root = blob_root()
+    path = safe_path(digest + ".json", [root], base=root)
+    cap = get_settings().max_request_body_bytes
+    if not path.is_file() or path.stat().st_size > cap:
+        raise StateIntegrityError("Patch provenance exceeds its byte budget or is not a file")
+    with path.open("rb") as stream:
+        data = stream.read(cap + 1)
+    if len(data) > cap or hashlib.sha256(data).hexdigest() != digest:
+        raise StateIntegrityError("Patch operation provenance failed its hash check")
+    try:
+        values = json.loads(data, object_pairs_hook=unique_keys)
+        manifest = PatchManifest(model_id="provenance", patch_id=record.patch_id, **values)
+        if manifest.operation.value != record.operation:
+            raise ValueError("Operation differs")
+        return manifest
+    except (ValueError, TypeError) as exc:
+        raise StateIntegrityError("Invalid patch operation provenance") from exc
+
+
+def store_provenance(data):
+    if len(data) > get_settings().max_request_body_bytes:
+        raise Invalid("Patch operation provenance exceeds its byte budget")
+    digest = hashlib.sha256(data).hexdigest()
+    root = blob_root()
+    root.mkdir(parents=True, exist_ok=True)
+    path = safe_path(digest + ".json", [root], base=root, must_exist=False)
+    if path.exists():
+        if path.stat().st_size != len(data) or file_digest(path) != digest:
+            raise StateIntegrityError("Stored patch operation provenance is corrupt")
+        return digest
+    temporary = safe_path(uuid.uuid4().hex + ".tmp", [root], base=root, must_exist=False)
+    try:
+        import os
+
+        with temporary.open("xb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        temporary.replace(path)
+    except OSError as exc:
+        raise StateIntegrityError("Unable to store patch operation provenance") from exc
+    finally:
+        temporary.unlink(missing_ok=True)
+    return digest
 
 
 def store_payload(before, after, indices=None):
