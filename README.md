@@ -2,7 +2,7 @@
 
 A local-first workbench under development for inspecting and editing neural-network weights, with a planned supervised research loop.
 
-**Status: Verified merged and delta-only checkpoint saving implemented (Slice 2.4).** The API and workbench run, contracts are generated, and correctness checks run on Windows and Linux. This is not yet an end-to-end weight-space research platform. [ROADMAP.md](ROADMAP.md) tracks implementation; [ARCHITECTURE.md](ARCHITECTURE.md) records the original audit and subsequent changes. Contributors should read [AGENTS.md](AGENTS.md).
+**Status: Dataset registry implemented (Slice 3.1).** The API and workbench run, contracts are generated, and correctness checks run on Windows and Linux. This is not yet an end-to-end weight-space research platform. [ROADMAP.md](ROADMAP.md) tracks implementation; [ARCHITECTURE.md](ARCHITECTURE.md) records the original audit and subsequent changes. Contributors should read [AGENTS.md](AGENTS.md).
 
 ## What works today
 
@@ -13,6 +13,7 @@ A local-first workbench under development for inspecting and editing neural-netw
 | Tensor edits | N-D sparse, row/column, scalar and low-rank edits modify the actual live parameters. CPU fp32/cast-once computation reports realised deltas and rounding; four budgets gate publication. Dry-run previews effects without writing a patch/journal. Bounded safetensors factor uploads are wired into the workbench. [Edit details](docs/edit-operations.md). Header-only IDs remain live-only parameter containers. |
 | Patch stacks and recovery | Individual revert preserves other active edits; disjoint middle edits can be removed. Stored fp32/fp16/bf16 values replay exactly (R1), with fast/full verification and explicit whole-model baseline recovery. Inference-model journals save automatically and restore explicitly after restart. See [persistence details](docs/patch-persistence.md). See [patch-stack details](docs/patch-stacks.md). |
 | Checkpoint saving | Verified merged safetensors with config/tokenizer and provenance, or touched-parameter postimages only. Staged publication, explicit overwrite with retained backup, and safe data-dir paths. Merged reload preserves the edited content digest. [Details](docs/checkpoint-saving.md). |
+| Dataset registry | Bounded strict JSONL import, canonical SHA-256 identity/deduplication, dev/val/test splits, private related-example metadata, four original starter sets and prompt-only previews. No evaluation scores yet. [Format and limits](docs/datasets.md). |
 | Real activation tracing | Canonical pre/post hooks, batched token-level norms, final-normalized logit lens and optional hash-verified safetensors snapshots. Same live module as edits. See [trace details](docs/real-tracing.md). |
 | Real activation interventions | Zero/reference mean/resample ablation, aligned donor patching, provided/stored/difference-of-means steering, separate scaling, actual target metrics/full-vocab KL and measured sweep grids. [Details](docs/real-interventions.md). |
 | Activation demo | Explicit `model_id="toy"` runs a seeded residual MLP with no attention or training. Hashes of whitespace tokens provide toy inputs. Results are actual measurements of this toy network, labeled `execution_kind=toy_demo`; they are not pretrained-model research results. |

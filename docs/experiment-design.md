@@ -1,6 +1,6 @@
 # Experiment architecture: research direction
 
-**Status: planned, 2026-11-05.** This document records design constraints, not implemented APIs. The implemented boundary remains Slice 2.4; [ROADMAP.md](../ROADMAP.md) owns slice order and acceptance criteria. Next is 3.1. No completed milestone is reopened.
+**Status: research direction, updated 2026-11-05.** This document records design constraints, not an implemented generic experiment API. The implemented boundary is Slice 3.1: registry, hashes, split records and private related-example metadata are available; evaluation/specification/search remain planned. [ROADMAP.md](../ROADMAP.md) owns slice order and acceptance criteria. Next is 3.2. No completed milestone is reopened.
 
 ## Purpose
 

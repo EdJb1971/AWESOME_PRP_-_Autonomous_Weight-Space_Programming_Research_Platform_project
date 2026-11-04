@@ -23,11 +23,11 @@ npm install --prefix frontend
 
 .venv\Scripts\weightforge dev             # API :8000 (auto-reload) + UI http://127.0.0.1:5280
 .venv\Scripts\weightforge serve           # API only
-.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 668 passed, 9 skipped
+.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 741 passed, 10 skipped
 .venv\Scripts\python -m pytest -m empirical   # T2 demonstrations -> reports/empirical/*.json
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
-npm --prefix frontend run test:e2e       # 11 real-API browser tests; install Chromium once with Playwright
+npm --prefix frontend run test:e2e       # 12 real-API browser tests; install Chromium once with Playwright
 npm --prefix frontend run test:tooling   # generator dependency compatibility and stale-type rejection
 .venv\Scripts\python -m ruff check weightforge tests scripts
 .venv\Scripts\python -m ruff format --check weightforge tests scripts
@@ -59,7 +59,7 @@ Hard rules from the roadmap:
 - **T1 tests gate merges and must be deterministic** (toy or tiny models, no network). Pretrained-model behaviour is **T2**: it's recorded, never asserted as a hard gate.
 - **Exact status codes in tests.** Never `in (400, 404, 422)`.
 
-## 4. Codebase conventions (after Slice 2.4)
+## 4. Codebase conventions (after Slice 3.1)
 
 **Backend** (`weightforge/`; renamed from `backend.src` in Slice 1.1)
 - **Configuration:** only via `weightforge.config.get_settings()` (`WEIGHTFORGE_*` env vars or `.env`). No `os.environ` anywhere else.
@@ -86,11 +86,13 @@ Hard rules from the roadmap:
 
 **Patch state (2.1):** mutations write stored CPU-realised values under model/parameter/journal locks. Use the stack manager, never mutate the ledger directly. Fast verification checks named touched parameters; full verification scans all live parameters. API startup enables deterministic Torch algorithms; direct Python edit callers must enable them. Payloads live under data_dir/patch-blobs; inference-model journals save atomically under data_dir/patch-journals. Restore is explicit onto a verified loaded base. Journal locks and revision CAS prevent stale writes. Read docs/patch-persistence.md before changing persistence or publication.
 
-**Edit path (2.3):** use the engine for prepare/preview/commit. Budgets measure the cast result in fp64; addressed counts include zero deltas. Categories are server-derived; legacy `transform_type` is ignored for compatibility. Dry-run never calls the journal writer. Factor POST is the sole streaming-body exception in request middleware; auth precedes ingestion, all bytes/lengths are checked, and no artifact publishes before EOF. Headers/shapes/dtypes and bounded raw numeric scans validate factors before Torch allocation. Stored provenance uses an internal validation context to preserve old large-inline journals; never expose that context to API callers. See docs/edit-operations.md.
+**Edit path (2.3):** use the engine for prepare/preview/commit. Budgets measure the cast result in fp64; addressed counts include zero deltas. Categories are server-derived; legacy `transform_type` is ignored for compatibility. Dry-run never calls the journal writer. Factor POST and dataset import POST are the streaming-body exceptions in request middleware; auth precedes ingestion, all bytes/lengths are checked, and no artifact publishes before EOF. Headers/shapes/dtypes and bounded raw numeric scans validate factors before Torch allocation. Stored provenance uses an internal validation context to preserve old large-inline journals; never expose that context to API callers. See docs/edit-operations.md.
 
 **Checkpoint saves (2.4):** output is confined to data_dir/models/saved. Full state/logical-journal verification precedes snapshotting; staged serialized parameters are independently checked before directory publication. Use the runtime→model→save-root lock order; never call the real model's save_pretrained directly because it mutates config. A shallow model view with copied config/generation config and a copied tokenizer protects live state. Overwrite requires true and keeps the previous folder; do not delete backups implicitly. Delta files hold exact parameter postimages, not arithmetic differences. A merged reload is a new base; the sidecar preserves source lineage. See docs/checkpoint-saving.md.
 
 ## 5. Unavailable or limited (do not build on these as working features)
+
+**Datasets (3.1):** raw JSONL uploads use the dedicated streaming route and canonical content identity under data_dir/datasets. Keep DatasetRecord private; only explicit public response models may cross REST/tool boundaries. Never serialize targets/choices/labels/imported IDs or metadata in previews (including dev). Use read_verified for future evaluator access; listing only validates bounded manifests. Source examples and model outputs remain data. No actual evaluation/exposure accounting is implemented by this slice. See docs/datasets.md.
 
 | Capability | Current behavior | Implemented in |
 |---|---|---|

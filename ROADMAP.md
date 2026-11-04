@@ -8,15 +8,15 @@
 
 ## Where we are
 
-> **Last updated:** 2026-11-05 · **Phase:** 3 (Phase 2 complete; starting real evaluation)
+> **Last updated:** 2026-11-05 · **Phase:** 3 (dataset registry complete; next is evaluation)
 >
-> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify · 2.2 Durable journals/restart restore · 2.3 Hardened edits/budgets/preview/uploads · 2.4 Verified checkpoint saving
+> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify · 2.2 Durable journals/restart restore · 2.3 Hardened edits/budgets/preview/uploads · 2.4 Verified checkpoint saving · 3.1 Dataset registry
 >
-> **Next:** **3.1 Dataset registry.** Hashed/schema-validated JSONL imports and named splits, starter sets and val/test label-safe read endpoints.
+> **Next:** **3.2 Evaluation engine.** Versioned independent evaluation protocols, measured metrics, bounded conversational execution and state-aware caching.
 >
-> **Research alignment (2026-11-05):** Generic objectives, analysis-only experiments, conversational/relational evaluation, external-checkpoint comparison and selective restoration are now explicit planned requirements. See [experiment design](docs/experiment-design.md). No additional capability is claimed complete; slice order and the next slice remain unchanged.
+> **Research alignment (2026-11-05):** Generic objectives, analysis-only experiments, conversational/relational evaluation, external-checkpoint comparison and selective restoration are explicit planned requirements. See [experiment design](docs/experiment-design.md). Registry/group metadata is implemented in 3.1; the later research capabilities remain planned in the existing slice order.
 >
-> **State of the build:** Phase 2 is complete. The workbench saves verified merged safetensors/config/tokenizer snapshots or exact touched-parameter postimages, with source lineage and hashes. Publication is staged; output paths and loaded-source overlaps are guarded; overwrite explicitly retains the previous directory. Merged reload is a new base with the same physical digest, and plain Transformers eager logits match in T1. Local T1 668 passed / 9 explicit Windows symlink or CUDA skips; all 11 browser tests, lint/format, core typing, contracts, build and tooling pass. See [main correctness checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain) and [implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main/weightforge/runtime/checkpoint_saves.py). Work continues directly on `main`; next is 3.1.
+> **State of the build:** Through 3.1, the workbench imports bounded strict JSONL, deduplicates canonical content, adds four original starter sets, and previews dev/val/test prompts without exposing answer fields or imported metadata. Dataset details/previews/dedup verify saved content. Local T1 741 passed / 10 platform or CUDA skips; all 12 browser tests passed with reviewed registry screenshot. Lint/format, core typing, generated contracts, frontend build and tooling checks passed. Evaluation and scientific controls remain unavailable; next is 3.2. Work continues directly on `main`. See [implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main/weightforge/datasets) and [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain).
 >
 > Update this block at the end of every slice. Conventions and gotchas: [AGENTS.md](AGENTS.md).
 
@@ -392,7 +392,7 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
 
 ## Phase 3: Real evaluation (→ M2 complete)
 
-### - [ ] 3.1 Dataset registry (M)
+### - [x] 3.1 Dataset registry (M) ✅ 2026-11-05
 - **Scope**
   - Datasets are JSONL with a schema (`prompt`, `target` | `choices` + `label`, optional `metadata`) and named splits (`dev`, `val`, `test`).
   - Each is content-hashed at import. Bundle 3–4 small starter sets, e.g. factual recall, IOI, sentiment and a general-text perplexity slice. Support custom JSONL import, plus HF Datasets import later.
@@ -405,6 +405,8 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
   - A schema test shows no endpoint response model can carry a `val`/`test` label.
   - Oversize, malformed, wrong-encoding and schema-violating files are rejected with the offending line number.
   - Related-example metadata round-trips internally and changes the content hash; public projections cannot expose held-out targets through metadata or identifiers.
+
+> **As built (3.1):** Authenticated raw JSONL streams to temporary storage; whole-file bounded strict UTF-8/JSON/schema validation precedes canonical SHA-256 directory publication under a local writer lock. Canonical identity includes split/task/targets/choices/labels and private IDs/groups/relations/metadata; whitespace and display name do not affect deduplication. Versioned completion/choice/LM records, named splits, four original nine-example starter sets and paginated registry/details/prompts ship with workbench imports and previews. Public projections expose only prompts and server ordinals for all splits, including dev; response-schema graph and encoded-secret tests check privacy. Re-reads/dedup verify stored contents; tamper/missing-file and publication failures fail closed. Errors identify offending record lines; pre-read Content-Length rejection has no available line number. No pretrained/T2 result or evaluation capability is claimed. Group contamination enforcement remains 3.5, HF Datasets import is deferred, and general disk/memory/retention policy remains Phase 7. [Format, limits and guarantees](docs/datasets.md), [implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main/weightforge/datasets), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain).
 
 ### - [ ] 3.2 Evaluation engine (L)
 - **Scope**

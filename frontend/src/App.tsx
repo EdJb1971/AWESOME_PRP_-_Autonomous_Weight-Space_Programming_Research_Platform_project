@@ -11,7 +11,7 @@ import { ActivationViewer } from "./components/CausalIntervention/ToyActivationV
 import { PatchComposer } from "./components/WeightTransforms/PatchComposer";
 import { AgentLiveStream } from "./components/AgentOrchestrator/AgentLiveStream";
 import { LineageGraph } from "./components/AgentOrchestrator/LineageGraph";
-import { EvaluationMatrix } from "./components/Benchmarks/UnavailableBenchmarks";
+import { DatasetRegistry } from "./components/Benchmarks/DatasetRegistry";
 import { CatalogBrowser } from "./components/Catalog/CatalogBrowser";
 import { Layers, Activity, Sliders, Terminal, ShieldCheck, Database, Cpu, HardDrive, AlertTriangle, Zap } from "lucide-react";
 
@@ -20,7 +20,7 @@ const TABS = [
   { path: "/activations", label: "Toy Activations", icon: Activity },
   { path: "/transforms", label: "Weight Transforms", icon: Sliders },
   { path: "/agent", label: "Manual Tools", icon: Terminal },
-  { path: "/benchmarks", label: "Benchmarks", icon: ShieldCheck },
+  { path: "/benchmarks", label: "Datasets & Evaluation", icon: ShieldCheck },
   { path: "/catalog", label: "Catalog", icon: Database },
 ] as const;
 
@@ -166,7 +166,7 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
               </div>
             }
           />
-          <Route path="/benchmarks" element={<EvaluationMatrix />} />
+          <Route path="/benchmarks" element={<DatasetRegistry />} />
           <Route path="/catalog" element={<div className="h-full flex flex-col gap-3"><p role="note" className="text-sm text-amber-200">Legacy catalog metadata is unverified and cannot be replayed. Registration is unavailable until real evaluation and artifacts ship in Phases 3–4.</p><CatalogBrowser /></div>} />
           <Route path="*" element={<Navigate to="/explorer" replace />} />
         </Routes>

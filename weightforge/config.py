@@ -65,6 +65,10 @@ class Settings(BaseSettings):
     max_factor_upload_bytes: int = Field(64 * 1024**2, ge=1024, le=512 * 1024**2)
     max_checkpoint_save_bytes: int = Field(4 * 1024**3, ge=1024, le=64 * 1024**3)
     checkpoint_shard_bytes: int = Field(256 * 1024**2, ge=1024, le=4 * 1024**3)
+    max_dataset_upload_bytes: int = Field(10 * 1024**2, ge=1, le=256 * 1024**2)
+    max_dataset_line_bytes: int = Field(64 * 1024, ge=1, le=1024**2)
+    max_dataset_records: int = Field(10000, ge=1, le=100000)
+    max_registered_datasets: int = Field(1000, ge=1, le=10000)
 
     @field_validator("auth_token")
     @classmethod

@@ -11,6 +11,7 @@ from weightforge.config import get_settings
 from weightforge.core.auth import get_auth_token
 from weightforge.core.errors import DomainError, domain_error_handler, request_validation_handler
 from weightforge.core.http import RequestMiddleware, configure_logging, logger
+from weightforge.datasets.router import router as datasets_router
 from weightforge.inspection.router import router as inspection_router
 from weightforge.orchestrator.router import router as orchestrator_router
 from weightforge.runtime.router import router as runtime_router
@@ -59,6 +60,7 @@ app.include_router(benchmarks_router)
 app.include_router(orchestrator_router)
 app.include_router(catalog_router)
 app.include_router(runtime_router)
+app.include_router(datasets_router)
 
 
 @app.get("/health")

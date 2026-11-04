@@ -116,6 +116,16 @@ async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Re
 }
 
 export const apiClient = {
+  listDatasets: (offset = 0) => unwrap(http.GET("/api/v1/datasets", { params: { query: { offset, limit: 20 } } })),
+  datasetStarters: () => unwrap(http.GET("/api/v1/datasets/starters")),
+  importDatasetStarter: (key: string) => unwrap(http.POST("/api/v1/datasets/starters/{key}", { params: { path: { key } } })),
+  datasetExamples: (datasetId: string, split: "dev" | "val" | "test", offset = 0) => unwrap(http.GET("/api/v1/datasets/{dataset_id}/examples", {
+    params: { path: { dataset_id: datasetId }, query: { split, offset, limit: 10 } },
+  })),
+  importDataset: (name: string, file: File) => unwrap(http.POST("/api/v1/datasets/import", {
+    params: { query: { name } }, headers: { "Content-Type": "application/x-ndjson" },
+    body: file as unknown as string, bodySerializer: () => file,
+  })),
   saveCheckpoint: (modelId: string, body: SaveCheckpointRequest) => unwrap(http.POST("/api/v1/models/{model_id}/save", { params: { path: { model_id: modelId } }, body })),
   uploadFactors: (modelId: string, targetLayer: string, file: File) => unwrap(http.POST("/api/v1/transforms/factors", {
     params: { query: { model_id: modelId, target_layer: targetLayer } },

@@ -60,7 +60,14 @@ class RequestMiddleware:
         try:
             settings = get_settings()
             factor_upload = scope["path"] == "/api/v1/transforms/factors" and scope["method"] == "POST"
-            default_limit = settings.max_factor_upload_bytes if factor_upload else settings.max_request_body_bytes
+            dataset_upload = scope["path"] == "/api/v1/datasets/import" and scope["method"] == "POST"
+            default_limit = (
+                settings.max_factor_upload_bytes
+                if factor_upload
+                else settings.max_dataset_upload_bytes
+                if dataset_upload
+                else settings.max_request_body_bytes
+            )
             limit = min(
                 default_limit,
                 settings.request_body_limits.get(scope["path"], default_limit),
@@ -76,21 +83,27 @@ class RequestMiddleware:
                     raise PayloadTooLarge(f"Request body exceeds {limit} bytes.")
                 if int(lengths[0]) > limit:
                     raise PayloadTooLarge(f"Request body exceeds {limit} bytes.")
-            if factor_upload:
+            if factor_upload or dataset_upload:
                 size = 0
+                line_number = 1
 
                 async def limited_receive() -> Message:
-                    nonlocal size
+                    nonlocal size, line_number
                     message = await receive()
                     if message["type"] == "http.request":
-                        size += len(message.get("body", b""))
+                        chunk = message.get("body", b"")
+                        remaining = max(0, limit - size)
+                        failing_line = line_number + chunk[:remaining].count(b"\n")
+                        size += len(chunk)
+                        line_number += chunk.count(b"\n")
                         if size > limit:
-                            raise PayloadTooLarge(f"Factor upload exceeds {limit} bytes.")
+                            prefix = f"Line {failing_line}: " if dataset_upload else ""
+                            raise PayloadTooLarge(f"{prefix}Upload exceeds {limit} bytes.")
                         if not message.get("more_body", False) and lengths and size != int(lengths[0]):
                             raise Invalid("Content-Length does not match the request body.")
                     return message
 
-                # The sole binary route authenticates before reading, streams into a
+                # Upload routes authenticate before reading, stream into a
                 # temporary file, and never publishes until this bounded stream ends.
                 await self.app(scope, limited_receive, send_response)
                 return
