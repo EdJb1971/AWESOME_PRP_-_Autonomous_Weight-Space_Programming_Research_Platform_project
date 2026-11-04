@@ -14,7 +14,7 @@
 >
 > **Next:** **2.2 Patch persistence & replay.** Durable journals and state records, restart restore, and full base/payload/state verification.
 >
-> **State of the build:** Slice 2.1 adds ordered per-model patch journals, individual/disjoint-middle undo, stored-value R1 replay, incremental state/content records, corruption diagnostics and explicit baseline recovery. Local T1 452 passed / 6 explicit Windows symlink or CUDA skips; all 8 browser tests, contracts, build, lint/format, core typing and tooling checks pass. [Hosted correctness checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41868576797) passed all four jobs: Windows T1 453 passed / 5 skips, Linux T1 457 passed / 1 CUDA skip, contracts/browser and dependency audits. See the [draft review](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/pull/2) branch. Phase 1 draft review remains [PR #1](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/pull/1). Main remains unchanged.
+> **State of the build:** Slice 2.1 adds ordered per-model patch journals, individual/disjoint-middle undo, stored-value R1 replay, incremental state/content records, corruption diagnostics and explicit baseline recovery. Local T1 452 passed / 6 explicit Windows symlink or CUDA skips; all 8 browser tests, contracts, build, lint/format, core typing and tooling checks pass. [Hosted correctness checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41868576797) passed all four jobs: Windows T1 453 passed / 5 skips, Linux T1 457 passed / 1 CUDA skip, contracts/browser and dependency audits. All completed slices are consolidated into `main`, preserving their commits. Future slices are developed and verified directly on `main` at the owner's request; separate slice branches and PRs are optional.
 >
 > Update this block at the end of every slice. Conventions and gotchas: [AGENTS.md](AGENTS.md).
 
@@ -689,4 +689,4 @@ These are what make WeightForge stand out. Each builds on the runtime, eval and 
 - [ ] Minimal UI wiring exists for any new capability
 - [ ] Errors use the domain exception hierarchy, with correct status codes
 - [ ] `ARCHITECTURE.md` updated to reflect the as-built state
-- [ ] Slice ticked in this file, with the PR link
+- [ ] Slice ticked in this file, with commit and hosted-check links (PR optional for the single-developer main workflow)

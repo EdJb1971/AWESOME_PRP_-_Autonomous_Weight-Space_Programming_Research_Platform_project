@@ -40,6 +40,8 @@ Always use the project `.venv`. On this machine the system `python` on PATH is *
 
 ## 3. How to work: the slice workflow
 
+**Branch policy (owner decision, 2026-11-05):** work directly on `main`. Keep the slice order, validation and per-slice commits, but do not create slice branches or require pull requests unless the owner asks. Push verified work to `origin/main`; link commits and hosted checks in the roadmap.
+
 1. Take the next unticked slice in ROADMAP order. Don't skip ahead; later slices assume earlier ones.
 2. Read its Scope and Done-when, plus the **Core definitions** in ROADMAP §1: `state_id` vs `content_digest`, guarantee levels R1–R4, test tiers T1/T2, and "security ships with the feature".
 3. Implement it vertically: backend, tests, and the minimal UI wiring together.
