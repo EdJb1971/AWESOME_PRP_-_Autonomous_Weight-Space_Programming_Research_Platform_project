@@ -1,16 +1,14 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "../../api/client";
-import { GitBranch, Clock, CheckCircle2, RefreshCw } from "lucide-react";
+import { GitBranch, Clock, RefreshCw } from "lucide-react";
 
 interface LineageGraphProps {
   sessionId: string | null;
-  onRegisterToCatalog?: (patchId: string, sessionId: string) => void;
 }
 
 export const LineageGraph: React.FC<LineageGraphProps> = ({
   sessionId,
-  onRegisterToCatalog,
 }) => {
   const query = useQuery({
     queryKey: ["lineage", sessionId],
@@ -25,7 +23,7 @@ export const LineageGraph: React.FC<LineageGraphProps> = ({
     return (
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-8 flex flex-col items-center justify-center text-center h-full text-slate-500">
         <GitBranch className="w-10 h-10 text-slate-700 mb-2" />
-        <p className="text-xs">Session DAG lineage will track structured transitions as tools are invoked.</p>
+        <p className="text-xs">The session log records manually invoked tools; branching DAG support is planned.</p>
       </div>
     );
   }
@@ -36,7 +34,7 @@ export const LineageGraph: React.FC<LineageGraphProps> = ({
         <div className="flex items-center gap-2">
           <GitBranch className="w-5 h-5 text-indigo-400" />
           <h3 className="font-semibold text-slate-100 text-sm tracking-wide">
-            Experiment DAG Lineage
+            Experiment Log
           </h3>
         </div>
         <button
@@ -86,15 +84,7 @@ export const LineageGraph: React.FC<LineageGraphProps> = ({
                 </div>
               </div>
 
-              {onRegisterToCatalog && (step.phase === "benchmarking" || step.action === "run_benchmark") && (
-                <button
-                  onClick={() => onRegisterToCatalog(typeof step.metrics?.patch_id === "string" ? step.metrics.patch_id : step.step_id, sessionId)}
-                  className="self-end mt-1 px-2.5 py-1 bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700/80 text-emerald-300 rounded text-[11px] font-mono flex items-center gap-1 transition-colors"
-                >
-                  <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                  Register to Catalog
-                </button>
-              )}
+
             </div>
           ))
         )}

@@ -28,7 +28,9 @@ class CreateSessionRequest(BaseModel):
     hypothesis: str = Field(..., description="Scientific hypothesis guiding the research session")
     model_id: str = Field(..., description="Target model identifier")
     max_tool_calls: int = Field(20, ge=1, le=100, description="Maximum allowed structured tool invocations")
-    max_token_budget: int = Field(16000, ge=500, le=128000, description="Aggregate token budget for transcripts")
+    max_token_budget: int = Field(
+        16000, ge=500, le=128000, description="Estimated transcript budget (serialized characters / 4), not LLM usage"
+    )
 
 
 class CreateSessionResponse(BaseModel):
@@ -40,7 +42,7 @@ class CreateSessionResponse(BaseModel):
 
 class BudgetSpentInfo(BaseModel):
     tool_calls_remaining: int
-    tokens_consumed: int
+    tokens_consumed: int = Field(..., description="Estimated serialized characters / 4; no LLM token usage is measured")
 
 
 class ToolCallRequest(BaseModel):
@@ -65,7 +67,7 @@ class ToolCallResponse(BaseModel):
 
 
 class AgentProtocolOrchestrator:
-    """Executes structured agent tools with rigorous budget validation and lineage recording."""
+    """Manually dispatches structured tools with preliminary budgets and chronological logging."""
 
     def __init__(self):
         self.tracker = get_lineage_tracker()
@@ -149,8 +151,7 @@ class AgentProtocolOrchestrator:
                 phase = "benchmarking"
                 runner = get_benchmark_runner()
                 bench_req = BenchmarkRunRequest(**req.tool_arguments)
-                eval_res = await runner.evaluate_candidate(bench_req)
-                raw_output = eval_res.model_dump()
+                await runner.evaluate_candidate(bench_req)
 
             else:
                 raise Invalid(f"Unsupported tool '{req.tool_name}'")
@@ -166,7 +167,7 @@ class AgentProtocolOrchestrator:
                 increment_call=False,
             )
 
-            # Persist DAG lineage node and synchronize updated budget state to SQLite
+            # Append the chronological tool log and synchronize budget counters.
             total_step_tokens = raw_args_tokens + output_tokens
             await self.tracker.append_step(
                 session_id=session.session_id,

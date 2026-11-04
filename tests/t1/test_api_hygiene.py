@@ -143,7 +143,6 @@ def test_domain_error_status_table_is_identical_across_routers(monkeypatch, rout
         ),
         ("/api/v1/transforms/rollback", {"model_id": "missing", "patch_id": "p"}),
         ("/api/v1/agent/tool_call", {"session_id": "missing", "tool_name": "inspect_tensor", "tool_arguments": {}}),
-        ("/api/v1/catalog/register", {"session_id": "missing", "patch_id": "p", "hypothesis": "test"}),
     ],
 )
 def test_real_missing_resources_are_404(path, payload):

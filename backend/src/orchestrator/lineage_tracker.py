@@ -28,7 +28,7 @@ class ExperimentLineageResponse(BaseModel):
 
 
 class LineageTracker:
-    """Asynchronous SQLite-backed DAG experiment lineage and provenance tracker."""
+    """SQLite-backed chronological session log; branching DAG support ships in Phase 4."""
 
     def __init__(self):
         self._initialized = False

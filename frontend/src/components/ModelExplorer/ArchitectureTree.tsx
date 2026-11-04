@@ -29,7 +29,7 @@ export const ArchitectureTree: React.FC<ArchitectureTreeProps> = ({
         <div className="flex items-center gap-2">
           <Layers className="w-5 h-5 text-indigo-400" />
           <h3 className="font-semibold text-slate-100 text-sm tracking-wide">
-            Model Architecture Tree
+            Parameter Table
           </h3>
         </div>
         <span className="px-2 py-0.5 text-xs font-mono bg-indigo-950 text-indigo-300 rounded border border-indigo-800">

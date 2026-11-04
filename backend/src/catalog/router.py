@@ -4,11 +4,10 @@ from backend.src.catalog.catalog_models import (
     CatalogEntriesResponse,
     CatalogRecord,
     CatalogRegistrationRequest,
-    CatalogRegistrationResponse,
 )
 from backend.src.catalog.catalog_service import get_catalog_service
 from backend.src.core.auth import require_token
-from backend.src.core.errors import ERROR_RESPONSES, Invalid, NotFound
+from backend.src.core.errors import ERROR_RESPONSES, ErrorResponse, Invalid, NotFound
 
 router = APIRouter(
     prefix="/api/v1/catalog",
@@ -28,13 +27,17 @@ async def list_catalog_entries(
     return await service.search_entries(query=query, target_layer=target_layer, limit=limit)
 
 
-@router.post("/register", response_model=CatalogRegistrationResponse)
+@router.post(
+    "/register",
+    status_code=501,
+    response_model=ErrorResponse,
+    summary="Unavailable until real evaluations and artifacts ship",
+)
 async def register_catalog_entry(req: CatalogRegistrationRequest):
     if not req.patch_id or not req.session_id or (not req.hypothesis):
         raise Invalid("Fields patch_id, session_id, and hypothesis are mandatory.")
     service = get_catalog_service()
-    record = await service.register_patch(req)
-    return CatalogRegistrationResponse(catalog_id=record.catalog_id, registered_at=record.created_at, status="indexed")
+    await service.register_patch(req)
 
 
 @router.get("/entries/{catalog_id}", response_model=CatalogRecord)

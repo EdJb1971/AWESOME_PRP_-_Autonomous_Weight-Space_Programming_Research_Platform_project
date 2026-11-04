@@ -21,7 +21,7 @@ class IHardwareMemoryGuard:
 
 
 class HardwareMemoryGuard(IHardwareMemoryGuard):
-    """Enforces an 8GB VRAM and 16GB RAM boundary, supporting dynamic offloading and CPU fallback."""
+    """Reports resource pressure and caches tensors; host-RAM admission/offload ships in Phase 7."""
 
     def __init__(
         self,

@@ -8,7 +8,7 @@ from backend.src.activations.causal_patcher import (
 from backend.src.activations.hook_manager import ActivationHookManager
 from backend.src.activations.tracer import (
     ResidualStreamTracer,
-    SimpleTransformerStub,
+    ToyResidualMLP,
 )
 from backend.src.main import app
 
@@ -18,7 +18,7 @@ AUTH_HEADERS = {"Authorization": "Bearer test-only-token-00000000000000000000000
 
 def test_trace_activations_endpoint():
     payload = {
-        "model_id": "model-test-trace",
+        "model_id": "toy",
         "prompt": "Activation trace test prompt",
         "target_layers": ["layers.0", "layers.1"],
     }
@@ -41,7 +41,7 @@ def test_trace_activations_endpoint():
 
 def test_trace_activations_invalid_layer():
     payload = {
-        "model_id": "model-test-trace",
+        "model_id": "toy",
         "prompt": "Hello world",
         "target_layers": ["non_existent_layer_name"],
     }
@@ -51,7 +51,7 @@ def test_trace_activations_invalid_layer():
 
 def test_auth_rejection_invalid_token():
     payload = {
-        "model_id": "model-test-trace",
+        "model_id": "toy",
         "prompt": "Test prompt",
         "target_layers": ["layers.0"],
     }
@@ -61,7 +61,7 @@ def test_auth_rejection_invalid_token():
 
 def test_causal_intervene_ablate_endpoint():
     payload = {
-        "model_id": "model-test-intervene",
+        "model_id": "toy",
         "base_prompt": "The capital of France is Paris",
         "target_layer": "layers.0",
         "intervention_type": "ablate",
@@ -79,7 +79,7 @@ def test_causal_intervene_ablate_endpoint():
 
 def test_causal_intervene_patch_endpoint():
     payload = {
-        "model_id": "model-test-patch",
+        "model_id": "toy",
         "base_prompt": "The capital of France is Paris",
         "source_prompt": "The capital of Germany is Berlin",
         "target_layer": "layers.0",
@@ -96,7 +96,7 @@ def test_causal_intervene_patch_endpoint():
 
 def test_causal_intervene_steer_endpoint():
     payload = {
-        "model_id": "model-test-steer",
+        "model_id": "toy",
         "base_prompt": "Steering prompt test",
         "target_layer": "layers.1",
         "intervention_type": "steer",
@@ -110,7 +110,7 @@ def test_causal_intervene_steer_endpoint():
 
 def test_causal_intervene_patch_missing_source():
     payload = {
-        "model_id": "model-test-patch",
+        "model_id": "toy",
         "base_prompt": "The capital of France is Paris",
         "target_layer": "layers.0",
         "intervention_type": "patch",
@@ -123,14 +123,14 @@ def test_causal_intervene_patch_missing_source():
 async def test_trace_nonexistent_layer_raises_error():
     tracer = ResidualStreamTracer()
     with pytest.raises(KeyError):
-        await tracer.trace_residual_stream("model-err", "prompt text", ["non_existent.layer"])
+        await tracer.trace_residual_stream("toy", "prompt text", ["non_existent.layer"])
 
 
 @pytest.mark.asyncio
 async def test_steer_intervention_scaling():
     engine = CausalInterventionEngine()
     spec = CausalInterventionSpec(
-        model_id="test-steer-scale",
+        model_id="toy",
         base_prompt="Testing causal steering scale",
         target_layer="layers.0",
         intervention_type="steer",
@@ -145,7 +145,7 @@ async def test_steer_intervention_scaling():
 @pytest.mark.asyncio
 async def test_hook_cleanup_on_exception():
     manager = ActivationHookManager()
-    model = SimpleTransformerStub()
+    model = ToyResidualMLP()
     session_id = "fail-session"
     manager.register_recording_hook(session_id, model, "layers.0")
     assert len(manager._active_hooks[session_id]) == 1

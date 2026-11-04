@@ -81,7 +81,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Run Benchmark */
+        /** Unavailable until real evaluation ships in Phase 3 */
         post: operations["run_benchmark_api_v1_benchmarks_run_post"];
         delete?: never;
         options?: never;
@@ -132,7 +132,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Register Catalog Entry */
+        /** Unavailable until real evaluations and artifacts ship */
         post: operations["register_catalog_entry_api_v1_catalog_register_post"];
         delete?: never;
         options?: never;
@@ -166,7 +166,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Export Model */
+        /** Unavailable until real export ships in Phase 8 */
         post: operations["export_model_api_v1_models_export_post"];
         delete?: never;
         options?: never;
@@ -280,64 +280,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** BenchmarkControls */
-        BenchmarkControls: {
-            /**
-             * Magnitude Matched Noise
-             * @description Score achieved with noise matched to candidate delta norm
-             */
-            magnitude_matched_noise: number;
-            /**
-             * No Op Control
-             * @description Score achieved under identity no-op control
-             */
-            no_op_control: number;
-            /**
-             * Random Perturbation
-             * @description Score achieved with pure Gaussian noise
-             */
-            random_perturbation: number;
-            /**
-             * Unmodified Baseline
-             * @description Score achieved by original base weights
-             */
-            unmodified_baseline: number;
-        };
-        /** BenchmarkEvaluationResult */
-        BenchmarkEvaluationResult: {
-            /**
-             * Candidate Score
-             * @description Score achieved by candidate transformed model
-             */
-            candidate_score: number;
-            /** @description Mandatory baseline and noise controls */
-            controls: components["schemas"]["BenchmarkControls"];
-            /**
-             * Delta Vs Baseline
-             * @description Performance gain or loss relative to unmodified baseline
-             */
-            delta_vs_baseline: number;
-            /**
-             * Evaluation Id
-             * @description Unique evaluation run identifier
-             */
-            evaluation_id: string;
-            /**
-             * Exposure Count
-             * @description Times this benchmark split has been accessed
-             */
-            exposure_count: number;
-            /**
-             * Regression Detected
-             * @description True if candidate performs worse than baseline or random controls
-             */
-            regression_detected: boolean;
-        };
         /** BenchmarkRunRequest */
         BenchmarkRunRequest: {
             /**
              * Benchmark Suite
-             * @description Name of diagnostic benchmark suite
+             * @description Requested benchmark suite (not implemented)
              */
             benchmark_suite: string;
             /**
@@ -347,19 +294,21 @@ export interface components {
             model_id: string;
             /**
              * Patch Id
-             * @description Patch identifier currently undergoing evaluation
+             * @description Patch identifier
              */
             patch_id: string;
             /**
              * Split
-             * @description Data split to evaluate against
              * @enum {string}
              */
             split: "val" | "test";
         };
         /** BudgetSpentInfo */
         BudgetSpentInfo: {
-            /** Tokens Consumed */
+            /**
+             * Tokens Consumed
+             * @description Estimated serialized characters / 4; no LLM token usage is measured
+             */
             tokens_consumed: number;
             /** Tool Calls Remaining */
             tool_calls_remaining: number;
@@ -373,7 +322,7 @@ export interface components {
             entries?: components["schemas"]["CatalogEntryItem"][];
             /**
              * Total
-             * @description Total number of matching catalog entries
+             * @description Number of entries returned in this page; global matching count ships in 4.3
              */
             total: number;
         };
@@ -395,6 +344,12 @@ export interface components {
             target_layer: string;
             /** Transform Category */
             transform_category: string;
+            /**
+             * Verification Status
+             * @default legacy_unverified
+             * @constant
+             */
+            verification_status: "legacy_unverified";
         };
         /** CatalogRecord */
         CatalogRecord: {
@@ -434,6 +389,12 @@ export interface components {
             target_layer: string;
             /** Transform Category */
             transform_category: string;
+            /**
+             * Verification Status
+             * @default legacy_unverified
+             * @constant
+             */
+            verification_status: "legacy_unverified";
         };
         /** CatalogRegistrationRequest */
         CatalogRegistrationRequest: {
@@ -460,40 +421,27 @@ export interface components {
              */
             session_id: string;
         };
-        /** CatalogRegistrationResponse */
-        CatalogRegistrationResponse: {
-            /**
-             * Catalog Id
-             * @description Assigned unique catalog identifier
-             */
-            catalog_id: string;
-            /**
-             * Registered At
-             * @description ISO timestamp of catalog indexing
-             */
-            registered_at: string;
-            /**
-             * Status
-             * @description Registration confirmation status
-             * @default indexed
-             */
-            status: string;
-        };
         /** CausalEffectReport */
         CausalEffectReport: {
             /**
              * Baseline Logits
-             * @description Baseline top-k logit distribution
+             * @description Toy baseline logits at up to eight baseline top-token indices
              */
             baseline_logits: number[];
             /**
              * Causal Effect Score
-             * @description Normalized magnitude of causal shift
+             * @description L2 distance between last-token probability vectors in the toy demo
              */
             causal_effect_score: number;
             /**
+             * Execution Kind
+             * @default toy_demo
+             * @constant
+             */
+            execution_kind: "toy_demo";
+            /**
              * Intervened Logits
-             * @description Intervened top-k logit distribution
+             * @description Toy intervened logits at the same baseline top-token indices
              */
             intervened_logits: number[];
             /**
@@ -503,15 +451,21 @@ export interface components {
             intervention_id: string;
             /**
              * Kl Divergence
-             * @description Kullback-Leibler divergence between baseline and intervened logits
+             * @description KL divergence between baseline and intervened last-token probability distributions
              */
             kl_divergence: number;
+            /**
+             * Model Id
+             * @default toy
+             * @constant
+             */
+            model_id: "toy";
         };
         /** CausalInterventionSpec */
         CausalInterventionSpec: {
             /**
              * Base Prompt
-             * @description Base context input
+             * @description Toy base prompt; whitespace/hash encoding
              */
             base_prompt: string;
             /**
@@ -522,23 +476,23 @@ export interface components {
             intervention_type: "patch" | "ablate" | "steer";
             /**
              * Model Id
-             * @description Model identifier
+             * @description Inference model ID; only the explicit toy demo is available
              */
             model_id: string;
             /**
              * Source Prompt
-             * @description Source donor prompt for patch operations
+             * @description Toy donor prompt; requires equal token counts
              */
             source_prompt?: string | null;
             /**
              * Steering Scale
-             * @description Scale multiplier for steer intervention
+             * @description Toy activation multiplier; not directional steering
              * @default 1
              */
             steering_scale: number;
             /**
              * Target Layer
-             * @description Layer name to intervene upon
+             * @description Toy module name to intervene upon
              */
             target_layer: string;
         };
@@ -551,7 +505,7 @@ export interface components {
             hypothesis: string;
             /**
              * Max Token Budget
-             * @description Aggregate token budget for transcripts
+             * @description Estimated transcript budget (serialized characters / 4), not LLM usage
              * @default 16000
              */
             max_token_budget: number;
@@ -595,29 +549,6 @@ export interface components {
             session_id: string;
             /** Steps */
             steps: components["schemas"]["LineageStepNode"][];
-        };
-        /** ExportResult */
-        ExportResult: {
-            /**
-             * Export Path
-             * @description Filesystem destination of exported model
-             */
-            export_path: string;
-            /**
-             * Format
-             * @description Exported format
-             */
-            format: string;
-            /**
-             * Max Absolute Delta
-             * @description Maximum absolute difference across tensors
-             */
-            max_absolute_delta: number;
-            /**
-             * Verified
-             * @description Whether parity check satisfied tolerance threshold
-             */
-            verified: boolean;
         };
         /** ExportSpec */
         ExportSpec: {
@@ -694,7 +625,7 @@ export interface components {
             mean: number;
             /**
              * Sample Vector
-             * @description Representative sample vector
+             * @description First up to eight flattened toy activation values, rounded to four decimals
              */
             sample_vector?: number[];
             /**
@@ -717,7 +648,7 @@ export interface components {
             dtype: string;
             /**
              * Name
-             * @description Parameter tensor or layer name
+             * @description Checkpoint parameter tensor name, not an inference module path
              */
             name: string;
             /**
@@ -750,7 +681,7 @@ export interface components {
         ModelArchitectureManifest: {
             /**
              * Layers
-             * @description Manifest of enumerated layers
+             * @description Enumerated checkpoint parameters; not a module tree
              */
             layers?: components["schemas"]["LayerInfo"][];
             /**
@@ -905,7 +836,7 @@ export interface components {
         TensorSpectralSummary: {
             /**
              * Compact Summary Tokens
-             * @description Token-bounded ASCII/numerical summary for LLMs
+             * @description Character-capped numeric text summary; token count is estimated
              */
             compact_summary_tokens: string;
             /**
@@ -975,17 +906,17 @@ export interface components {
         TraceRequest: {
             /**
              * Model Id
-             * @description Registered model identifier
+             * @description Inference model ID; only the explicit toy demo is available
              */
             model_id: string;
             /**
              * Prompt
-             * @description Input evaluation prompt
+             * @description Toy demo input; whitespace/hash encoding, not a real tokenizer
              */
             prompt: string;
             /**
              * Target Layers
-             * @description List of target layer names to trace
+             * @description Toy module names (block outputs, not residual stream)
              */
             target_layers: string[];
         };
@@ -998,6 +929,18 @@ export interface components {
             activations: {
                 [key: string]: components["schemas"]["LayerActivationStats"];
             };
+            /**
+             * Execution Kind
+             * @default toy_demo
+             * @constant
+             */
+            execution_kind: "toy_demo";
+            /**
+             * Model Id
+             * @default toy
+             * @constant
+             */
+            model_id: "toy";
             /**
              * Tokens
              * @description Token sequence passed to the model
@@ -1041,17 +984,29 @@ export interface components {
             model_id: string;
             /**
              * Restored At
-             * @description ISO timestamp of rollback verification
+             * @description ISO timestamp of baseline restoration
              */
             restored_at: string;
             /**
+             * Restores Original Baseline
+             * @default true
+             * @constant
+             */
+            restores_original_baseline: true;
+            /**
              * Success
-             * @description True if restored tensor matches baseline SHA-256 bitwise
+             * @description Baseline write completed; live-state verification is not implemented until 2.1
              */
             success: boolean;
             /**
+             * Verification Scope
+             * @default stored_baseline_only
+             * @constant
+             */
+            verification_scope: "stored_baseline_only";
+            /**
              * Verified Hash
-             * @description SHA-256 hash verified post-rollback
+             * @description Legacy field: hash of the stored baseline copy, not a live-state verification
              */
             verified_hash: string;
         };
@@ -1497,15 +1452,6 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BenchmarkEvaluationResult"];
-                };
-            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -1578,7 +1524,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Not Implemented */
+            /** @description Successful Response */
             501: {
                 headers: {
                     [name: string]: unknown;
@@ -1813,15 +1759,6 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CatalogRegistrationResponse"];
-                };
-            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -1894,7 +1831,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Not Implemented */
+            /** @description Successful Response */
             501: {
                 headers: {
                     [name: string]: unknown;
@@ -2021,15 +1958,6 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ExportResult"];
-                };
-            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -2102,7 +2030,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Not Implemented */
+            /** @description Successful Response */
             501: {
                 headers: {
                     [name: string]: unknown;

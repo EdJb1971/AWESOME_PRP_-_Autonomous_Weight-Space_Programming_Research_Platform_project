@@ -1,85 +1,10 @@
 {
   "components": {
     "schemas": {
-      "BenchmarkControls": {
-        "properties": {
-          "magnitude_matched_noise": {
-            "description": "Score achieved with noise matched to candidate delta norm",
-            "title": "Magnitude Matched Noise",
-            "type": "number"
-          },
-          "no_op_control": {
-            "description": "Score achieved under identity no-op control",
-            "title": "No Op Control",
-            "type": "number"
-          },
-          "random_perturbation": {
-            "description": "Score achieved with pure Gaussian noise",
-            "title": "Random Perturbation",
-            "type": "number"
-          },
-          "unmodified_baseline": {
-            "description": "Score achieved by original base weights",
-            "title": "Unmodified Baseline",
-            "type": "number"
-          }
-        },
-        "required": [
-          "unmodified_baseline",
-          "random_perturbation",
-          "magnitude_matched_noise",
-          "no_op_control"
-        ],
-        "title": "BenchmarkControls",
-        "type": "object"
-      },
-      "BenchmarkEvaluationResult": {
-        "properties": {
-          "candidate_score": {
-            "description": "Score achieved by candidate transformed model",
-            "title": "Candidate Score",
-            "type": "number"
-          },
-          "controls": {
-            "$ref": "#/components/schemas/BenchmarkControls",
-            "description": "Mandatory baseline and noise controls"
-          },
-          "delta_vs_baseline": {
-            "description": "Performance gain or loss relative to unmodified baseline",
-            "title": "Delta Vs Baseline",
-            "type": "number"
-          },
-          "evaluation_id": {
-            "description": "Unique evaluation run identifier",
-            "title": "Evaluation Id",
-            "type": "string"
-          },
-          "exposure_count": {
-            "description": "Times this benchmark split has been accessed",
-            "title": "Exposure Count",
-            "type": "integer"
-          },
-          "regression_detected": {
-            "description": "True if candidate performs worse than baseline or random controls",
-            "title": "Regression Detected",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "evaluation_id",
-          "candidate_score",
-          "controls",
-          "delta_vs_baseline",
-          "regression_detected",
-          "exposure_count"
-        ],
-        "title": "BenchmarkEvaluationResult",
-        "type": "object"
-      },
       "BenchmarkRunRequest": {
         "properties": {
           "benchmark_suite": {
-            "description": "Name of diagnostic benchmark suite",
+            "description": "Requested benchmark suite (not implemented)",
             "title": "Benchmark Suite",
             "type": "string"
           },
@@ -89,12 +14,11 @@
             "type": "string"
           },
           "patch_id": {
-            "description": "Patch identifier currently undergoing evaluation",
+            "description": "Patch identifier",
             "title": "Patch Id",
             "type": "string"
           },
           "split": {
-            "description": "Data split to evaluate against",
             "enum": [
               "val",
               "test"
@@ -115,6 +39,7 @@
       "BudgetSpentInfo": {
         "properties": {
           "tokens_consumed": {
+            "description": "Estimated serialized characters / 4; no LLM token usage is measured",
             "title": "Tokens Consumed",
             "type": "integer"
           },
@@ -141,7 +66,7 @@
             "type": "array"
           },
           "total": {
-            "description": "Total number of matching catalog entries",
+            "description": "Number of entries returned in this page; global matching count ships in 4.3",
             "title": "Total",
             "type": "integer"
           }
@@ -184,6 +109,12 @@
           },
           "transform_category": {
             "title": "Transform Category",
+            "type": "string"
+          },
+          "verification_status": {
+            "const": "legacy_unverified",
+            "default": "legacy_unverified",
+            "title": "Verification Status",
             "type": "string"
           }
         },
@@ -267,6 +198,12 @@
           "transform_category": {
             "title": "Transform Category",
             "type": "string"
+          },
+          "verification_status": {
+            "const": "legacy_unverified",
+            "default": "legacy_unverified",
+            "title": "Verification Status",
+            "type": "string"
           }
         },
         "required": [
@@ -324,36 +261,10 @@
         "title": "CatalogRegistrationRequest",
         "type": "object"
       },
-      "CatalogRegistrationResponse": {
-        "properties": {
-          "catalog_id": {
-            "description": "Assigned unique catalog identifier",
-            "title": "Catalog Id",
-            "type": "string"
-          },
-          "registered_at": {
-            "description": "ISO timestamp of catalog indexing",
-            "title": "Registered At",
-            "type": "string"
-          },
-          "status": {
-            "default": "indexed",
-            "description": "Registration confirmation status",
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "catalog_id",
-          "registered_at"
-        ],
-        "title": "CatalogRegistrationResponse",
-        "type": "object"
-      },
       "CausalEffectReport": {
         "properties": {
           "baseline_logits": {
-            "description": "Baseline top-k logit distribution",
+            "description": "Toy baseline logits at up to eight baseline top-token indices",
             "items": {
               "type": "number"
             },
@@ -361,12 +272,18 @@
             "type": "array"
           },
           "causal_effect_score": {
-            "description": "Normalized magnitude of causal shift",
+            "description": "L2 distance between last-token probability vectors in the toy demo",
             "title": "Causal Effect Score",
             "type": "number"
           },
+          "execution_kind": {
+            "const": "toy_demo",
+            "default": "toy_demo",
+            "title": "Execution Kind",
+            "type": "string"
+          },
           "intervened_logits": {
-            "description": "Intervened top-k logit distribution",
+            "description": "Toy intervened logits at the same baseline top-token indices",
             "items": {
               "type": "number"
             },
@@ -379,9 +296,15 @@
             "type": "string"
           },
           "kl_divergence": {
-            "description": "Kullback-Leibler divergence between baseline and intervened logits",
+            "description": "KL divergence between baseline and intervened last-token probability distributions",
             "title": "Kl Divergence",
             "type": "number"
+          },
+          "model_id": {
+            "const": "toy",
+            "default": "toy",
+            "title": "Model Id",
+            "type": "string"
           }
         },
         "required": [
@@ -397,7 +320,8 @@
       "CausalInterventionSpec": {
         "properties": {
           "base_prompt": {
-            "description": "Base context input",
+            "description": "Toy base prompt; whitespace/hash encoding",
+            "maxLength": 4096,
             "title": "Base Prompt",
             "type": "string"
           },
@@ -412,30 +336,35 @@
             "type": "string"
           },
           "model_id": {
-            "description": "Model identifier",
+            "description": "Inference model ID; only the explicit toy demo is available",
+            "maxLength": 128,
             "title": "Model Id",
             "type": "string"
           },
           "source_prompt": {
             "anyOf": [
               {
+                "maxLength": 4096,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Source donor prompt for patch operations",
+            "description": "Toy donor prompt; requires equal token counts",
             "title": "Source Prompt"
           },
           "steering_scale": {
             "default": 1.0,
-            "description": "Scale multiplier for steer intervention",
+            "description": "Toy activation multiplier; not directional steering",
+            "maximum": 10.0,
+            "minimum": -10.0,
             "title": "Steering Scale",
             "type": "number"
           },
           "target_layer": {
-            "description": "Layer name to intervene upon",
+            "description": "Toy module name to intervene upon",
+            "maxLength": 128,
             "title": "Target Layer",
             "type": "string"
           }
@@ -458,7 +387,7 @@
           },
           "max_token_budget": {
             "default": 16000,
-            "description": "Aggregate token budget for transcripts",
+            "description": "Estimated transcript budget (serialized characters / 4), not LLM usage",
             "maximum": 128000.0,
             "minimum": 500.0,
             "title": "Max Token Budget",
@@ -560,38 +489,6 @@
           "steps"
         ],
         "title": "ExperimentLineageResponse",
-        "type": "object"
-      },
-      "ExportResult": {
-        "properties": {
-          "export_path": {
-            "description": "Filesystem destination of exported model",
-            "title": "Export Path",
-            "type": "string"
-          },
-          "format": {
-            "description": "Exported format",
-            "title": "Format",
-            "type": "string"
-          },
-          "max_absolute_delta": {
-            "description": "Maximum absolute difference across tensors",
-            "title": "Max Absolute Delta",
-            "type": "number"
-          },
-          "verified": {
-            "description": "Whether parity check satisfied tolerance threshold",
-            "title": "Verified",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "export_path",
-          "format",
-          "max_absolute_delta",
-          "verified"
-        ],
-        "title": "ExportResult",
         "type": "object"
       },
       "ExportSpec": {
@@ -713,7 +610,7 @@
             "type": "number"
           },
           "sample_vector": {
-            "description": "Representative sample vector",
+            "description": "First up to eight flattened toy activation values, rounded to four decimals",
             "items": {
               "type": "number"
             },
@@ -747,7 +644,7 @@
             "type": "string"
           },
           "name": {
-            "description": "Parameter tensor or layer name",
+            "description": "Checkpoint parameter tensor name, not an inference module path",
             "title": "Name",
             "type": "string"
           },
@@ -811,7 +708,7 @@
       "ModelArchitectureManifest": {
         "properties": {
           "layers": {
-            "description": "Manifest of enumerated layers",
+            "description": "Enumerated checkpoint parameters; not a module tree",
             "items": {
               "$ref": "#/components/schemas/LayerInfo"
             },
@@ -1103,7 +1000,7 @@
       "TensorSpectralSummary": {
         "properties": {
           "compact_summary_tokens": {
-            "description": "Token-bounded ASCII/numerical summary for LLMs",
+            "description": "Character-capped numeric text summary; token count is estimated",
             "title": "Compact Summary Tokens",
             "type": "string"
           },
@@ -1225,20 +1122,24 @@
       "TraceRequest": {
         "properties": {
           "model_id": {
-            "description": "Registered model identifier",
+            "description": "Inference model ID; only the explicit toy demo is available",
+            "maxLength": 128,
             "title": "Model Id",
             "type": "string"
           },
           "prompt": {
-            "description": "Input evaluation prompt",
+            "description": "Toy demo input; whitespace/hash encoding, not a real tokenizer",
+            "maxLength": 4096,
             "title": "Prompt",
             "type": "string"
           },
           "target_layers": {
-            "description": "List of target layer names to trace",
+            "description": "Toy module names (block outputs, not residual stream)",
             "items": {
+              "maxLength": 128,
               "type": "string"
             },
+            "maxItems": 16,
             "title": "Target Layers",
             "type": "array"
           }
@@ -1260,6 +1161,18 @@
             "description": "Layer-wise activation statistics and sample vectors",
             "title": "Activations",
             "type": "object"
+          },
+          "execution_kind": {
+            "const": "toy_demo",
+            "default": "toy_demo",
+            "title": "Execution Kind",
+            "type": "string"
+          },
+          "model_id": {
+            "const": "toy",
+            "default": "toy",
+            "title": "Model Id",
+            "type": "string"
           },
           "tokens": {
             "description": "Token sequence passed to the model",
@@ -1349,17 +1262,29 @@
             "type": "string"
           },
           "restored_at": {
-            "description": "ISO timestamp of rollback verification",
+            "description": "ISO timestamp of baseline restoration",
             "title": "Restored At",
             "type": "string"
           },
+          "restores_original_baseline": {
+            "const": true,
+            "default": true,
+            "title": "Restores Original Baseline",
+            "type": "boolean"
+          },
           "success": {
-            "description": "True if restored tensor matches baseline SHA-256 bitwise",
+            "description": "Baseline write completed; live-state verification is not implemented until 2.1",
             "title": "Success",
             "type": "boolean"
           },
+          "verification_scope": {
+            "const": "stored_baseline_only",
+            "default": "stored_baseline_only",
+            "title": "Verification Scope",
+            "type": "string"
+          },
           "verified_hash": {
-            "description": "SHA-256 hash verified post-rollback",
+            "description": "Legacy field: hash of the stored baseline copy, not a live-state verification",
             "title": "Verified Hash",
             "type": "string"
           }
@@ -1384,7 +1309,7 @@
   "info": {
     "description": "Experimental Weight-Space Programming Platform Backend",
     "title": "WeightForge Engine",
-    "version": "1.0.0"
+    "version": "0.1.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -1906,16 +1831,6 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BenchmarkEvaluationResult"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
           "400": {
             "content": {
               "application/json": {
@@ -2004,7 +1919,7 @@
                 }
               }
             },
-            "description": "Not Implemented"
+            "description": "Successful Response"
           }
         },
         "security": [
@@ -2012,7 +1927,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Run Benchmark",
+        "summary": "Unavailable until real evaluation ships in Phase 3",
         "tags": [
           "Benchmarks & Controls"
         ]
@@ -2327,16 +2242,6 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CatalogRegistrationResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
           "400": {
             "content": {
               "application/json": {
@@ -2425,7 +2330,7 @@
                 }
               }
             },
-            "description": "Not Implemented"
+            "description": "Successful Response"
           }
         },
         "security": [
@@ -2433,7 +2338,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Register Catalog Entry",
+        "summary": "Unavailable until real evaluations and artifacts ship",
         "tags": [
           "Transformation Catalog"
         ]
@@ -2580,16 +2485,6 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExportResult"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
           "400": {
             "content": {
               "application/json": {
@@ -2678,7 +2573,7 @@
                 }
               }
             },
-            "description": "Not Implemented"
+            "description": "Successful Response"
           }
         },
         "security": [
@@ -2686,7 +2581,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Export Model",
+        "summary": "Unavailable until real export ships in Phase 8",
         "tags": [
           "Inspection & Hardware"
         ]

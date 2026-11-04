@@ -88,25 +88,6 @@ def test_model_inspect_flow(dummy_safetensors_file):
     assert len(tensor_data["singular_values"]) <= 4
 
 
-def test_model_export_flow(dummy_safetensors_file, tmp_path):
-    inspect_resp = client.post(
-        "/api/v1/models/inspect",
-        json={"checkpoint_path": str(dummy_safetensors_file)},
-        headers=AUTH_HEADERS,
-    )
-    model_id = inspect_resp.json()["model_id"]
-
-    export_resp = client.post(
-        "/api/v1/models/export",
-        json={"model_id": model_id, "target_format": "gguf", "parity_tolerance": 0.1},
-        headers=AUTH_HEADERS,
-    )
-    assert export_resp.status_code == 200
-    res = export_resp.json()
-    assert res["format"] == "gguf"
-    assert res["verified"] is True
-
-
 @pytest.mark.asyncio
 async def test_memory_guard_eviction():
     guard = HardwareMemoryGuard(max_vram_mb=0.001, preferred_device="cpu")

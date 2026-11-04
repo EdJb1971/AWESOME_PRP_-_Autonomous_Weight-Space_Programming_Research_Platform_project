@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "../../api/client";
-import { Database, Search, ShieldCheck, ChevronRight, X } from "lucide-react";
+import { Database, Search, ChevronRight, X } from "lucide-react";
 
 export const CatalogBrowser: React.FC = () => {
   const [query, setQuery] = useState("");
@@ -32,7 +32,7 @@ export const CatalogBrowser: React.FC = () => {
           </h3>
         </div>
         <span className="text-xs font-mono text-indigo-300 bg-indigo-950 px-2 py-0.5 rounded border border-indigo-800">
-          {catalogData ? catalogData.total : 0} Verified Transformations
+          {catalogData ? catalogData.total : 0} Legacy Entries Returned (Unverified)
         </span>
       </div>
 
@@ -59,7 +59,7 @@ export const CatalogBrowser: React.FC = () => {
       <div className="flex-1 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
         {!catalogData || (catalogData.entries ?? []).length === 0 ? (
           <div className="p-12 text-center text-xs text-slate-500">
-            No verified transformations match the filter criteria.
+            No legacy entries match the filter criteria.
           </div>
         ) : (
           (catalogData.entries ?? []).map((entry) => (
@@ -86,9 +86,9 @@ export const CatalogBrowser: React.FC = () => {
               </div>
               <div className="flex items-center gap-3 shrink-0">
                 <div className="text-right text-xs font-mono">
-                  <span className="text-slate-500 block text-[10px]">Gain</span>
-                  <span className="text-emerald-400 font-semibold">
-                    +{(entry.candidate_score - entry.baseline_score).toFixed(3)}
+                  <span className="text-slate-500 block text-[10px]">Stored score difference</span>
+                  <span className="text-amber-300 font-semibold">
+                    {(entry.candidate_score - entry.baseline_score).toFixed(3)}
                   </span>
                 </div>
                 <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-indigo-400 transition-colors" />
@@ -103,9 +103,9 @@ export const CatalogBrowser: React.FC = () => {
           <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 max-w-2xl w-full max-h-[85vh] overflow-y-auto custom-scrollbar shadow-2xl">
             <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-emerald-400" />
+                <Database className="w-5 h-5 text-amber-300" />
                 <h4 className="font-semibold text-slate-100 text-sm">
-                  Catalog Artifact: {selectedEntry.patch_name}
+                  Unverified Legacy Record: {selectedEntry.patch_name}
                 </h4>
               </div>
               <button
@@ -138,7 +138,7 @@ export const CatalogBrowser: React.FC = () => {
                 </pre>
               </div>
               <div>
-                <span className="text-slate-500 uppercase font-mono text-[10px] block mb-1">Regression Matrix Controls</span>
+                <span className="text-slate-500 uppercase font-mono text-[10px] block mb-1">Stored Legacy Controls (Unverified)</span>
                 <pre className="bg-slate-950 p-2 rounded border border-slate-800 font-mono text-[11px] text-emerald-300 overflow-x-auto">
                   {JSON.stringify(selectedEntry.regression_matrix, null, 2)}
                 </pre>

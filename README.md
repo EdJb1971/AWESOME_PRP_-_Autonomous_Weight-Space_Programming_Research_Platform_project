@@ -1,243 +1,110 @@
 # WeightForge
 
+A local-first workbench under development for inspecting and editing neural-network weights, with a planned supervised research loop.
 
-> [!WARNING]
-> **Project status: rebuilding, in Phase 0 of [ROADMAP.md](ROADMAP.md).** This README was generated with the code and
-> describes the *target* design. Several features below are **simulated** in the current code: activation tracing runs
-> on a random stub model, benchmark scores are a formula, the GGUF/Ollama exports aren't loadable, and there is no LLM
-> agent yet. See [ARCHITECTURE.md](ARCHITECTURE.md) for what actually works. The setup, running and testing sections
-> below **are accurate**. New contributors and agents: start with [AGENTS.md](AGENTS.md).
+**Status: Phase 0 foundation complete (Slice 0.6).** The API and workbench run, contracts are generated, and correctness checks run on Windows and Linux. This is not yet an end-to-end weight-space research platform. [ROADMAP.md](ROADMAP.md) tracks implementation; [ARCHITECTURE.md](ARCHITECTURE.md) records the original audit and subsequent changes. Contributors should read [AGENTS.md](AGENTS.md).
 
-> **Rigorous, Local-First Weight-Space Programming (WSP) Platform for Autonomous Reasoning Agents**
+## What works today
 
-WeightForge is an experimentally rigorous, extensible, local-first platform designed to enable autonomous reasoning agents and AI safety researchers to inspect, diagnose, transform, and synthesize neural network parameters directly—without reliance on gradient descent or traditional backpropagation fine-tuning.
+| Capability | Current behavior |
+|---|---|
+| Checkpoint inspection | The API enumerates safetensors shapes/dtypes and computes actual parameter counts, norms, sparsity, outliers and singular values. Reads are restricted to configured model roots. Sharded loading remains incomplete. |
+| Tensor edits | Sparse coordinate edits, low-rank updates and scalar scaling modify in-memory tensor overrides, with an L2 check before commit. These edits do not affect an inference model yet. |
+| Baseline restoration | Restores the original baseline for a parameter. This is not stacked undo. The legacy `verified_hash` hashes the stored baseline copy; the response explicitly reports `verification_scope=stored_baseline_only`. Independent live-state verification ships in 2.1. |
+| Activation demo | Explicit `model_id="toy"` runs a seeded residual MLP with no attention or training. Hashes of whitespace tokens provide toy inputs. Results are actual measurements of this toy network, labeled `execution_kind=toy_demo`; they are not pretrained-model research results. |
+| Manual tool dispatch | A human can create a session and submit JSON tool calls. SQLite stores session counters and a flat chronological log. No LLM, autonomous loop, streaming or branching DAG exists yet. |
+| Legacy catalog | Existing records can be searched/read, labeled `verification_status=legacy_unverified`. Historical scores and metadata do not establish a real evaluation or replayable patch. New registration returns 501. |
+| Workbench | Token connection, live resource telemetry, a model-unloaded state, an opt-in toy lab, manual tool dispatch and legacy catalog browsing. A real-model loading/selection UI ships in Phase 1. |
+| Verification tools | Offline T1 correctness tests, a separate T2 latency demonstration, generated OpenAPI/TypeScript drift checks, browser tests, lint, core typing and dependency audits. See [docs/ci.md](docs/ci.md). |
 
----
+## What is unavailable
 
-## Table of Contents
-- [Project Overview](#project-overview)
-- [Core Architectural Invariants](#core-architectural-invariants)
-- [Key Features & Subsystems](#key-features--subsystems)
-- [System Architecture](#system-architecture)
-- [Technology Stack](#technology-stack)
-- [API Contracts & Endpoints](#api-contracts--endpoints)
-- [Getting Started & Installation](#getting-started--installation)
-- [Running the Platform](#running-the-platform)
-- [Testing & Quality Assurance](#testing--quality-assurance)
-- [Workflow & User Journeys](#workflow--user-journeys)
-- [Security & Governance](#security--governance)
+- **Benchmarks and scientific controls:** the API and dispatcher return **501** until real dataset evaluation ships in Phase 3. The synthetic score formula, candidate bonus and random-model fallback have been deleted.
+- **GGUF/Ollama export:** the API returns **501** until real conversion and runtime parity checks ship in Phase 8. No placeholder files or success certificates are written.
+- **Real-model tracing/interventions:** unknown inference IDs return **404**. A checkpoint registered for tensor inspection is not automatically an inference model. Registered non-toy modules return **501** until runtime/tokenizer integration ships in Phase 1.
+- **Catalog registration:** returns **501** until real evaluations and reproducible artifacts exist in Phases 3–4. Old synthetic benchmark records cannot authorize new registrations.
+- **Autonomous research:** planned in Phase 6, after the runtime, editing and evaluation foundations.
 
----
+The remaining correctness limits matter: edits and traces currently use separate objects; patch state is lost on restart; rollback can erase earlier edits; the memory guard does not enforce a host-RAM ceiling; and dispatcher budget exhaustion can occur after a mutation. Token counters are character-based estimates, not measured LLM usage. These are tracked in the roadmap. Do not treat the current system as providing verified model repair, reproducibility guarantees or secure autonomous execution.
 
-## Project Overview
+## Install
 
-Traditional model adaptation techniques (e.g., gradient-based fine-tuning, standard LoRA training) treat neural representations as black boxes optimized solely through loss gradients on vast token corpora. **WeightForge** establishes a mechanistic, weight-space programming paradigm where parameter interventions are formulated as structured scientific hypotheses, evaluated causally through forward-pass activation tracing, applied reversibly with bitwise verification, and cataloged through tamper-evident lineage tracking.
-
-### Primary Stakeholders
-- **AI Safety & Interpretability Researchers**: Mechanistically inspect representations and validate causal circuits.
-- **Machine Learning Research Engineers**: Implement precise model repairs and sparse low-rank interventions.
-- **Autonomous Systems & Robotics Scientists**: Deploy deterministic, budget-bounded behavioral corrections.
-- **Scientific Advisory & Research Directors**: Review tamper-evident experiment DAGs and anti-contamination benchmarks.
-
----
-
-## Core Architectural Invariants
-
-1. **Zero-Copy Parameter Discovery (AD-01)**: Discover and enumerate models up to 10B parameters within 2 seconds using memory-mapped (`safetensors` mmap) access and PyTorch meta-device abstractions without loading full tensor weights into GPU memory.
-2. **Bitwise Baseline Immutability (AD-02)**: SHA-256 digests over layer buffers are calculated prior to modifications. Every rollback cycle strictly guarantees bitwise equality with the original baseline state.
-3. **Anti-Contamination Benchmark Isolation (AD-03)**: Held-out validation and test sets strip ground-truth labels and evaluation answers from agent tool payloads while maintaining immutable exposure counters.
-4. **Constrained Hardware Memory Guard (AD-04)**: Enforces an 8 GB VRAM and 16 GB system RAM ceiling (e.g., NVIDIA RTX 5050), dynamically evicting inactive layer buffers and falling back gracefully to CPU offloading.
-5. **Bounded Agent Tool Protocol (AD-05)**: Reasoners interact with structured JSON schemas enforced by strict Pydantic v2 validation and bounded token serialization budgets to prevent context exhaustion.
-
----
-
-## Key Features & Subsystems
-
-### 1. Universal Model Inspection Engine (`COMP-INSPECT-MODEL`)
-- **Zero-Copy Architecture Enumeration**: Discovers layers, shapes, dtypes, and tensor allocations via memory-mapped checkpoints (`.safetensors`, `.pt`, `.bin`).
-- **Spectral & Distribution Decomposition**: Computes L1/L2 Frobenius norms, sparsity ratios, outlier distributions (>3σ), and Singular Value Decomposition (SVD) summaries.
-- **Token-Bounded LLM Serialization**: Compresses spectral properties into compact ASCII tokens engineered specifically for LLM context budgets.
-
-### 2. Activation Hook & Causal Intervention Subsystem (`COMP-HOOK-ACTIVATION`)
-- **Non-Invasive Forward Tracing**: Injects lifecycle-managed hooks into residual stream and attention layers without corrupting execution states.
-- **Causal Activation Interventions**: Implements directional steering, zero-ablation, and donor activation patching across clean and corrupted evaluation prompts.
-- **Variance & Shift Metrics**: Computes Kullback-Leibler (KL) divergence and normalized causal shift scores.
-
-### 3. Declarative Weight Transformation Engine (`COMP-WEIGHT-TRANSFORM`)
-- **Reversible In-Memory Transformations**:
-  - *Direct WSP*: Sparse coordinate edits targeting individual parameter indices.
-  - *Hybrid WSP*: Low-rank outer-product updates ($U \times V$).
-  - *Conventional*: Declarative scalar scaling ($\\alpha$).
-- **Cryptographic Checkpoints**: Produces pre- and post-patch SHA-256 hashes and verifies exact bitwise identity on rollback.
-- **Parameter Delta Guardrails**: Rejects modifications exceeding configured Frobenius L2 norm boundaries.
-
-### 4. Autonomous Agent Protocol & Research Orchestrator (`COMP-RESEARCH-ORCHESTRATOR`)
-- **Structured Tool Interface**: Supports tools (`inspect_model`, `inspect_tensor`, `trace_activations`, `causal_intervene`, `apply_patch`, `rollback_patch`, `run_benchmark`).
-- **Budget Management**: Enforces session-specific caps on tool calls and total consumed tokens.
-- **Asynchronous SQLite Provenance**: Persists experiment lineage trees, tool arguments, metrics, and researcher hypotheses into SQLite via SQLAlchemy 2.0 Async.
-
-### 5. Scientific Benchmark & Control Harness (`COMP-BENCHMARK-HARNESS`)
-- **Mandatory Comparative Controls**: Evaluates candidate patches against: (1) unmodified baseline, (2) random Gaussian perturbation, (3) magnitude-matched noise, and (4) identity no-op.
-- **Contamination Resistance**: Strips sensitive diagnostic keys (`labels`, `ground_truth`, `solution`) from response dictionaries.
-
-### 6. Hardware Resource Manager & Format Adapter (`COMP-CORE-HARDWARE`)
-- **Hardware Memory Guard**: Monitors allocated/reserved VRAM and host RAM, automatically executing tensor evictions under memory pressure.
-- **Model Exporter**: Converts verified Safetensors checkpoints to GGUF or Ollama runtimes while validating numerical parity against declared tolerances.
-
-### 7. Transformation Catalog & Research Workbench UI (`COMP-CATALOG-SERVICE` & `COMP-UI-WORKBENCH`)
-- **Searchable Catalog**: Stores verified patches that have passed all regression gates, cataloging hypotheses, mathematical definitions, and reproduction conditions.
-- **Interactive Workbench**: React 19 UI featuring an interactive architecture tree, real-time SVD spectra, live activation intervention sliders, agent streaming transcripts, and evaluation matrices.
-
----
-
-## System Architecture
-
-```
-+-----------------------------------------------------------------------------------+
-|                         WeightForge Research Workbench UI                        |
-|                   (React 19 + TypeScript 5.8 + Tailwind CSS 4.0)                  |
-+-----------------------------------------+-----------------------------------------+
-                                          | JSON over HTTP (Bearer Auth)
-                                          v
-+-----------------------------------------------------------------------------------+
-|                              FastAPI Service Gateway                              |
-|                       (Uvicorn + Python 3.12 + PyTorch 2.6)                       |
-+--------+------------------+------------------+------------------+-----------------+
-         |                  |                  |                  |                 
-         v                  v                  v                  v                 
-+-----------------+  +-----------------+  +-----------------+  +-------------------+
-| Model Inspector |  | Activation Hook |  | Weight Engine   |  | Agent Orchestrator|
-|  & SVD Analyzer |  | & Causal Patcher|  | & Rollback Mgr  |  |  & Budget Guard   |
-+--------+--------+  +--------+--------+  +--------+--------+  +---------+---------+
-         |                    |                    |                     |
-         +--------------------+----------+---------+---------------------+  
-                                         |                                  
-                                         v                                  
-                      +--------------------------------------+              
-                      |   Hardware Memory Guard & Adapters   |              
-                      |  (8GB VRAM / 16GB RAM Offloader)     |              
-                      +------------------+-------------------+              
-                                         |                                  
-                                         v                                  
-                      +--------------------------------------+              
-                      |  aiosqlite / SQLAlchemy 2.0 Engine   |              
-                      | (Lineage DAG, Budgets, Catalog, DB)  |              
-                      +--------------------------------------+              
-```
-
----
-
-## Technology Stack
-
-- **Backend**: Python 3.12, FastAPI, Uvicorn, PyTorch 2.6, Safetensors, Pydantic v2, SQLAlchemy 2.0 (Async), aiosqlite, psutil
-- **Frontend**: React 19, TypeScript 5.8, Vite 6, Tailwind CSS 4.0, Lucide Icons
-- **Storage**: SQLite 3 with Async I/O, memory-mapped checkpoints
-
----
-
-## API Contracts & Endpoints
-
-All endpoints reside under `/api/v1` and require Bearer token authentication (`Authorization: Bearer <token>`). The engine generates a token on first run, stores it at `<data dir>/auth-token`, and prints it at startup. The live API reference is `/docs` on the running server (or `frontend/openapi.json`); use its Authorize button to enter the token.
-
-| Domain | Method | Endpoint | Description |
-|---|---|---|---|
-| **Hardware** | `GET` | `/api/v1/system/resources` | Query VRAM/RAM allocations and device telemetry. |
-| **Hardware** | `POST` | `/api/v1/models/export` | Export verified checkpoint to GGUF/Ollama. |
-| **Inspection** | `POST` | `/api/v1/models/inspect` | Discover architecture layout via zero-copy mmap. |
-| **Inspection** | `POST` | `/api/v1/models/inspect/tensor` | Extract SVD singular values, norms, and outliers. |
-| **Activations**| `POST` | `/api/v1/activations/trace` | Record residual stream activation distributions. |
-| **Activations**| `POST` | `/api/v1/activations/intervene` | Apply patch, ablate, or steer causal interventions. |
-| **Transforms** | `POST` | `/api/v1/transforms/apply` | Apply in-memory reversible weight patch. |
-| **Transforms** | `POST` | `/api/v1/transforms/rollback` | Rollback to baseline with bitwise SHA-256 proof. |
-| **Benchmarks** | `POST` | `/api/v1/benchmarks/run` | Run benchmark gate against 3 mandatory controls. |
-| **Agent** | `POST` | `/api/v1/agent/session` | Initialize budgeted research session. |
-| **Agent** | `POST` | `/api/v1/agent/tool_call` | Execute budgeted agent action with lineage logging. |
-| **Agent** | `GET` | `/api/v1/experiments/{session_id}/lineage` | Retrieve SQLite experiment lineage DAG. |
-| **Catalog** | `GET` | `/api/v1/catalog/entries` | Search verified transformation knowledge base. |
-| **Catalog** | `POST` | `/api/v1/catalog/register` | Register regression-cleared patch into catalog. |
-| **Catalog** | `GET` | `/api/v1/catalog/entries/{catalog_id}` | Retrieve comprehensive patch metadata. |
-
----
-
-## Getting Started & Installation
-
-### Prerequisites
-- **Python 3.11+** (developed on 3.14). On Windows, use the `py -3.14` launcher if your default `python` is older.
-- **Node.js 22.12+** with npm (for the workbench UI).
-- Optional: a CUDA GPU. PyPI's torch wheel is CPU-only on Windows; install a CUDA build from https://download.pytorch.org/whl first if you want one.
-
-### Setup
-```bash
-py -3.14 -m venv .venv                     # or: python3 -m venv .venv
-.venv\Scripts\pip install -e ".[dev]" -c requirements.lock      # Windows
-# .venv/bin/pip install -e ".[dev]" -c requirements.lock         # macOS/Linux
-npm install --prefix frontend
-```
-
-### Configuration (optional)
-All settings are `WEIGHTFORGE_*` environment variables or a `.env` file. See [.env.example](.env.example).
-Everything the backend writes (SQLite DB, exports) goes to `WEIGHTFORGE_DATA_DIR` (default `~/.weightforge`).
-Models can only be loaded from `<data dir>/models` and the folders listed in `WEIGHTFORGE_ALLOWED_MODEL_DIRS`.
-
----
-
-## Running the Platform
-
-```bash
-.venv\Scripts\weightforge dev      # API on :8000 (auto-reload) + workbench UI on http://127.0.0.1:5280
-.venv\Scripts\weightforge serve    # API only, bound to 127.0.0.1:8000
-```
-The UI deliberately avoids Vite's default port 5173. Change it with `WEIGHTFORGE_UI_PORT`.
-Enter the token printed by the engine into the workbench connection form. The UI verifies it and keeps it in `sessionStorage` for that tab; Disconnect clears it. An optional `WEIGHTFORGE_AUTH_TOKEN` override must be at least 32 ASCII characters without whitespace.
-
-The CLI binds to loopback by default. A non-loopback bind requires an explicit `--allow-remote` flag. API bodies are capped at 2 MiB by default (`WEIGHTFORGE_MAX_REQUEST_BODY_BYTES`); `WEIGHTFORGE_REQUEST_BODY_LIMITS` can set smaller caps by URL path. Domain errors include a request ID, also returned as `X-Request-ID`. See [the input-surface inventory](docs/security/surfaces.md).
-
----
-
-## Testing & Quality Assurance
-
-```bash
-.venv\Scripts\python -m pytest                # T1: deterministic, merge-gating, no network, ~10s
-.venv\Scripts\python -m pytest -m empirical   # T2: real-model demonstrations, writes reports/empirical/*.json
-npm --prefix frontend run typecheck           # strict TypeScript
-npm --prefix frontend run build               # typecheck + production build
-npm --prefix frontend exec -- playwright install chromium  # once, for browser tests
-npm --prefix frontend run test:e2e             # real API + browser token-flow tests
-```
-After any API change, regenerate the frontend types: `weightforge openapi && npm --prefix frontend run gen:api`.
-Testing tiers and rules are defined in [ROADMAP.md](ROADMAP.md) (Core definitions).
-
-CI workflows and local equivalents are described in [docs/ci.md](docs/ci.md). Additional checks:
+The verified setup uses Python 3.14 and Node.js 24. The package declares Python 3.11+ and the frontend declares Node.js 22.12+, but the checked-in Python lock is validated on 3.14. On this Windows machine, the `python` on PATH is older; use the launcher and project virtualenv.
 
 ```powershell
-.venv\Scripts\python -m ruff check backend tests scripts
-.venv\Scripts\python -m ruff format --check backend tests scripts
-.venv\Scripts\python -m mypy
-.venv\Scripts\python -m scripts.check_contracts
-npm --prefix frontend run test:tooling
-.venv\Scripts\python -m pip_audit -r requirements.lock --no-deps --disable-pip --strict
-npm --prefix frontend audit
-.venv\Scripts\python -m scripts.empirical_summary  # after running T2; writes a table against declared bands
+py -3.14 -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]" -c requirements.lock
+npm ci --prefix frontend
 ```
 
----
+On macOS/Linux, create `.venv` with a supported Python and use `.venv/bin/python`. CI explicitly installs a CPU Torch wheel before the constrained install; a CUDA build is optional and is not required for correctness tests. The checked-in dependency patch is applied during `npm ci`; do not skip its postinstall.
 
-## Workflow & User Journeys
+## Configure and run
 
-1. **Model Discovery & Inspection**: Load a `.safetensors` model. The inspector performs zero-copy mapping to list all parameter tensors and extracts spectral summaries.
-2. **Diagnostic Causal Tracing**: Formulate a hypothesis around a known failure case. Trace activations across layers, apply an ablation or donor activation patch, and assess the KL divergence and logit shift.
-3. **Reversible Patch Synthesis**: Compose a sparse coordinate or low-rank update. The engine checks the L2 budget, stores a pre-patch state, and modifies the target layer in memory.
-4. **Scientific Benchmark Verification**: Submit the patched model to the benchmark harness. Performance is evaluated alongside unmodified baseline, random perturbation, and magnitude-matched noise controls. Test set labels are sanitized to guarantee zero contamination.
-5. **Lineage Auditing & Catalog Indexing**: Upon passing the regression gate, register the candidate patch to the transformation catalog, immortalizing the mathematical definition, lineage graph, and reproduction conditions.
+Settings come from `WEIGHTFORGE_*` environment variables or `.env`; see [.env.example](.env.example).
 
----
+- Backend files live under `WEIGHTFORGE_DATA_DIR` (default `~/.weightforge`).
+- Checkpoints are read from `<data dir>/models` and `WEIGHTFORGE_ALLOWED_MODEL_DIRS` (a JSON list). Relative paths resolve inside `models/`.
+- A bearer token is generated on first run at `<data dir>/auth-token` and printed in the startup terminal. An optional `WEIGHTFORGE_AUTH_TOKEN` override must contain at least 32 ASCII characters without whitespace.
 
-## Security & Governance
+```powershell
+.venv\Scripts\weightforge dev       # API :8000 and workbench http://127.0.0.1:5280
+.venv\Scripts\weightforge serve     # API only at 127.0.0.1:8000
+```
 
-- **Strict Sandboxing**: Execution of agent-synthesized patches occurs in-memory with path traversal protection forbidding checkpoints outside permitted directories.
-- **Zero Checkpoint Exfiltration**: WeightForge operates locally; no checkpoints or raw parameter buffers are transmitted off-premises.
-- **Cryptographic Baseline Audits**: The SHA-256 digest of original models is strictly guarded against silent overwriting.
+Enter the terminal token in the workbench connection form. It is verified and stored for the browser tab's session; Disconnect clears credentials and cached queries. Port 5280 avoids another local project on 5173. Change it with `WEIGHTFORGE_UI_PORT`.
 
----
+The CLI binds to loopback by default; other bind addresses require `--allow-remote`. Request bodies have a default 2 MiB cap, with smaller per-path limits configurable in settings. Domain failures carry `{detail, code, request_id}` and `X-Request-ID`. See [the input-surface inventory](docs/security/surfaces.md) for implemented protections and remaining work.
 
-*WeightForge — Experimental Rigor in Weight-Space Programming.*
+## Use the current API
+
+Interactive reference: `http://127.0.0.1:8000/docs` (Authorize with the startup token). All `/api/v1` routes require bearer authentication; `/health` is public.
+
+| Endpoint | Current purpose |
+|---|---|
+| `GET /api/v1/system/resources` | Actual process RAM and Torch device/VRAM telemetry |
+| `POST /api/v1/models/inspect` | Register/enumerate a checkpoint and return its model ID and parameter table |
+| `POST /api/v1/models/inspect/tensor` | Inspect a registered parameter's actual tensor statistics |
+| `POST /api/v1/transforms/apply` | Apply an in-memory edit |
+| `POST /api/v1/transforms/rollback` | Restore the original parameter baseline; stored-copy hash only |
+| `POST /api/v1/activations/trace` | Explicit toy module-output measurements only |
+| `POST /api/v1/activations/intervene` | Toy ablation, equal-length donor replacement or scalar multiplication (`steer` is the legacy name; this is not directional steering) |
+| `POST /api/v1/agent/session` / `agent/tool_call` | Manual budgeted tool dispatch |
+| `GET /api/v1/experiments/{session_id}/lineage` | Flat session log; older logs may contain retired synthetic results |
+| `GET /api/v1/catalog/entries` / `entries/{id}` | Unverified historical metadata; `total` is the returned page count |
+| `POST /api/v1/benchmarks/run`, `models/export`, `catalog/register` | Unavailable; return 501 |
+
+For checkpoint inspection, POST `{"checkpoint_path":"your-model.safetensors"}`, then use the returned `model_id` and a returned parameter name for tensor inspection and edits. There is no automatic bridge from these tensors to the toy lab.
+
+For a toy trace, POST `{"model_id":"toy","prompt":"hello world","target_layers":["layers.0"]}`. The toy uses seed 0, vocabulary size 1000, four residual MLP blocks and hash/whitespace encoding. Prompts are bounded to 4096 characters and 256 tokens, traces to 16 requested modules; unknown modules return 404. Donor/base token counts must match. The reserved `toy` ID cannot be used for checkpoint/tensor registration.
+
+## Tests and contracts
+
+```powershell
+.venv\Scripts\python -m pytest                       # T1: offline deterministic correctness
+.venv\Scripts\python -m pytest -m empirical          # T2: measured tiny-model latency, not a research acceptance gate
+.venv\Scripts\python -m scripts.empirical_summary    # table against declared bands
+.venv\Scripts\python -m ruff check backend tests scripts
+.venv\Scripts\python -m ruff format --check backend tests scripts
+.venv\Scripts\python -m mypy                         # strict core checks
+.venv\Scripts\python -m scripts.check_contracts
+npm --prefix frontend run build
+npm --prefix frontend run test:tooling
+npm --prefix frontend exec -- playwright install chromium  # once for browser tests
+npm --prefix frontend run test:e2e
+```
+
+After any API change, regenerate and review both contracts:
+
+```powershell
+.venv\Scripts\weightforge openapi
+npm --prefix frontend run gen:api
+```
+
+T1 gates correctness. T2 records empirical observations, environment and seeds; missing bands are unassessed, and declared band violations are reported separately. The current latency demonstration does not evaluate pretrained-model capability. CI, audit commands and hosted evidence are documented in [docs/ci.md](docs/ci.md).
+
+## Research direction and documentation
+
+The project is motivated by [Weight-Space Programming](https://rikiyat.github.io/blog/weight-space-programming/). The planned sequence is one live model runtime, trustworthy persistent edits, real dataset evaluation, reproducible catalog artifacts, then supervised agents. Successes and negative results must both be recorded. The roadmap distinguishes exact weights (R1), exact outputs in the same environment (R2), numerical equivalence (R3) and statistical evaluation equivalence (R4); these are design requirements, not current platform-wide guarantees.
+
+The original generated `ARCHITECTURE.json`, `CONTRACTS.json` and `BUILD_REPORT.json` are archived in [docs/generated/](docs/generated/). They are historical output and contradict the current system. Use the roadmap status block, architecture change log and generated OpenAPI as the current references.

@@ -8,9 +8,9 @@ Read this first if you're an agent (or a developer) picking up WeightForge. It t
 |---|---|---|
 | [ROADMAP.md](ROADMAP.md) | **The plan, and where we are.** 10 phases of slices, each with scope and "Done when" criteria. Ticked slices are complete. The **"Where we are"** block at the top names the next slice. | What to do next, and how to know it's done |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | **The audit of the generated code**, plus a **"Changes since the audit"** log of every completed slice. Body sections describe the code *as generated*; the log says what has changed since. | What actually works, what's fake, and why decisions were made |
-| [README.md](README.md) | User-facing. The setup, running and testing sections are accurate. The feature sections describe the *target* design (fully rewritten in Slice 0.6). | Install and run commands only |
+| [README.md](README.md) | User-facing. Current capabilities, limitations, setup and verification commands; rewritten to describe reality in 0.6. | Current features/limits and install/run commands |
 | `AGENTS.md` (this file) | How to work in this repo | Conventions, commands, gotchas |
-| `docs/generated/` (from Slice 0.6), and until then the root-level `ARCHITECTURE.json`, `CONTRACTS.json`, `BUILD_REPORT.json` | Original output of the code generator | **Nothing.** Historical only; they contradict the code. |
+| `docs/generated/` (`ARCHITECTURE.json`, `CONTRACTS.json`, `BUILD_REPORT.json`) | Original output of the code generator | **Nothing.** Historical only; they contradict the code. |
 
 **Source of truth for status: the ROADMAP "Where we are" block and its ticks.** Update both at the end of every slice.
 
@@ -23,11 +23,11 @@ npm install --prefix frontend
 
 .venv\Scripts\weightforge dev             # API :8000 (auto-reload) + UI http://127.0.0.1:5280
 .venv\Scripts\weightforge serve           # API only
-.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 238 passed, 1 skipped
+.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 255 passed, 1 skipped
 .venv\Scripts\python -m pytest -m empirical   # T2 demonstrations -> reports/empirical/*.json
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
-npm --prefix frontend run test:e2e       # 3 real-API browser tests; install Chromium once with Playwright
+npm --prefix frontend run test:e2e       # 6 real-API browser tests; install Chromium once with Playwright
 npm --prefix frontend run test:tooling   # generator dependency compatibility and stale-type rejection
 .venv\Scripts\python -m ruff check backend tests scripts
 .venv\Scripts\python -m ruff format --check backend tests scripts
@@ -57,7 +57,7 @@ Hard rules from the roadmap:
 - **T1 tests gate merges and must be deterministic** (toy or tiny models, no network). Pretrained-model behaviour is **T2**: it's recorded, never asserted as a hard gate.
 - **Exact status codes in tests.** Never `in (400, 404, 422)`.
 
-## 4. Codebase conventions (as of Slice 0.3)
+## 4. Codebase conventions (after Phase 0)
 
 **Backend** (`backend/src/`; the import package is still `backend.src`, renamed to `weightforge` at the start of Phase 1)
 - **Configuration:** only via `backend.src.config.get_settings()` (`WEIGHTFORGE_*` env vars or `.env`). No `os.environ` anywhere else.
@@ -66,6 +66,7 @@ Hard rules from the roadmap:
 - **Service objects:** define accessors as `@singleton def get_x() -> X: return X()` (`backend.src.core.singletons`). Never use module-level globals. `reset_singletons()` rebuilds everything, and tests rely on it.
 - **Database:** `get_engine()`, `new_session()` and `init_db()` from `orchestrator/db_models.py`. Engines are lazy, and SQLite uses `NullPool`. Never create engines at import time.
 - **Auth:** every router uses `Depends(require_token)` from `core/auth.py`. Tokens are generated in `data_dir/auth-token` unless explicitly configured. Never add a default secret. Domain failures come from `core/errors.py`; one handler maps them to HTTP. Unexpected bugs remain 500.
+- **501 errors:** import the domain `NotImplemented` as `FeatureUnavailable` before raising it. Ruff otherwise mistakes that name for the built-in sentinel and rewrites the raise to `NotImplementedError` (which becomes 500). Keep unavailable-capability regression tests.
 - **Taxonomy rule (decided in 0.2):** a sparse edit is DIRECT_WSP if it touches ≤5% of elements, with a minimum of one, so a single-coordinate edit is always direct. See `manifest_validator.categorize_transformation`.
 
 **Tests** (`tests/t1`, `tests/t2`, `tests/conftest.py`)
@@ -80,21 +81,19 @@ Hard rules from the roadmap:
 - Tabs are routes in `App.tsx` (`/explorer`, `/activations`, `/transforms`, `/agent`, `/benchmarks`, `/catalog`).
 - Strict TypeScript, with no unused locals or parameters. Use `import type` for types (`verbatimModuleSyntax`).
 
-## 5. What is still fake or placeholder (don't build on it)
+## 5. Unavailable or limited (do not build on these as working features)
 
-Until the listed slice lands, these exist only as scaffolding:
-
-| Thing | Reality | Fixed in |
+| Capability | Current behavior | Implemented in |
 |---|---|---|
-| Activation tracing and interventions | Run on a **random `SimpleTransformerStub`**, conjured for any `model_id`, with a hash "tokenizer" | 0.6 (fails honestly), 1.1–1.5 |
-| Benchmarks | Score = a formula over weight statistics, plus a bonus for patch size. No dataset. | 0.6 (501), 3.x |
-| GGUF/Ollama export | Not loadable by any real tool | 0.6 (501), 8.x |
-| "Agent" | No LLM. A budgeted tool-dispatch endpoint. | 6.x |
-| Rollback | Restores the *original baseline* (wiping stacked patches), and its verification can't fail | 2.1 |
-| UI model | Hardcoded `wf-sample-model` and fake layers, so default tabs 404 | 1.3 |
-| Catalog "Register" button | Sends a `step_id`, so registration always fails | 4.2 |
+| Real-model tracing/interventions | Unknown inference IDs 404; known non-toy modules 501. Only the explicit, bounded `toy` MLP demo runs; outputs are labeled `toy_demo`. | 1.1–1.5 |
+| Benchmarks | 501 at service and API/tool boundaries; synthetic scoring and controls deleted | 3.x |
+| GGUF/Ollama export | 501; placeholder writers and fake parity results deleted | 8.x |
+| Agent | Manual JSON tool dispatcher, no LLM. Budget side effects/races remain open. | 6.x |
+| Rollback | Original baseline restore, not stacked undo. Response `verification_scope=stored_baseline_only`; no independent live-state check. | 2.1 |
+| UI model loading | Empty checkpoint state; the fake model/layer list is gone. Real loading/module-vs-parameter wiring remains open. | 1.3 |
+| Catalog | New registration 501; stored metadata is `legacy_unverified`, with no replay guarantee | 3.x–4.x |
 
-Full details are in ARCHITECTURE.md §3–§6.
+Original audit details remain in ARCHITECTURE.md; the changes log records these 0.6 boundaries.
 
 ## 6. Environment gotchas (already hit, don't rediscover them)
 

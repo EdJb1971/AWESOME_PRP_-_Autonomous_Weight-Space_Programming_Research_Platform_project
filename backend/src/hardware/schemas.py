@@ -16,15 +16,8 @@ class ExportSpec(BaseModel):
     parity_tolerance: float = Field(1e-3, description="Maximum acceptable absolute numerical delta")
 
 
-class ExportResult(BaseModel):
-    export_path: str = Field(..., description="Filesystem destination of exported model")
-    format: str = Field(..., description="Exported format")
-    max_absolute_delta: float = Field(..., description="Maximum absolute difference across tensors")
-    verified: bool = Field(..., description="Whether parity check satisfied tolerance threshold")
-
-
 class LayerInfo(BaseModel):
-    name: str = Field(..., description="Parameter tensor or layer name")
+    name: str = Field(..., description="Checkpoint parameter tensor name, not an inference module path")
     shape: list[int] = Field(..., description="Tensor dimension sizes")
     dtype: str = Field(..., description="Data type as string")
     device: str = Field(..., description="Host or accelerator device location")
@@ -34,7 +27,9 @@ class LayerInfo(BaseModel):
 class ModelArchitectureManifest(BaseModel):
     model_id: str = Field(..., description="Unique identifier for the inspected model")
     total_parameters: int = Field(..., description="Aggregate scalar parameter count across all layers")
-    layers: list[LayerInfo] = Field(default_factory=list, description="Manifest of enumerated layers")
+    layers: list[LayerInfo] = Field(
+        default_factory=list, description="Enumerated checkpoint parameters; not a module tree"
+    )
 
 
 class InspectModelRequest(BaseModel):
@@ -56,4 +51,6 @@ class TensorSpectralSummary(BaseModel):
     l2_norm: float = Field(..., description="Frobenius / L2 norm of parameter values")
     outlier_ratio: float = Field(0.0, description="Fraction of values exceeding 3 standard deviations")
     singular_values: list[float] = Field(default_factory=list, description="Dominant singular values")
-    compact_summary_tokens: str = Field(..., description="Token-bounded ASCII/numerical summary for LLMs")
+    compact_summary_tokens: str = Field(
+        ..., description="Character-capped numeric text summary; token count is estimated"
+    )

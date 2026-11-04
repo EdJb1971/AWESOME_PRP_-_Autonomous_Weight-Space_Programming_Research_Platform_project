@@ -8,15 +8,15 @@
 
 ## Where we are
 
-> **Last updated:** 2026-11-04 · **Phase:** 0 (Foundation → M1 "It runs")
+> **Last updated:** 2026-11-04 · **Phase:** 1 (M1 foundation reached; starting one true model)
 >
-> **Done:** 0.1 Packaging & config · 0.2 Honest test harness · 0.3 Frontend scaffold & typed client · 0.4 Cross-cutting API hygiene · 0.5 CI pipeline
+> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries
 >
-> **Next:** **0.6 Stop the lies.** Remove fabricated benchmark/export results and the implicit stub fallback, then rewrite the feature documentation to describe reality. The verified CI implementation is on `slice-0.5-ci`; merging it activates its default-branch nightly schedule. M1 is reached after 0.6.
+> **Next:** **1.1 ModelRuntime.** Begin with the planned mechanical `backend.src` → `weightforge` package rename, then load real models/tokenizers under the runtime and adapter trust boundaries.
 >
-> **State of the build:** local T1 238 passed / 1 skipped; hosted Windows 239 passed and Linux 235 passed / 4 platform skips. Hosted correctness, browser/build/contracts, dependency audits and the empirical preview are green. The verified correctness run took about 2m26s. See [CI evidence and rollout notes](docs/ci.md). Simulated features are still live until 0.6: see [AGENTS.md §5](AGENTS.md).
+> **State of the build:** local T1 255 passed / 1 skipped; 6 real-API browser tests; strict core typing, full Python lint/format, frontend build, generated contracts and tooling checks. Synthetic benchmark/export implementations are deleted, unknown-model inference fails, the explicit toy demo is labeled, and legacy catalog entries are unverified. Hosted verification: [correctness run](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41795646287). M1 is reached on the slice branch; main remains unchanged and the nightly schedule activates after merge.
 >
-> Update this block at the end of every slice. Conventions and gotchas for whoever picks this up: [AGENTS.md](AGENTS.md).
+> Update this block at the end of every slice. Conventions and gotchas: [AGENTS.md](AGENTS.md).
 
 ---
 
@@ -201,7 +201,9 @@ Goal: a clean checkout installs, runs and tests in one command each, and every e
   - **Nightly workflow:** the T2 empirical suite (self-hosted or GPU runner, with cached models). It publishes `reports/empirical/` and auto-opens an issue when a measurement leaves its tolerance band.
 - **Done when:** every PR gets a green or red signal in under 10 minutes, and the nightly report renders as a table showing each measurement against its band.
 
-### - [ ] 0.6 Stop the lies (S)
+### - [x] 0.6 Stop the lies (S) ✅ 2026-11-04
+- **As built:** benchmark and GGUF/Ollama service boundaries return 501 with no synthetic score/control code or placeholder writers left. Catalog registration also returns 501 so historical synthetic scores cannot authorize new artifacts; read-only records carry `legacy_unverified`. Unknown inference IDs 404 without allocating networks; known non-toy modules 501. The reserved `toy` ID loads a seeded CPU residual MLP explicitly, with labeled measured outputs, bounded prompts/modules/scales, preserved RNG and strict donor alignment. The UI removes its invented model/layers and benchmark score screen, offers an opt-in toy lab, labels manual dispatch/legacy catalog and explains rollback limits. Rollback responses disclose stored-copy-only verification rather than claiming a live-state guarantee. Schema-error handling safely returns 422 for non-finite inputs without echoing rejected values. The README is rewritten around current reality and original generated JSON is archived under `docs/generated/`.
+- **Verified 0.6:** local T1, six browser tests, two generator tests, T2 reporting, lint/format, strict core typing, build/contracts and [hosted correctness](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41795646287). The review artifact is the pushed `slice-0.6-honest-api` branch; no PR or main-branch merge was requested.
 - **Scope**
   - Make the simulated features fail honestly: the GGUF/Ollama exporters return `501 Not Implemented` until Phase 8.
   - The benchmark endpoint returns `501` until Phase 3. The stub-model fallback is removed, so tracing an unknown `model_id` returns 404. The stub can still be loaded explicitly as `model_id="toy"`.

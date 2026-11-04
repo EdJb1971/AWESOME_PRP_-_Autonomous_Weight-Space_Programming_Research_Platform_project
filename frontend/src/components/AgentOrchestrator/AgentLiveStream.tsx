@@ -15,12 +15,13 @@ export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
   onSessionCreated,
   onStepLogged,
 }) => {
+  const [sessionModelId, setSessionModelId] = useState(modelId);
   const [hypothesis, setHypothesis] = useState(
-    "Sparse intervention on intermediate attention weights amplifies target entity recall without cross-domain regression."
+    "Inspect tensor statistics and record an experimental in-memory edit."
   );
   const [toolName, setToolName] = useState<ToolName>("inspect_tensor");
   const [toolArgsRaw, setToolArgsRaw] = useState<string>(
-    JSON.stringify({ model_id: modelId || "model-sample", tensor_name: "layer1.weight", max_singular_values: 4 }, null, 2)
+    JSON.stringify({}, null, 2)
   );
 
   const [transcripts, setTranscripts] = useState<ToolCallResponse[]>([]);
@@ -30,12 +31,13 @@ export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const handleStartSession = async () => {
+    if (!sessionModelId.trim()) { setError("Enter a model ID from checkpoint inspection, or toy for the explicit demo."); return; }
     setLoading(true);
     setError(null);
     try {
       const res = await apiClient.createAgentSession({
         hypothesis,
-        model_id: modelId || "wf-active-model",
+        model_id: sessionModelId.trim(),
         max_tool_calls: 15,
         max_token_budget: 16000,
       });
@@ -81,7 +83,7 @@ export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
         <div className="flex items-center gap-2">
           <Terminal className="w-5 h-5 text-indigo-400" />
           <h3 className="font-semibold text-slate-100 text-sm tracking-wide">
-            Autonomous Reasoning Agent Protocol
+            Manual tool dispatcher (no LLM)
           </h3>
         </div>
         {toolCallsRemaining !== null && (
@@ -90,7 +92,7 @@ export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
               Calls: {toolCallsRemaining} left
             </span>
             <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-400">
-              Tokens: {tokensConsumed}
+              Est. tokens: {tokensConsumed}
             </span>
           </div>
         )}
@@ -98,6 +100,7 @@ export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
 
       {!activeSessionId ? (
         <div className="p-4 bg-slate-950 rounded-lg border border-slate-800 mb-3">
+          <label className="block text-xs mb-2">Session model ID<input aria-label="Session model ID" value={sessionModelId} onChange={(event) => setSessionModelId(event.target.value)} placeholder="Registered model ID, or toy" className="block w-full bg-slate-900 p-2 mt-1 rounded" /></label>
           <label className="text-[11px] font-medium text-slate-400 block mb-1">
             Guiding Scientific Hypothesis
           </label>
@@ -162,7 +165,7 @@ export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
 
       <div className="flex-1 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
         <span className="text-[10px] text-slate-500 font-mono uppercase tracking-wider block">
-          Live Agent Tool Execution Stream
+          Manual tool call history
         </span>
         {transcripts.length === 0 ? (
           <div className="text-xs text-slate-600 p-6 text-center">

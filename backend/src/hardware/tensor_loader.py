@@ -6,7 +6,7 @@ import torch
 from safetensors import safe_open
 
 from backend.src.config import get_settings
-from backend.src.core.errors import NotFound
+from backend.src.core.errors import Invalid, NotFound
 from backend.src.core.paths import safe_path
 from backend.src.core.singletons import singleton
 from backend.src.hardware.schemas import LayerInfo, ModelArchitectureManifest
@@ -30,6 +30,8 @@ class TensorLoader:
         self._active_overrides: dict[str, dict[str, torch.Tensor]] = {}
 
     def register_model_checkpoint(self, model_id: str, checkpoint_path: str) -> ModelArchitectureManifest:
+        if model_id == "toy":
+            raise Invalid("The model ID toy is reserved for the explicit activation demo.")
         valid_path = validate_checkpoint_path(checkpoint_path)
 
         tensor_locations: dict[str, Path] = {}
@@ -99,6 +101,8 @@ class TensorLoader:
 
     def register_in_memory_model(self, model_id: str, state_dict: dict[str, torch.Tensor]) -> ModelArchitectureManifest:
         """Allows registering in-memory tensor state directly."""
+        if model_id == "toy":
+            raise Invalid("The model ID toy is reserved for the explicit activation demo.")
         layers: list[LayerInfo] = []
         total_params = 0
         self._registered_models[model_id] = {}

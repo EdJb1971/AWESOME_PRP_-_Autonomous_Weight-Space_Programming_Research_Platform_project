@@ -1,6 +1,6 @@
 import hashlib
 import uuid
-from typing import Any
+from typing import Annotated, Any, Literal
 
 import torch
 from pydantic import BaseModel, Field
@@ -8,6 +8,7 @@ from torch import nn
 
 from backend.src.activations.hook_manager import get_hook_manager
 from backend.src.core.errors import Invalid, NotFound
+from backend.src.core.errors import NotImplemented as FeatureUnavailable
 from backend.src.core.singletons import singleton
 from backend.src.hardware.memory_guard import get_memory_guard
 
@@ -16,10 +17,14 @@ class LayerActivationStats(BaseModel):
     mean: float = Field(..., description="Mean activation value")
     std: float = Field(..., description="Standard deviation of activations")
     l2_norm: float = Field(..., description="L2 Frobenius norm of activation tensor")
-    sample_vector: list[float] = Field(default_factory=list, description="Representative sample vector")
+    sample_vector: list[float] = Field(
+        default_factory=list, description="First up to eight flattened toy activation values, rounded to four decimals"
+    )
 
 
 class TraceResult(BaseModel):
+    execution_kind: Literal["toy_demo"] = "toy_demo"
+    model_id: Literal["toy"] = "toy"
     trace_id: str = Field(..., description="Unique tracing execution identifier")
     tokens: list[str] = Field(..., description="Token sequence passed to the model")
     activations: dict[str, LayerActivationStats] = Field(
@@ -28,13 +33,19 @@ class TraceResult(BaseModel):
 
 
 class TraceRequest(BaseModel):
-    model_id: str = Field(..., description="Registered model identifier")
-    prompt: str = Field(..., description="Input evaluation prompt")
-    target_layers: list[str] = Field(..., description="List of target layer names to trace")
+    model_id: str = Field(
+        ..., max_length=128, description="Inference model ID; only the explicit toy demo is available"
+    )
+    prompt: str = Field(
+        ..., max_length=4096, description="Toy demo input; whitespace/hash encoding, not a real tokenizer"
+    )
+    target_layers: list[Annotated[str, Field(max_length=128)]] = Field(
+        ..., max_length=16, description="Toy module names (block outputs, not residual stream)"
+    )
 
 
 class ModelRegistry:
-    """Thread-safe registry for PyTorch modules available for inference and tracing."""
+    """In-process module registry; real-model integration ships in Phase 1."""
 
     def __init__(self):
         self._models: dict[str, nn.Module] = {}
@@ -51,6 +62,24 @@ class ModelRegistry:
     def get_tokenizer(self, model_id: str) -> Any | None:
         return self._tokenizers.get(model_id)
 
+    def require_demo_model(self, model_id: str) -> nn.Module:
+        if model_id != "toy":
+            if self.get_model(model_id) is None:
+                raise NotFound(
+                    f"Model '{model_id}' is not registered for inference. Only the explicit 'toy' demo is available."
+                )
+            raise FeatureUnavailable("Real-model inference and tokenization are unavailable until Phase 1.")
+        model = self.get_model("toy")
+        if model is None:
+            # Preserve the caller's CPU RNG and avoid seeding/initializing CUDA.
+            with torch.random.fork_rng(devices=[]), torch.device("cpu"):
+                torch.random.default_generator.manual_seed(0)
+                model = ToyResidualMLP().eval()
+            self.register_model("toy", model)
+        if not isinstance(model, ToyResidualMLP):
+            raise Invalid("The reserved 'toy' ID must refer to the toy residual MLP.")
+        return model
+
 
 @singleton
 def get_model_registry() -> ModelRegistry:
@@ -65,8 +94,8 @@ def _get_model_device(model: nn.Module) -> torch.device:
         return torch.device("cpu")
 
 
-class SimpleTransformerStub(nn.Module):
-    """Reference transformer backbone for residual stream hooking and causal intervention."""
+class ToyResidualMLP(nn.Module):
+    """Seeded demonstration network with residual MLP blocks and no attention or training."""
 
     def __init__(self, vocab_size: int = 1000, hidden_dim: int = 64, num_layers: int = 4):
         super().__init__()
@@ -93,12 +122,14 @@ class SimpleTransformerStub(nn.Module):
         return logits
 
 
-def tokenize_prompt(prompt: str) -> list[str]:
+def tokenize_toy_prompt(prompt: str) -> list[str]:
     tokens = prompt.strip().split()
     return tokens if tokens else ["<pad>"]
 
 
-def encode_tokens_to_tensor(tokens: list[str], vocab_size: int = 1000) -> torch.Tensor:
+def encode_toy_tokens(tokens: list[str], vocab_size: int = 1000) -> torch.Tensor:
+    if len(tokens) > 256:
+        raise Invalid("The toy demo accepts at most 256 whitespace tokens.")
     ids = []
     for token in tokens:
         h = int(hashlib.sha256(token.encode("utf-8")).hexdigest(), 16)
@@ -107,32 +138,26 @@ def encode_tokens_to_tensor(tokens: list[str], vocab_size: int = 1000) -> torch.
 
 
 class ResidualStreamTracer:
-    """Executes forward passes with attached hooks to record residual stream states without execution corruption."""
+    """Measures explicit toy module outputs; real residual-stream tracing ships in Phase 1."""
 
     def __init__(self):
         self.hook_manager = get_hook_manager()
         self.registry = get_model_registry()
         self.memory_guard = get_memory_guard()
 
-    def _get_or_create_model(self, model_id: str) -> nn.Module:
-        model = self.registry.get_model(model_id)
-        if model is None:
-            model = SimpleTransformerStub()
-            model.eval()
-            self.registry.register_model(model_id, model)
-        return model
-
     async def trace_residual_stream(self, model_id: str, prompt: str, layers: list[str]) -> TraceResult:
+        # Tool dispatch also calls this service directly; it must not bypass caps.
+        TraceRequest(model_id=model_id, prompt=prompt, target_layers=layers)
         if not prompt or not prompt.strip():
             raise Invalid("Prompt cannot be empty")
         if not layers:
             raise Invalid("target_layers list cannot be empty")
 
-        model = self._get_or_create_model(model_id)
+        model = self.registry.require_demo_model(model_id)
         session_id = f"trace-{uuid.uuid4().hex}"
-        tokens = tokenize_prompt(prompt)
+        tokens = tokenize_toy_prompt(prompt)
         device = _get_model_device(model)
-        input_tensor = encode_tokens_to_tensor(tokens).to(device)
+        input_tensor = encode_toy_tokens(tokens).to(device)
 
         try:
             for layer in layers:

@@ -1,5 +1,6 @@
 import uuid
 from enum import Enum
+from typing import Literal
 
 import torch
 from pydantic import BaseModel, Field, model_validator
@@ -64,10 +65,16 @@ class PatchApplicationResult(BaseModel):
 
 
 class VerificationReport(BaseModel):
-    success: bool = Field(..., description="True if restored tensor matches baseline SHA-256 bitwise")
+    verification_scope: Literal["stored_baseline_only"] = "stored_baseline_only"
+    restores_original_baseline: Literal[True] = True
+    success: bool = Field(
+        ..., description="Baseline write completed; live-state verification is not implemented until 2.1"
+    )
     model_id: str = Field(..., description="Model identifier")
-    verified_hash: str = Field(..., description="SHA-256 hash verified post-rollback")
-    restored_at: str = Field(..., description="ISO timestamp of rollback verification")
+    verified_hash: str = Field(
+        ..., description="Legacy field: hash of the stored baseline copy, not a live-state verification"
+    )
+    restored_at: str = Field(..., description="ISO timestamp of baseline restoration")
 
 
 DIRECT_WSP_MAX_FRACTION = 0.05

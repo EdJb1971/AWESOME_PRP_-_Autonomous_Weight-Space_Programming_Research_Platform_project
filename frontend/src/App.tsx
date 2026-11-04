@@ -1,35 +1,26 @@
 import React, { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Navigate, NavLink, Route, Routes, useNavigate } from "react-router";
+import { Navigate, NavLink, Route, Routes } from "react-router";
 import { apiClient, AUTH_REQUIRED_EVENT, getAuthToken, setAuthToken, type LayerInfo } from "./api/client";
 import { TokenPrompt } from "./components/TokenPrompt";
 import { ArchitectureTree } from "./components/ModelExplorer/ArchitectureTree";
 import { TensorInspector } from "./components/ModelExplorer/TensorInspector";
-import { ActivationViewer } from "./components/CausalIntervention/ActivationViewer";
+import { ActivationViewer } from "./components/CausalIntervention/ToyActivationViewer";
 import { PatchComposer } from "./components/WeightTransforms/PatchComposer";
 import { AgentLiveStream } from "./components/AgentOrchestrator/AgentLiveStream";
 import { LineageGraph } from "./components/AgentOrchestrator/LineageGraph";
-import { EvaluationMatrix } from "./components/Benchmarks/EvaluationMatrix";
+import { EvaluationMatrix } from "./components/Benchmarks/UnavailableBenchmarks";
 import { CatalogBrowser } from "./components/Catalog/CatalogBrowser";
 import { Layers, Activity, Sliders, Terminal, ShieldCheck, Database, Cpu, HardDrive, AlertTriangle, Zap } from "lucide-react";
 
 const TABS = [
   { path: "/explorer", label: "Model Explorer", icon: Layers },
-  { path: "/activations", label: "Causal Hooking", icon: Activity },
+  { path: "/activations", label: "Toy Activations", icon: Activity },
   { path: "/transforms", label: "Weight Transforms", icon: Sliders },
-  { path: "/agent", label: "Agent Protocol", icon: Terminal },
+  { path: "/agent", label: "Manual Tools", icon: Terminal },
   { path: "/benchmarks", label: "Benchmarks", icon: ShieldCheck },
   { path: "/catalog", label: "Catalog", icon: Database },
 ] as const;
-
-// Placeholder model until Slice 1.3 adds a real model-loading panel.
-const PLACEHOLDER_LAYERS: LayerInfo[] = [
-  { name: "layers.0.weight", shape: [64, 64], dtype: "float32", device: "cpu", numel: 4096 },
-  { name: "layers.0.bias", shape: [64], dtype: "float32", device: "cpu", numel: 64 },
-  { name: "layers.1.weight", shape: [64, 64], dtype: "float32", device: "cpu", numel: 4096 },
-  { name: "layers.1.bias", shape: [64], dtype: "float32", device: "cpu", numel: 64 },
-  { name: "head.weight", shape: [1000, 64], dtype: "float32", device: "cpu", numel: 64000 },
-];
 
 export const App: React.FC = () => {
   const queryClient = useQueryClient();
@@ -56,12 +47,11 @@ export const App: React.FC = () => {
 
 const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => {
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
-  const [modelId] = useState<string>("wf-sample-model");
-  const [layers] = useState<LayerInfo[]>(PLACEHOLDER_LAYERS);
+  const [modelId] = useState<string>("");
+  const [layers] = useState<LayerInfo[]>([]);
   const totalParams = layers.reduce((sum, l) => sum + l.numel, 0);
-  const [selectedLayer, setSelectedLayer] = useState<string | null>("layers.0.weight");
-  const [activePatchId, setActivePatchId] = useState<string | null>(null);
+  const [selectedLayer, setSelectedLayer] = useState<string | null>(null);
+  const [, setActivePatchId] = useState<string | null>(null);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
 
   const telemetry = useQuery({
@@ -69,20 +59,6 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
     queryFn: apiClient.getSystemResources,
     refetchInterval: 5000,
   });
-
-  const handleRegisterToCatalog = async (patchId: string, sessionId: string) => {
-    try {
-      await apiClient.registerCatalogEntry({
-        patch_id: patchId,
-        session_id: sessionId,
-        hypothesis: "Transformation artifact validated in session",
-      });
-      await queryClient.invalidateQueries({ queryKey: ["catalog"] });
-      navigate("/catalog");
-    } catch (err) {
-      console.error("Catalog registration error:", err);
-    }
-  };
 
   return (
     <div className="flex flex-col h-screen bg-slate-950 text-slate-100 font-sans selection:bg-indigo-500 selection:text-white">
@@ -144,6 +120,7 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
         </div>
       </header>
 
+      <div role="status" className="bg-amber-950/40 border-b border-amber-900 px-4 py-2 text-xs text-amber-200">Foundation build: no checkpoint selected. Checkpoint inspection is available through the API; the model-loading workbench ships in Phase 1.</div>
       <main className="flex-1 p-4 overflow-hidden">
         <Routes>
           <Route path="/" element={<Navigate to="/explorer" replace />} />
@@ -162,7 +139,7 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
               </div>
             }
           />
-          <Route path="/activations" element={<ActivationViewer modelId={modelId} selectedLayer={selectedLayer} />} />
+          <Route path="/activations" element={<ActivationViewer />} />
           <Route
             path="/transforms"
             element={<PatchComposer modelId={modelId} selectedLayer={selectedLayer} onPatchApplied={setActivePatchId} />}
@@ -177,12 +154,12 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
                   onSessionCreated={setActiveSessionId}
                   onStepLogged={() => queryClient.invalidateQueries({ queryKey: ["lineage", activeSessionId] })}
                 />
-                <LineageGraph sessionId={activeSessionId} onRegisterToCatalog={handleRegisterToCatalog} />
+                <LineageGraph sessionId={activeSessionId} />
               </div>
             }
           />
-          <Route path="/benchmarks" element={<EvaluationMatrix modelId={modelId} activePatchId={activePatchId} />} />
-          <Route path="/catalog" element={<CatalogBrowser />} />
+          <Route path="/benchmarks" element={<EvaluationMatrix />} />
+          <Route path="/catalog" element={<div className="h-full flex flex-col gap-3"><p role="note" className="text-sm text-amber-200">Legacy catalog metadata is unverified and cannot be replayed. Registration is unavailable until real evaluation and artifacts ship in Phases 3–4.</p><CatalogBrowser /></div>} />
           <Route path="*" element={<Navigate to="/explorer" replace />} />
         </Routes>
       </main>

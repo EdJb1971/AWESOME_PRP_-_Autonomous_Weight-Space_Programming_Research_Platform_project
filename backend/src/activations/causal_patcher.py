@@ -4,15 +4,13 @@ from typing import Literal
 import torch
 import torch.nn.functional as F
 from pydantic import BaseModel, Field
-from torch import nn
 
 from backend.src.activations.hook_manager import get_hook_manager
 from backend.src.activations.tracer import (
-    SimpleTransformerStub,
     _get_model_device,
-    encode_tokens_to_tensor,
+    encode_toy_tokens,
     get_model_registry,
-    tokenize_prompt,
+    tokenize_toy_prompt,
 )
 from backend.src.core.errors import Invalid, NotFound
 from backend.src.core.singletons import singleton
@@ -20,37 +18,45 @@ from backend.src.hardware.memory_guard import get_memory_guard
 
 
 class CausalInterventionSpec(BaseModel):
-    model_id: str = Field(..., description="Model identifier")
-    base_prompt: str = Field(..., description="Base context input")
-    source_prompt: str | None = Field(None, description="Source donor prompt for patch operations")
-    target_layer: str = Field(..., description="Layer name to intervene upon")
+    model_id: str = Field(
+        ..., max_length=128, description="Inference model ID; only the explicit toy demo is available"
+    )
+    base_prompt: str = Field(..., max_length=4096, description="Toy base prompt; whitespace/hash encoding")
+    source_prompt: str | None = Field(
+        None, max_length=4096, description="Toy donor prompt; requires equal token counts"
+    )
+    target_layer: str = Field(..., max_length=128, description="Toy module name to intervene upon")
     intervention_type: Literal["patch", "ablate", "steer"] = Field(..., description="Type of causal intervention")
-    steering_scale: float = Field(1.0, description="Scale multiplier for steer intervention")
+    steering_scale: float = Field(
+        1.0, ge=-10, le=10, allow_inf_nan=False, description="Toy activation multiplier; not directional steering"
+    )
 
 
 class CausalEffectReport(BaseModel):
+    execution_kind: Literal["toy_demo"] = "toy_demo"
+    model_id: Literal["toy"] = "toy"
     intervention_id: str = Field(..., description="Unique intervention identifier")
-    baseline_logits: list[float] = Field(..., description="Baseline top-k logit distribution")
-    intervened_logits: list[float] = Field(..., description="Intervened top-k logit distribution")
-    kl_divergence: float = Field(..., description="Kullback-Leibler divergence between baseline and intervened logits")
-    causal_effect_score: float = Field(..., description="Normalized magnitude of causal shift")
+    baseline_logits: list[float] = Field(
+        ..., description="Toy baseline logits at up to eight baseline top-token indices"
+    )
+    intervened_logits: list[float] = Field(
+        ..., description="Toy intervened logits at the same baseline top-token indices"
+    )
+    kl_divergence: float = Field(
+        ..., description="KL divergence between baseline and intervened last-token probability distributions"
+    )
+    causal_effect_score: float = Field(
+        ..., description="L2 distance between last-token probability vectors in the toy demo"
+    )
 
 
 class CausalInterventionEngine:
-    """Executes causal activation patching, ablation, and directional steering during forward inference."""
+    """Demonstrates toy activation replacement, ablation and scalar multiplication."""
 
     def __init__(self):
         self.hook_manager = get_hook_manager()
         self.registry = get_model_registry()
         self.memory_guard = get_memory_guard()
-
-    def _get_or_create_model(self, model_id: str) -> nn.Module:
-        model = self.registry.get_model(model_id)
-        if model is None:
-            model = SimpleTransformerStub()
-            model.eval()
-            self.registry.register_model(model_id, model)
-        return model
 
     def _compute_kl_divergence(self, p_logits: torch.Tensor, q_logits: torch.Tensor) -> float:
         p_log_probs = F.log_softmax(p_logits, dim=-1)
@@ -65,12 +71,12 @@ class CausalInterventionEngine:
         if not spec.target_layer or not spec.target_layer.strip():
             raise Invalid("target_layer cannot be empty")
 
-        model = self._get_or_create_model(spec.model_id)
+        model = self.registry.require_demo_model(spec.model_id)
         intervention_id = f"intervene-{uuid.uuid4().hex}"
         device = _get_model_device(model)
 
-        base_tokens = tokenize_prompt(spec.base_prompt)
-        base_inputs = encode_tokens_to_tensor(base_tokens).to(device)
+        base_tokens = tokenize_toy_prompt(spec.base_prompt)
+        base_inputs = encode_toy_tokens(base_tokens).to(device)
 
         model.eval()
         with torch.no_grad():
@@ -79,13 +85,17 @@ class CausalInterventionEngine:
 
         source_activation: torch.Tensor | None = None
         if spec.intervention_type == "patch":
-            if not spec.source_prompt:
+            if not spec.source_prompt or not spec.source_prompt.strip():
                 raise Invalid("source_prompt is required when intervention_type is 'patch'")
             donor_session = f"donor-{uuid.uuid4().hex}"
             try:
                 self.hook_manager.register_recording_hook(donor_session, model, spec.target_layer)
-                source_tokens = tokenize_prompt(spec.source_prompt)
-                source_inputs = encode_tokens_to_tensor(source_tokens).to(device)
+                source_tokens = tokenize_toy_prompt(spec.source_prompt)
+                if len(source_tokens) != len(base_tokens):
+                    raise Invalid(
+                        "Toy donor and base prompts must have equal whitespace token counts. Alignment support ships in 1.5."
+                    )
+                source_inputs = encode_toy_tokens(source_tokens).to(device)
                 with torch.no_grad():
                     _ = model(source_inputs)
                 captured = self.hook_manager.get_captured_activations(donor_session)
@@ -104,26 +114,7 @@ class CausalInterventionEngine:
                 src = source_activation.to(target_device)
                 if act.shape == src.shape:
                     return src
-                out = act.clone()
-                if act.ndim == 3 and src.ndim == 3:
-                    min_b = min(act.shape[0], src.shape[0])
-                    min_s = min(act.shape[1], src.shape[1])
-                    min_h = min(act.shape[2], src.shape[2])
-                    out[:min_b, :min_s, :min_h] = src[:min_b, :min_s, :min_h]
-                    return out
-                elif act.ndim == 2 and src.ndim == 2:
-                    min_b = min(act.shape[0], src.shape[0])
-                    min_h = min(act.shape[1], src.shape[1])
-                    out[:min_b, :min_h] = src[:min_b, :min_h]
-                    return out
-                elif act.ndim == 1 and src.ndim == 1:
-                    min_l = min(act.shape[0], src.shape[0])
-                    out[:min_l] = src[:min_l]
-                    return out
-                else:
-                    if src.numel() == act.numel():
-                        return src.reshape(act.shape)
-                    return out
+                raise Invalid("Toy donor activation shape does not match the target.")
             elif spec.intervention_type == "steer":
                 return act * float(spec.steering_scale)
             return act

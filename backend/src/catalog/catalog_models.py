@@ -1,19 +1,14 @@
 import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 from sqlalchemy import JSON, Column, DateTime, Float, String, Text
 
-from backend.src.core.errors import Conflict
 from backend.src.orchestrator.db_models import Base
 
 
-class DuplicateCatalogEntryError(Conflict):
-    """Raised when a patch is already registered in the transformation catalog."""
-
-
 class CatalogEntryRecord(Base):
-    """SQLAlchemy record for verified, regression-tested weight-space transformations."""
+    """Historical catalog metadata; not evidence of a real evaluation or replayable patch."""
 
     __tablename__ = "transformation_catalog"
 
@@ -44,13 +39,8 @@ class CatalogRegistrationRequest(BaseModel):
     )
 
 
-class CatalogRegistrationResponse(BaseModel):
-    catalog_id: str = Field(..., description="Assigned unique catalog identifier")
-    registered_at: str = Field(..., description="ISO timestamp of catalog indexing")
-    status: str = Field("indexed", description="Registration confirmation status")
-
-
 class CatalogEntryItem(BaseModel):
+    verification_status: Literal["legacy_unverified"] = "legacy_unverified"
     catalog_id: str
     patch_name: str
     target_layer: str
@@ -62,11 +52,12 @@ class CatalogEntryItem(BaseModel):
 
 
 class CatalogEntriesResponse(BaseModel):
-    total: int = Field(..., description="Total number of matching catalog entries")
+    total: int = Field(..., description="Number of entries returned in this page; global matching count ships in 4.3")
     entries: list[CatalogEntryItem] = Field(default_factory=list, description="Catalog items")
 
 
 class CatalogRecord(BaseModel):
+    verification_status: Literal["legacy_unverified"] = "legacy_unverified"
     catalog_id: str
     patch_id: str
     session_id: str

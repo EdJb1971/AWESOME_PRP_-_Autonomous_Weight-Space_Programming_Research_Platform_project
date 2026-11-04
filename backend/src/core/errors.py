@@ -1,6 +1,7 @@
 """Domain failures shared by REST and tool callers; unexpected bugs remain 500s."""
 
 from fastapi import Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -53,6 +54,15 @@ class ErrorResponse(BaseModel):
 
 async def domain_error_handler(request: Request, exc: DomainError) -> JSONResponse:
     return error_response(exc, request.scope.get("request_id", ""))
+
+
+async def request_validation_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    # Keep the generated 422 contract (loc/msg/type) without echoing request data.
+    # Echoing a rejected NaN/Infinity value would itself fail JSON serialization.
+    return JSONResponse(
+        status_code=422,
+        content={"detail": [{key: error[key] for key in ("loc", "msg", "type")} for error in exc.errors()]},
+    )
 
 
 def error_response(exc: DomainError, request_id: str) -> JSONResponse:

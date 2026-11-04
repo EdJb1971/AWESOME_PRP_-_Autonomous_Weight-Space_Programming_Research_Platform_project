@@ -1,8 +1,6 @@
 import pytest
-import torch
 from fastapi.testclient import TestClient
 
-from backend.src.benchmarks.control_evaluator import ComparativeControlEvaluator
 from backend.src.benchmarks.leakage_guard import BenchmarkLeakageGuard
 from backend.src.main import app
 from backend.src.orchestrator.lineage_tracker import get_lineage_tracker
@@ -58,13 +56,3 @@ def test_composite_key_leakage_sanitization():
     assert "ground_truth_answer" not in sanitized
     assert "expected_test_output" not in sanitized
     assert sanitized["score"] == 0.88
-
-
-def test_magnitude_matched_noise_regression_detection():
-    evaluator = ComparativeControlEvaluator()
-    base_tensor = torch.zeros(10, 10)
-    delta = torch.ones(10, 10) * 0.01
-    controls = evaluator.evaluate_controls(base_tensor, delta)
-    assert controls.unmodified_baseline > 0.0
-    assert controls.magnitude_matched_noise > 0.0
-    assert controls.random_perturbation > 0.0

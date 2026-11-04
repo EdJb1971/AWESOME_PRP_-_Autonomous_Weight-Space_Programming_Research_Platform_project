@@ -84,6 +84,7 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
 
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col h-full overflow-y-auto custom-scrollbar">
+      <p role="note" className="text-xs text-amber-200 mb-3">Experimental in-memory edits only. Rollback resets the original baseline, including earlier stacked edits; independent live-state verification ships in 2.1.</p>
       <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-3">
         <div className="flex items-center gap-2">
           <Sliders className="w-5 h-5 text-indigo-400" />
@@ -245,7 +246,7 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
       {rollbackReport && (
         <div className="p-3 bg-emerald-950/40 border border-emerald-800 rounded-lg text-xs font-mono text-emerald-300 flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>Bitwise rollback verified! Model tensor matches canonical baseline SHA-256.</span>
+          <span>Stored baseline restored. Live-state verification and stacked undo are not implemented.</span>
         </div>
       )}
     </div>

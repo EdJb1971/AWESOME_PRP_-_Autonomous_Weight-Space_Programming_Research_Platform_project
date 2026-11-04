@@ -3,7 +3,6 @@ import torch
 from fastapi.testclient import TestClient
 from safetensors.torch import save_file
 
-from backend.src.benchmarks.control_evaluator import get_control_evaluator
 from backend.src.benchmarks.leakage_guard import get_leakage_guard
 from backend.src.hardware.tensor_loader import get_tensor_loader
 from backend.src.main import app
@@ -100,12 +99,8 @@ def test_agent_tool_calling_and_lineage(registered_model):
         },
     }
     bench_resp = client.post("/api/v1/agent/tool_call", json=bench_tool, headers=AUTH_HEADERS)
-    assert bench_resp.status_code == 200, bench_resp.text
-    bench_data = bench_resp.json()["output"]
-    assert "controls" in bench_data
-    assert "candidate_score" in bench_data
-    assert "exposure_count" in bench_data
-    assert bench_data["exposure_count"] >= 1
+    assert bench_resp.status_code == 501, bench_resp.text
+    assert bench_resp.json()["code"] == "not_implemented"
 
     # 5. Fetch experiment lineage
     lineage_resp = client.get(f"/api/v1/experiments/{session_id}/lineage", headers=AUTH_HEADERS)
@@ -116,7 +111,7 @@ def test_agent_tool_calling_and_lineage(registered_model):
     step_actions = [s["action"] for s in lineage_data["steps"]]
     assert "inspect_tensor" in step_actions
     assert "apply_patch" in step_actions
-    assert "run_benchmark" in step_actions
+    assert "run_benchmark:error" in step_actions
 
 
 def test_agent_budget_exhaustion(registered_model):
@@ -147,49 +142,6 @@ def test_agent_budget_exhaustion(registered_model):
     assert "exhausted" in call2.text.lower() or "budget" in call2.text.lower()
 
 
-def test_benchmark_endpoint_controls_and_leakage(registered_model):
-    model_id = registered_model
-    patch = client.post(
-        "/api/v1/transforms/apply",
-        json={
-            "model_id": model_id,
-            "target_layer": "layer1.weight",
-            "transform_type": "DIRECT_WSP",
-            "operation": "sparse_edit",
-            "indices": [[0, 0]],
-            "values": [0.1],
-        },
-        headers=AUTH_HEADERS,
-    )
-    assert patch.status_code == 200, patch.text
-    bench_req = {
-        "model_id": model_id,
-        "patch_id": patch.json()["patch_id"],
-        "benchmark_suite": "causal-diagnostic",
-        "split": "val",
-    }
-    response = client.post("/api/v1/benchmarks/run", json=bench_req, headers=AUTH_HEADERS)
-    assert response.status_code == 200, response.text
-    data = response.json()
-    assert "evaluation_id" in data
-    assert "candidate_score" in data
-    assert "delta_vs_baseline" in data
-    assert "regression_detected" in data
-    assert "exposure_count" in data
-    assert data["exposure_count"] >= 1
-
-    # Verify mandatory controls structure
-    controls = data["controls"]
-    assert "unmodified_baseline" in controls
-    assert "random_perturbation" in controls
-    assert "magnitude_matched_noise" in controls
-    assert "no_op_control" in controls
-
-    # Leakage check: no labels or answers exposed
-    for key in ["label", "ground_truth", "answer", "expected_answer"]:
-        assert key not in data
-
-
 def test_leakage_guard_sanitizer():
     guard = get_leakage_guard()
     polluted = {
@@ -211,14 +163,3 @@ def test_leakage_guard_sanitizer():
     assert "answer" not in sanitized["nested"]
     assert sanitized["score"] == 0.95
     assert sanitized["nested"]["accuracy"] == 0.9
-
-
-def test_control_evaluator_generation():
-    evaluator = get_control_evaluator()
-    shape = torch.Size([4, 4])
-    rand_p = evaluator.generate_random_perturbation(shape)
-    assert rand_p.shape == shape
-    mag_noise = evaluator.generate_magnitude_matched_noise(shape, target_l2=2.0)
-    assert mag_noise.shape == shape
-    norm = torch.norm(mag_noise, p=2).item()
-    assert norm == pytest.approx(2.0, rel=1e-3)

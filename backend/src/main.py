@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.src.activations.router import router as activations_router
@@ -8,7 +9,7 @@ from backend.src.benchmarks.router import router as benchmarks_router
 from backend.src.catalog.router import router as catalog_router
 from backend.src.config import get_settings
 from backend.src.core.auth import get_auth_token
-from backend.src.core.errors import DomainError, domain_error_handler
+from backend.src.core.errors import DomainError, domain_error_handler, request_validation_handler
 from backend.src.core.http import RequestMiddleware, configure_logging, logger
 from backend.src.inspection.router import router as inspection_router
 from backend.src.orchestrator.router import router as orchestrator_router
@@ -30,11 +31,12 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="WeightForge Engine",
     description="Experimental Weight-Space Programming Platform Backend",
-    version="1.0.0",
+    version="0.1.0",
     lifespan=lifespan,
 )
 
 app.add_exception_handler(DomainError, domain_error_handler)
+app.add_exception_handler(RequestValidationError, request_validation_handler)
 app.add_middleware(RequestMiddleware)
 
 app.add_middleware(

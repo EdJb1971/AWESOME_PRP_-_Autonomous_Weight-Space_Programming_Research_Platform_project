@@ -1,11 +1,10 @@
 from fastapi import APIRouter, Depends
 
 from backend.src.core.auth import require_token
-from backend.src.core.errors import ERROR_RESPONSES
+from backend.src.core.errors import ERROR_RESPONSES, ErrorResponse
 from backend.src.hardware.format_converter import get_format_adapter
 from backend.src.hardware.memory_guard import get_memory_guard
 from backend.src.hardware.schemas import (
-    ExportResult,
     ExportSpec,
     InspectModelRequest,
     InspectTensorRequest,
@@ -39,7 +38,12 @@ async def inspect_tensor(req: InspectTensorRequest):
     return await analyzer.analyze_tensor(req.model_id, req.tensor_name, req.max_singular_values)
 
 
-@router.post("/models/export", response_model=ExportResult)
+@router.post(
+    "/models/export",
+    status_code=501,
+    response_model=ErrorResponse,
+    summary="Unavailable until real export ships in Phase 8",
+)
 async def export_model(req: ExportSpec):
     adapter = get_format_adapter()
     return await adapter.export_checkpoint(req.model_id, req)

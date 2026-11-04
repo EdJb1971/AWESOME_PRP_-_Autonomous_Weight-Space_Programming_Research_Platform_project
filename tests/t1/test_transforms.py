@@ -79,6 +79,8 @@ def test_apply_sparse_patch_and_rollback(setup_test_model):
     rb_response = client.post("/api/v1/transforms/rollback", json=rb_payload, headers=AUTH_HEADERS)
     assert rb_response.status_code == 200, rb_response.text
     rb_data = rb_response.json()
+    assert rb_data["verification_scope"] == "stored_baseline_only"
+    assert rb_data["restores_original_baseline"] is True
     assert rb_data["success"] is True
     assert rb_data["verified_hash"] == orig_hash
 
@@ -156,33 +158,6 @@ def test_invalid_rollback_patch_id(setup_test_model):
         headers=AUTH_HEADERS,
     )
     assert response.status_code == 404
-
-
-def test_export_preserves_transformed_model(setup_test_model):
-    model_id = setup_test_model
-    client.post(
-        "/api/v1/transforms/apply",
-        json={
-            "model_id": model_id,
-            "patch_name": "mod",
-            "target_layer": "dense.bias",
-            "transform_type": "DIRECT_WSP",
-            "operation": "sparse_edit",
-            "indices": [[0]],
-            "values": [0.05],
-        },
-        headers=AUTH_HEADERS,
-    )
-
-    export_resp = client.post(
-        "/api/v1/models/export",
-        json={"model_id": model_id, "target_format": "gguf", "parity_tolerance": 0.01},
-        headers=AUTH_HEADERS,
-    )
-    assert export_resp.status_code == 200
-    res = export_resp.json()
-    assert res["verified"] is True
-    assert res["format"] == "gguf"
 
 
 @pytest.mark.asyncio

@@ -22,7 +22,6 @@ export type PatchManifest = Schemas["PatchManifest"];
 export type PatchApplicationResult = Schemas["PatchApplicationResult"];
 export type VerificationReport = Schemas["VerificationReport"];
 export type BenchmarkRunRequest = Schemas["BenchmarkRunRequest"];
-export type BenchmarkEvaluationResult = Schemas["BenchmarkEvaluationResult"];
 export type CreateSessionRequest = Schemas["CreateSessionRequest"];
 export type CreateSessionResponse = Schemas["CreateSessionResponse"];
 export type ToolCallRequest = Schemas["ToolCallRequest"];
@@ -33,7 +32,6 @@ export type ExperimentLineageResponse = Schemas["ExperimentLineageResponse"];
 export type CatalogEntryItem = Schemas["CatalogEntryItem"];
 export type CatalogEntriesResponse = Schemas["CatalogEntriesResponse"];
 export type CatalogRegistrationRequest = Schemas["CatalogRegistrationRequest"];
-export type CatalogRegistrationResponse = Schemas["CatalogRegistrationResponse"];
 export type CatalogRecord = Schemas["CatalogRecord"];
 
 const TOKEN_KEY = "weightforge.authToken";
