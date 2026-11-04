@@ -113,6 +113,7 @@ Original audit details remain in ARCHITECTURE.md; the changes log records these 
 - **`weightforge dev` shutdown on Windows:** uvicorn's reload child only stops on a console Ctrl+C. The UI watcher in `cli.py` terminates child processes explicitly; keep that if you touch `cli.py`.
 - **The symlink-escape test skips on Windows** without Developer Mode or admin rights. It runs on CI.
 - **LF→CRLF warnings** from git are the owner's global `core.autocrlf`. They're harmless.
+- **Concurrent Windows file-lock paths (3.1):** resolve the registry lock path once before acquiring it, then reuse the service's FileLock object. Re-running Path.resolve on a file while another worker locks it can race Windows handle lookups, retain an extended-path prefix and fail the confinement check. The parallel-import regression uses 32 competing imports. Do not weaken safe_path to bypass this failure.
 - **TypeScript is pinned to 5.9** because `openapi-typescript` 7 doesn't support TS 7 yet.
 - **Generator dependency patch (0.5):** `npm ci` must run the `patch-package` postinstall. Redocly 1.x uses a legacy minimatch import; a checked-in one-line patch adapts it to patched minimatch 11. Redocly 2.x is incompatible with this generator. Run `npm run test:tooling` and contract drift checks after dependency changes. See `docs/ci.md`.
 - **No `gh` CLI** is installed. The remote is a private GitHub repo (`origin`).

@@ -134,7 +134,13 @@ class DatasetRegistry:
     def __init__(self):
         # Initialize once before concurrent service calls; avoid racing creation
         # of missing Windows path components during resolve().
-        dataset_root().mkdir(parents=True, exist_ok=True)
+        root = dataset_root()
+        root.mkdir(parents=True, exist_ok=True)
+        # Resolve once before any worker acquires the file. Windows realpath can
+        # retain an extended-path prefix when its two handle lookups race an
+        # exclusive file lock, making a confined path appear outside its root.
+        # FileLock keeps per-thread acquisition state and coordinates processes.
+        self._writer_lock = FileLock(str(safe_path(".registry.lock", [root], base=root, must_exist=False)))
 
     def _directory(self, dataset_id: str) -> Path:
         if not re.fullmatch(r"[0-9a-f]{64}", dataset_id):
@@ -201,7 +207,7 @@ class DatasetRegistry:
                 stream.flush()
                 os.fsync(stream.fileno())
             try:
-                with FileLock(str(safe_path(".registry.lock", [root], base=root, must_exist=False)), timeout=5):
+                with self._writer_lock.acquire(timeout=5):
                     destination = self._directory(digest)
                     if destination.exists():
                         previous, _ = self.read_verified(digest)

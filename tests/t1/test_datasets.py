@@ -264,7 +264,7 @@ def test_parallel_import_dedup_and_capacity(client, monkeypatch, tmp_path):
     source.write_bytes(encode({"prompt": "Q", "target": "A"}))
     registry = get_dataset_registry()
     with ThreadPoolExecutor(max_workers=4) as pool:
-        outcomes = list(pool.map(lambda _: registry.import_file(source, "N"), range(4)))
+        outcomes = list(pool.map(lambda _: registry.import_file(source, "N"), range(32)))
     assert sum(not outcome.deduplicated for outcome in outcomes) == 1
     assert len(published()) == 1
     monkeypatch.setattr(get_settings(), "max_registered_datasets", 1)
