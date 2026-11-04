@@ -1,14 +1,11 @@
 import pytest
 import torch
-from safetensors.torch import save_file
 from fastapi.testclient import TestClient
-from backend.src.main import app
+from safetensors.torch import save_file
+
 from backend.src.hardware.memory_guard import HardwareMemoryGuard
 from backend.src.hardware.tensor_loader import TensorLoader
-from backend.src.inspection.model_loader import UniversalModelInspector
-from backend.src.inspection.tensor_analyzer import UniversalTensorAnalyzer
-from backend.src.hardware.schemas import ExportSpec
-from backend.src.hardware.format_converter import ModelFormatAdapter
+from backend.src.main import app
 
 client = TestClient(app)
 AUTH_HEADERS = {"Authorization": "Bearer test-only-token-00000000000000000000000000000000"}

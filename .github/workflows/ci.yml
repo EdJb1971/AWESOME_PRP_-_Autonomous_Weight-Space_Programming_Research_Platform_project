@@ -1,0 +1,124 @@
+name: Correctness
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: correctness-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-backend
+        id: backend
+      - name: Lint
+        env:
+          PYTHON_EXECUTABLE: ${{ steps.backend.outputs.python }}
+        shell: bash
+        run: |
+          "$PYTHON_EXECUTABLE" -m ruff check backend tests scripts
+          "$PYTHON_EXECUTABLE" -m ruff format --check backend tests scripts
+      - name: Strict core typing
+        shell: bash
+        env:
+          PYTHON_EXECUTABLE: ${{ steps.backend.outputs.python }}
+        run: '"$PYTHON_EXECUTABLE" -m mypy'
+      - name: T1 deterministic correctness (offline)
+        shell: bash
+        env:
+          PYTHON_EXECUTABLE: ${{ steps.backend.outputs.python }}
+        run: '"$PYTHON_EXECUTABLE" -m pytest --junitxml=reports/t1.xml'
+      - name: Preserve test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: t1-${{ matrix.os }}
+          path: reports/t1.xml
+          if-no-files-found: warn
+
+  workbench:
+    name: Contracts, workbench and browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-backend
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --prefix frontend
+      - name: Generator dependency compatibility
+        run: npm --prefix frontend run test:tooling
+      - name: OpenAPI and TypeScript drift
+        run: .venv/bin/python -m scripts.check_contracts
+      - name: Typecheck and production build
+        run: npm --prefix frontend run build
+      - name: Install browser
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Real-API browser tests
+        run: npm --prefix frontend run test:e2e
+      - name: Preserve browser failures and preview
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-results
+          path: frontend/test-results/
+          if-no-files-found: warn
+
+  dependencies:
+    name: Dependency audits
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install pip-audit -c requirements.lock
+          mkdir -p reports
+      - name: Audit pinned Python dependencies (no resolver or model downloads)
+        run: .venv/bin/python -m pip_audit -r requirements.lock --no-deps --disable-pip --strict --progress-spinner off --format json --output reports/pip-audit.json
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: always()
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --prefix frontend
+        if: always()
+      - name: Audit all frontend dependencies, including development tooling
+        if: always()
+        run: npm --prefix frontend audit --json > reports/npm-audit.json
+      - name: Preserve dependency reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-audits
+          path: reports/*audit.json
+          if-no-files-found: warn

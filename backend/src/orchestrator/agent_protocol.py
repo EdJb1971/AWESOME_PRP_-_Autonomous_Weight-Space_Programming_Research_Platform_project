@@ -1,5 +1,5 @@
 import uuid
-from typing import Any, Dict, Literal, Optional
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -15,7 +15,6 @@ from backend.src.benchmarks.benchmark_runner import (
 from backend.src.benchmarks.leakage_guard import get_leakage_guard
 from backend.src.core.errors import Invalid, NotFound
 from backend.src.core.singletons import singleton
-from backend.src.hardware.tensor_loader import get_tensor_loader
 from backend.src.inspection.model_loader import get_model_inspector
 from backend.src.inspection.tensor_analyzer import get_tensor_analyzer
 from backend.src.orchestrator.budget_manager import BudgetExceededError, get_budget_manager
@@ -55,13 +54,13 @@ class ToolCallRequest(BaseModel):
         "rollback_patch",
         "run_benchmark",
     ]
-    tool_arguments: Dict[str, Any]
+    tool_arguments: dict[str, Any]
 
 
 class ToolCallResponse(BaseModel):
     call_id: str
     tool_name: str
-    output: Dict[str, Any]
+    output: dict[str, Any]
     budget_spent: BudgetSpentInfo
 
 
@@ -87,7 +86,7 @@ class AgentProtocolOrchestrator:
         )
 
         call_id = f"call-{uuid.uuid4().hex[:8]}"
-        raw_output: Dict[str, Any] = {}
+        raw_output: dict[str, Any] = {}
         phase = "exploration"
 
         try:

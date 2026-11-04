@@ -1,13 +1,15 @@
 import pytest
 import torch
 from fastapi.testclient import TestClient
-from backend.src.main import app
-from backend.src.orchestrator.lineage_tracker import get_lineage_tracker
+
 from backend.src.benchmarks.control_evaluator import ComparativeControlEvaluator
 from backend.src.benchmarks.leakage_guard import BenchmarkLeakageGuard
+from backend.src.main import app
+from backend.src.orchestrator.lineage_tracker import get_lineage_tracker
 
 client = TestClient(app)
 AUTH_HEADERS = {"Authorization": "Bearer test-only-token-00000000000000000000000000000000"}
+
 
 @pytest.mark.asyncio
 async def test_session_budget_persistence_in_db():
@@ -39,6 +41,7 @@ async def test_session_budget_persistence_in_db():
     assert reloaded.tokens_consumed == 150
     assert reloaded.updated_at is not None
 
+
 def test_composite_key_leakage_sanitization():
     guard = BenchmarkLeakageGuard()
     dirty_payload = {
@@ -46,7 +49,7 @@ def test_composite_key_leakage_sanitization():
         "target_labels": [0, 1, 0],
         "ground_truth_answer": "option_a",
         "expected_test_output": 42,
-        "safe_metrics": {"eval_loss": 0.12}
+        "safe_metrics": {"eval_loss": 0.12},
     }
     sanitized = guard.sanitize_agent_payload(dirty_payload)
     assert "safe_metrics" in sanitized
@@ -55,6 +58,7 @@ def test_composite_key_leakage_sanitization():
     assert "ground_truth_answer" not in sanitized
     assert "expected_test_output" not in sanitized
     assert sanitized["score"] == 0.88
+
 
 def test_magnitude_matched_noise_regression_detection():
     evaluator = ComparativeControlEvaluator()

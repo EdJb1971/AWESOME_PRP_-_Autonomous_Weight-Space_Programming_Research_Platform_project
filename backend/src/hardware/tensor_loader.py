@@ -1,7 +1,6 @@
 import hashlib
 import json
 from pathlib import Path
-from typing import Dict, List, Optional
 
 import torch
 from safetensors import safe_open
@@ -13,7 +12,7 @@ from backend.src.core.singletons import singleton
 from backend.src.hardware.schemas import LayerInfo, ModelArchitectureManifest
 
 
-def get_allowed_storage_roots() -> List[Path]:
+def get_allowed_storage_roots() -> list[Path]:
     settings = get_settings()
     return [settings.models_dir, *settings.allowed_model_dirs]
 
@@ -27,20 +26,22 @@ class TensorLoader:
     """Zero-copy parameter discovery using safetensors mmap and in-memory override tracking."""
 
     def __init__(self):
-        self._registered_models: Dict[str, Dict[str, Path]] = {}
-        self._active_overrides: Dict[str, Dict[str, torch.Tensor]] = {}
+        self._registered_models: dict[str, dict[str, Path]] = {}
+        self._active_overrides: dict[str, dict[str, torch.Tensor]] = {}
 
     def register_model_checkpoint(self, model_id: str, checkpoint_path: str) -> ModelArchitectureManifest:
         valid_path = validate_checkpoint_path(checkpoint_path)
 
-        tensor_locations: Dict[str, Path] = {}
-        layers: List[LayerInfo] = []
+        tensor_locations: dict[str, Path] = {}
+        layers: list[LayerInfo] = []
         total_params = 0
 
         if valid_path.is_file():
             file_list = [valid_path]
         else:
-            file_list = list(valid_path.glob("*.safetensors")) + list(valid_path.glob("*.bin")) + list(valid_path.glob("*.pt"))
+            file_list = (
+                list(valid_path.glob("*.safetensors")) + list(valid_path.glob("*.bin")) + list(valid_path.glob("*.pt"))
+            )
             if not file_list:
                 index_file = valid_path / "model.safetensors.index.json"
                 if index_file.exists():
@@ -55,7 +56,7 @@ class TensorLoader:
         for fpath in file_list:
             if fpath.name.endswith(".safetensors"):
                 with safe_open(str(fpath), framework="pt", device="cpu") as f:
-                    for key in f.keys():
+                    for key in f.keys():  # noqa: SIM118 -- safe_open has keys() but is not iterable.
                         tensor_locations[key] = fpath
                         shape = list(f.get_slice(key).get_shape())
                         numel = 1
@@ -96,9 +97,9 @@ class TensorLoader:
             layers=layers,
         )
 
-    def register_in_memory_model(self, model_id: str, state_dict: Dict[str, torch.Tensor]) -> ModelArchitectureManifest:
+    def register_in_memory_model(self, model_id: str, state_dict: dict[str, torch.Tensor]) -> ModelArchitectureManifest:
         """Allows registering in-memory tensor state directly."""
-        layers: List[LayerInfo] = []
+        layers: list[LayerInfo] = []
         total_params = 0
         self._registered_models[model_id] = {}
         self._active_overrides[model_id] = {}
@@ -146,7 +147,7 @@ class TensorLoader:
             weights = torch.load(str(fpath), map_location="cpu", mmap=True, weights_only=True)
             return weights[tensor_name]
 
-    def get_all_tensor_names(self, model_id: str) -> List[str]:
+    def get_all_tensor_names(self, model_id: str) -> list[str]:
         names = set()
         if model_id in self._registered_models:
             names.update(self._registered_models[model_id].keys())

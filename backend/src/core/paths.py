@@ -1,4 +1,5 @@
 """The single gate for every filesystem path that comes from outside the process."""
+
 import os
 from collections.abc import Sequence
 from pathlib import Path

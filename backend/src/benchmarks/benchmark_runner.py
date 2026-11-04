@@ -1,15 +1,17 @@
 import uuid
-from typing import Dict, Literal, Optional
+from typing import Literal
+
 import torch
 from pydantic import BaseModel, Field
+
 from backend.src.benchmarks.control_evaluator import (
     BenchmarkControls,
     get_control_evaluator,
 )
 from backend.src.benchmarks.leakage_guard import get_leakage_guard
+from backend.src.core.singletons import singleton
 from backend.src.hardware.tensor_loader import get_tensor_loader
 from backend.src.transforms.rollback_manager import get_rollback_manager
-from backend.src.core.singletons import singleton
 
 
 class BenchmarkRunRequest(BaseModel):
@@ -24,7 +26,9 @@ class BenchmarkEvaluationResult(BaseModel):
     candidate_score: float = Field(..., description="Score achieved by candidate transformed model")
     controls: BenchmarkControls = Field(..., description="Mandatory baseline and noise controls")
     delta_vs_baseline: float = Field(..., description="Performance gain or loss relative to unmodified baseline")
-    regression_detected: bool = Field(..., description="True if candidate performs worse than baseline or random controls")
+    regression_detected: bool = Field(
+        ..., description="True if candidate performs worse than baseline or random controls"
+    )
     exposure_count: int = Field(..., description="Times this benchmark split has been accessed")
 
 

@@ -1,11 +1,16 @@
 import pytest
-import torch
-import torch.nn as nn
 from fastapi.testclient import TestClient
+
+from backend.src.activations.causal_patcher import (
+    CausalInterventionEngine,
+    CausalInterventionSpec,
+)
+from backend.src.activations.hook_manager import ActivationHookManager
+from backend.src.activations.tracer import (
+    ResidualStreamTracer,
+    SimpleTransformerStub,
+)
 from backend.src.main import app
-from backend.src.activations.hook_manager import ActivationHookManager, get_hook_manager
-from backend.src.activations.tracer import SimpleTransformerStub, ResidualStreamTracer, get_model_registry, get_residual_stream_tracer
-from backend.src.activations.causal_patcher import CausalInterventionEngine, CausalInterventionSpec, get_causal_intervention_engine
 
 client = TestClient(app)
 AUTH_HEADERS = {"Authorization": "Bearer test-only-token-00000000000000000000000000000000"}

@@ -1,13 +1,15 @@
 import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
+
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+
 from backend.src.core.singletons import singleton
 from backend.src.orchestrator.db_models import (
     LineageStepRecord,
     SessionRecord,
-    new_session,
     init_db,
+    new_session,
 )
 
 
@@ -15,14 +17,14 @@ class LineageStepNode(BaseModel):
     step_id: str
     phase: str
     action: str
-    metrics: Dict[str, Any] = Field(default_factory=dict)
+    metrics: dict[str, Any] = Field(default_factory=dict)
     timestamp: str
 
 
 class ExperimentLineageResponse(BaseModel):
     session_id: str
     hypothesis: str
-    steps: List[LineageStepNode]
+    steps: list[LineageStepNode]
 
 
 class LineageTracker:
@@ -61,7 +63,7 @@ class LineageTracker:
             await db.refresh(session)
             return session
 
-    async def get_session(self, session_id: str) -> Optional[SessionRecord]:
+    async def get_session(self, session_id: str) -> SessionRecord | None:
         await self.ensure_db()
         async with new_session() as db:
             result = await db.execute(select(SessionRecord).where(SessionRecord.session_id == session_id))
@@ -73,13 +75,13 @@ class LineageTracker:
         step_id: str,
         phase: str,
         action: str,
-        metrics: Dict[str, Any],
-        tool_arguments: Dict[str, Any],
-        output_summary: Dict[str, Any],
+        metrics: dict[str, Any],
+        tool_arguments: dict[str, Any],
+        output_summary: dict[str, Any],
         tokens_used: int = 0,
         tool_calls_delta: int = 1,
-        tool_calls_used: Optional[int] = None,
-        tokens_consumed: Optional[int] = None,
+        tool_calls_used: int | None = None,
+        tokens_consumed: int | None = None,
     ) -> LineageStepRecord:
         await self.ensure_db()
         async with new_session() as db:
@@ -92,7 +94,7 @@ class LineageTracker:
                 tool_arguments=tool_arguments,
                 output_summary=output_summary,
                 tokens_used=tokens_used,
-                timestamp=datetime.datetime.now(datetime.timezone.utc),
+                timestamp=datetime.datetime.now(datetime.UTC),
             )
             db.add(step)
 
@@ -109,14 +111,14 @@ class LineageTracker:
                 else:
                     sess.tokens_consumed = (sess.tokens_consumed or 0) + tokens_used
 
-                sess.updated_at = datetime.datetime.now(datetime.timezone.utc)
+                sess.updated_at = datetime.datetime.now(datetime.UTC)
                 db.add(sess)
 
             await db.commit()
             await db.refresh(step)
             return step
 
-    async def get_experiment_lineage(self, session_id: str) -> Optional[ExperimentLineageResponse]:
+    async def get_experiment_lineage(self, session_id: str) -> ExperimentLineageResponse | None:
         await self.ensure_db()
         async with new_session() as db:
             sess_res = await db.execute(select(SessionRecord).where(SessionRecord.session_id == session_id))
@@ -137,7 +139,9 @@ class LineageTracker:
                     phase=s.phase,
                     action=s.action,
                     metrics=s.metrics or {},
-                    timestamp=s.timestamp.isoformat() if s.timestamp else datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                    timestamp=s.timestamp.isoformat()
+                    if s.timestamp
+                    else datetime.datetime.now(datetime.UTC).isoformat(),
                 )
                 for s in steps
             ]

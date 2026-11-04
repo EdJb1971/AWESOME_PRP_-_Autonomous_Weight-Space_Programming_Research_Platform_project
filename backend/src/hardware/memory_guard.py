@@ -1,6 +1,5 @@
 import gc
 import logging
-from typing import Dict, Optional, Union
 
 import psutil
 import torch
@@ -28,16 +27,16 @@ class HardwareMemoryGuard(IHardwareMemoryGuard):
         self,
         max_vram_mb: float = 7680.0,
         max_ram_mb: float = 15360.0,
-        preferred_device: Optional[str] = None,
-        tensor_loader: Optional[TensorLoader] = None,
+        preferred_device: str | None = None,
+        tensor_loader: TensorLoader | None = None,
     ):
         self._tensor_loader = tensor_loader
         self.max_vram_mb = max_vram_mb
         self.max_ram_mb = max_ram_mb
         self._active_device = self._detect_device(preferred_device)
-        self._allocated_slices: Dict[str, torch.Tensor] = {}
+        self._allocated_slices: dict[str, torch.Tensor] = {}
 
-    def _detect_device(self, preferred: Optional[str]) -> str:
+    def _detect_device(self, preferred: str | None) -> str:
         if preferred:
             return preferred
         if torch.cuda.is_available():
@@ -56,9 +55,7 @@ class HardwareMemoryGuard(IHardwareMemoryGuard):
         process = psutil.Process()
         ram_alloc = float(process.memory_info().rss / (1024 * 1024))
 
-        threshold_exceeded = (
-            vram_alloc > self.max_vram_mb or ram_alloc > self.max_ram_mb
-        )
+        threshold_exceeded = vram_alloc > self.max_vram_mb or ram_alloc > self.max_ram_mb
 
         return SystemResourceResponse(
             vram_allocated_mb=round(vram_alloc, 2),
@@ -82,12 +79,12 @@ class HardwareMemoryGuard(IHardwareMemoryGuard):
     async def allocate_tensor_slice(
         self,
         layer_name: str,
-        tensor_or_device: Optional[Union[torch.Tensor, str]] = None,
-        device: Optional[str] = None,
-        tensor: Optional[torch.Tensor] = None,
+        tensor_or_device: torch.Tensor | str | None = None,
+        device: str | None = None,
+        tensor: torch.Tensor | None = None,
     ) -> torch.Tensor:
-        actual_tensor: Optional[torch.Tensor] = None
-        target_device: Optional[str] = None
+        actual_tensor: torch.Tensor | None = None
+        target_device: str | None = None
 
         if isinstance(tensor_or_device, str):
             target_device = tensor_or_device

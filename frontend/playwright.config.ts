@@ -12,6 +12,7 @@ process.env.WEIGHTFORGE_E2E_DATA_DIR = dataDir;
 
 export default defineConfig({
   testDir: "./tests",
+  testMatch: "**/*.spec.ts",
   globalTeardown: "./tests/cleanup.ts",
   workers: 1,
   use: { baseURL: "http://127.0.0.1:15280", trace: "retain-on-failure" },
@@ -23,6 +24,12 @@ export default defineConfig({
       reuseExistingServer: false,
       env: {
         WEIGHTFORGE_DATA_DIR: dataDir,
+        WEIGHTFORGE_DATABASE_URL: `sqlite+aiosqlite:///${join(dataDir, "e2e.db").replaceAll("\\", "/")}`,
+        WEIGHTFORGE_HOST: "127.0.0.1",
+        WEIGHTFORGE_DEVICE: "cpu",
+        WEIGHTFORGE_ALLOWED_MODEL_DIRS: "[]",
+        HF_HUB_OFFLINE: "1",
+        TRANSFORMERS_OFFLINE: "1",
         WEIGHTFORGE_AUTH_TOKEN: "test-only-token-00000000000000000000000000000000",
       },
     },

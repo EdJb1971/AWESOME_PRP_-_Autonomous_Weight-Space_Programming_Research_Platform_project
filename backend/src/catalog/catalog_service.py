@@ -1,7 +1,7 @@
 import datetime
 import logging
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from sqlalchemy import or_, select
 
@@ -29,9 +29,7 @@ logger = logging.getLogger(__name__)
 class ICatalogRegistry:
     """Authoritative interface contract for Transformation Catalog Registry."""
 
-    async def register_patch(
-        self, candidate: CatalogRegistrationRequest
-    ) -> CatalogRecord:
+    async def register_patch(self, candidate: CatalogRegistrationRequest) -> CatalogRecord:
         raise NotImplementedError
 
 
@@ -47,14 +45,10 @@ class CatalogService(ICatalogRegistry):
             await init_db()
             self._initialized = True
 
-    async def register_patch(
-        self, candidate: CatalogRegistrationRequest
-    ) -> CatalogRecord:
+    async def register_patch(self, candidate: CatalogRegistrationRequest) -> CatalogRecord:
         await self.ensure_db()
         async with new_session() as db:
-            existing_query = select(CatalogEntryRecord).where(
-                CatalogEntryRecord.patch_id == candidate.patch_id
-            )
+            existing_query = select(CatalogEntryRecord).where(CatalogEntryRecord.patch_id == candidate.patch_id)
             res = await db.execute(existing_query)
             existing = res.scalar_one_or_none()
             if existing:
@@ -62,9 +56,7 @@ class CatalogService(ICatalogRegistry):
                     f"Patch '{candidate.patch_id}' is already registered in catalog with ID '{existing.catalog_id}'."
                 )
 
-            sess_res = await db.execute(
-                select(SessionRecord).where(SessionRecord.session_id == candidate.session_id)
-            )
+            sess_res = await db.execute(select(SessionRecord).where(SessionRecord.session_id == candidate.session_id))
             session = sess_res.scalar_one_or_none()
             if not session:
                 raise NotFound(
@@ -82,10 +74,10 @@ class CatalogService(ICatalogRegistry):
             patch_name = "verified_transformation"
             target_layer = "unknown_layer"
             transform_category = "DIRECT_WSP"
-            math_definition: Dict[str, Any] = {}
+            math_definition: dict[str, Any] = {}
             baseline_score = 0.5
             candidate_score = 0.5
-            regression_matrix: Dict[str, Any] = {}
+            regression_matrix: dict[str, Any] = {}
 
             backup = self.rollback_mgr._patch_backups.get(candidate.patch_id)
             if backup:
@@ -97,34 +89,37 @@ class CatalogService(ICatalogRegistry):
                 args = step.tool_arguments or {}
                 summary = step.output_summary or {}
 
-                if step.action == "apply_patch" or "patch_id" in args:
-                    if args.get("patch_id") == candidate.patch_id or summary.get("patch_id") == candidate.patch_id:
-                        patch_name = args.get("patch_name", patch_name)
-                        target_layer = args.get("target_layer", target_layer)
-                        transform_category = summary.get("category", args.get("transform_type", transform_category))
-                        math_definition.update({
+                matches_patch = (
+                    args.get("patch_id") == candidate.patch_id or summary.get("patch_id") == candidate.patch_id
+                )
+                if (step.action == "apply_patch" or "patch_id" in args) and matches_patch:
+                    patch_name = args.get("patch_name", patch_name)
+                    target_layer = args.get("target_layer", target_layer)
+                    transform_category = summary.get("category", args.get("transform_type", transform_category))
+                    math_definition.update(
+                        {
                             "operation": args.get("operation"),
                             "rank": args.get("rank"),
                             "indices_count": len(args.get("indices", [])) if args.get("indices") else 0,
                             "delta_norm": summary.get("delta_norm"),
                             "baseline_hash": summary.get("baseline_hash"),
                             "patched_hash": summary.get("patched_hash"),
-                        })
-
-                if step.action == "run_benchmark" or "benchmark_suite" in args:
-                    if args.get("patch_id") == candidate.patch_id or summary.get("patch_id") == candidate.patch_id:
-                        candidate_score = summary.get("candidate_score", candidate_score)
-                        controls = summary.get("controls", {})
-                        baseline_score = controls.get("unmodified_baseline", baseline_score)
-                        regression_matrix = {
-                            "suite": args.get("benchmark_suite"),
-                            "split": args.get("split"),
-                            "candidate_score": candidate_score,
-                            "controls": controls,
-                            "delta_vs_baseline": summary.get("delta_vs_baseline", 0.0),
-                            "regression_detected": summary.get("regression_detected", False),
-                            "exposure_count": summary.get("exposure_count", 1),
                         }
+                    )
+
+                if (step.action == "run_benchmark" or "benchmark_suite" in args) and matches_patch:
+                    candidate_score = summary.get("candidate_score", candidate_score)
+                    controls = summary.get("controls", {})
+                    baseline_score = controls.get("unmodified_baseline", baseline_score)
+                    regression_matrix = {
+                        "suite": args.get("benchmark_suite"),
+                        "split": args.get("split"),
+                        "candidate_score": candidate_score,
+                        "controls": controls,
+                        "delta_vs_baseline": summary.get("delta_vs_baseline", 0.0),
+                        "regression_detected": summary.get("regression_detected", False),
+                        "exposure_count": summary.get("exposure_count", 1),
+                    }
 
             if not regression_matrix:
                 raise Invalid(
@@ -132,9 +127,7 @@ class CatalogService(ICatalogRegistry):
                 )
 
             if regression_matrix.get("regression_detected", False) is True:
-                raise Invalid(
-                    f"Patch '{candidate.patch_id}' failed regression controls (regression_detected is True)."
-                )
+                raise Invalid(f"Patch '{candidate.patch_id}' failed regression controls (regression_detected is True).")
 
             unmodified_baseline = regression_matrix.get("controls", {}).get("unmodified_baseline", baseline_score)
             if candidate_score < unmodified_baseline:
@@ -144,7 +137,7 @@ class CatalogService(ICatalogRegistry):
 
             delta_vs_baseline = round(candidate_score - baseline_score, 4)
             catalog_id = f"cat-{uuid.uuid4().hex[:8]}"
-            now_dt = datetime.datetime.now(datetime.timezone.utc)
+            now_dt = datetime.datetime.now(datetime.UTC)
 
             record = CatalogEntryRecord(
                 catalog_id=catalog_id,
@@ -187,8 +180,8 @@ class CatalogService(ICatalogRegistry):
 
     async def search_entries(
         self,
-        query: Optional[str] = None,
-        target_layer: Optional[str] = None,
+        query: str | None = None,
+        target_layer: str | None = None,
         limit: int = 20,
     ) -> CatalogEntriesResponse:
         await self.ensure_db()
@@ -233,7 +226,7 @@ class CatalogService(ICatalogRegistry):
 
             return CatalogEntriesResponse(total=len(items), entries=items)
 
-    async def get_entry_by_id(self, catalog_id: str) -> Optional[CatalogRecord]:
+    async def get_entry_by_id(self, catalog_id: str) -> CatalogRecord | None:
         await self.ensure_db()
         async with new_session() as db:
             stmt = select(CatalogEntryRecord).where(CatalogEntryRecord.catalog_id == catalog_id)

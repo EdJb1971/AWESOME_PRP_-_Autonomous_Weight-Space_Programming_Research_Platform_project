@@ -3,8 +3,8 @@ import sys
 
 import pytest
 
-from backend.src.core.paths import PathNotAllowedError, safe_path
 from backend.src.core.errors import NotFound
+from backend.src.core.paths import PathNotAllowedError, safe_path
 from backend.src.hardware.tensor_loader import validate_checkpoint_path
 
 windows_only = pytest.mark.skipif(sys.platform != "win32", reason="Windows path semantics")

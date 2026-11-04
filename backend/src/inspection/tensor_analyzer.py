@@ -49,7 +49,7 @@ class UniversalTensorAnalyzer:
 
             svd_res = torch.linalg.svdvals(mat)
             singular_values = [round(float(v), 4) for v in svd_res[:max_svd].tolist()]
-        except Exception:
+        except (torch.linalg.LinAlgError, RuntimeError):
             singular_values = []
 
         compact_summary = self.summary_generator.generate_compact_tokens(

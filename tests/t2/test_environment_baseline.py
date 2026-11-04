@@ -1,4 +1,5 @@
 """T2: record the machine baseline that later empirical reports are compared against."""
+
 import statistics
 import time
 
@@ -27,6 +28,9 @@ def test_tiny_model_forward_latency(tiny_gpt2, empirical_report):
             "forward_latency_ms_p90": round(sorted(timings_ms)[17], 3),
             "threads": torch.get_num_threads(),
         },
+        # A broad operational ceiling for this tiny CPU model, not a claim about
+        # pretrained-model behaviour. Thread count is reported without a band.
+        tolerance_band={"forward_latency_ms_median": [0, 1000], "forward_latency_ms_p90": [0, 1000]},
         seeds=[0],
     )
     assert path.exists()

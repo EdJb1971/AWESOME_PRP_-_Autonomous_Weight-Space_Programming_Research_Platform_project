@@ -21,8 +21,9 @@ frontend/playwright-report/
 *.db
 exports/
 
-# Nightly empirical reports are CI artifacts
-reports/empirical/
+# Test, audit and empirical reports are CI artifacts
+reports/
+.tools/
 
 # Editors / OS
 .vscode/

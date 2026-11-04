@@ -1,5 +1,5 @@
 import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from pydantic import BaseModel, Field
 from sqlalchemy import JSON, Column, DateTime, Float, String, Text
@@ -10,7 +10,6 @@ from backend.src.orchestrator.db_models import Base
 
 class DuplicateCatalogEntryError(Conflict):
     """Raised when a patch is already registered in the transformation catalog."""
-    pass
 
 
 class CatalogEntryRecord(Base):
@@ -32,16 +31,14 @@ class CatalogEntryRecord(Base):
     mathematical_definition = Column(JSON, default=dict)
     affected_tensors = Column(JSON, default=list)
     reproduction_conditions = Column(JSON, default=dict)
-    created_at = Column(
-        DateTime, default=lambda: datetime.datetime.now(datetime.timezone.utc)
-    )
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
 
 
 class CatalogRegistrationRequest(BaseModel):
     patch_id: str = Field(..., description="Identifier of the validated patch")
     session_id: str = Field(..., description="Research session identifier providing provenance")
     hypothesis: str = Field(..., description="Scientific hypothesis motivating this transformation")
-    reproduction_conditions: Optional[Dict[str, Any]] = Field(
+    reproduction_conditions: dict[str, Any] | None = Field(
         default_factory=dict,
         description="Reproduction environment, seeds, and hyperparameter specifications",
     )
@@ -66,7 +63,7 @@ class CatalogEntryItem(BaseModel):
 
 class CatalogEntriesResponse(BaseModel):
     total: int = Field(..., description="Total number of matching catalog entries")
-    entries: List[CatalogEntryItem] = Field(default_factory=list, description="Catalog items")
+    entries: list[CatalogEntryItem] = Field(default_factory=list, description="Catalog items")
 
 
 class CatalogRecord(BaseModel):
@@ -80,8 +77,8 @@ class CatalogRecord(BaseModel):
     baseline_score: float
     candidate_score: float
     delta_vs_baseline: float
-    regression_matrix: Dict[str, Any] = Field(default_factory=dict)
-    mathematical_definition: Dict[str, Any] = Field(default_factory=dict)
-    affected_tensors: List[str] = Field(default_factory=list)
-    reproduction_conditions: Dict[str, Any] = Field(default_factory=dict)
+    regression_matrix: dict[str, Any] = Field(default_factory=dict)
+    mathematical_definition: dict[str, Any] = Field(default_factory=dict)
+    affected_tensors: list[str] = Field(default_factory=list)
+    reproduction_conditions: dict[str, Any] = Field(default_factory=dict)
     created_at: str

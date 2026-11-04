@@ -1,6 +1,5 @@
 import json
 import uuid
-from typing import Optional
 
 from safetensors import SafetensorError
 
@@ -18,7 +17,9 @@ class UniversalModelInspector:
         self.loader = get_tensor_loader()
         self.guard = get_memory_guard()
 
-    async def inspect_architecture(self, checkpoint_path: str, model_id: Optional[str] = None) -> ModelArchitectureManifest:
+    async def inspect_architecture(
+        self, checkpoint_path: str, model_id: str | None = None
+    ) -> ModelArchitectureManifest:
         valid_path = validate_checkpoint_path(checkpoint_path)
 
         if not model_id:

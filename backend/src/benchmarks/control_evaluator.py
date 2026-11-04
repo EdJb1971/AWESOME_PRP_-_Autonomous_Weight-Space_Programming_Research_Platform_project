@@ -1,7 +1,9 @@
 import math
-from typing import Callable, Dict, Optional
+from collections.abc import Callable
+
 import torch
 from pydantic import BaseModel, Field
+
 from backend.src.core.singletons import singleton
 
 
@@ -18,7 +20,9 @@ class ComparativeControlEvaluator:
     def generate_random_perturbation(self, shape: torch.Size, dtype: torch.dtype = torch.float32) -> torch.Tensor:
         return torch.randn(shape, dtype=dtype) * 0.05
 
-    def generate_magnitude_matched_noise(self, shape: torch.Size, target_l2: float, dtype: torch.dtype = torch.float32) -> torch.Tensor:
+    def generate_magnitude_matched_noise(
+        self, shape: torch.Size, target_l2: float, dtype: torch.dtype = torch.float32
+    ) -> torch.Tensor:
         noise = torch.randn(shape, dtype=dtype)
         current_norm = float(torch.norm(noise, p=2).item())
         if current_norm > 1e-8:
@@ -30,7 +34,7 @@ class ComparativeControlEvaluator:
     def evaluate_synthetic_task(
         self,
         weight_tensor: torch.Tensor,
-        delta_tensor: Optional[torch.Tensor] = None,
+        delta_tensor: torch.Tensor | None = None,
     ) -> float:
         """Deterministic diagnostic task scoring simulated output accuracy [0.0, 1.0]."""
         effective = weight_tensor.float()
@@ -38,12 +42,11 @@ class ComparativeControlEvaluator:
             effective = effective + delta_tensor.float()
 
         # Measure variance, norm stability and structured singular dominance
-        l2 = float(torch.norm(effective, p=2).item())
         mean = float(torch.mean(effective).item())
         std = float(torch.std(effective).item()) if effective.numel() > 1 else 0.1
 
         # Diagnostic objective: reward stable variance around 1.0 and mean around 0.0
-        stability = math.exp(-0.5 * (mean**2 + (std - 1.0)**2))
+        stability = math.exp(-0.5 * (mean**2 + (std - 1.0) ** 2))
         # Bounded between 0.1 and 0.99
         score = round(min(0.99, max(0.05, stability)), 4)
         return score
@@ -51,8 +54,8 @@ class ComparativeControlEvaluator:
     def evaluate_controls(
         self,
         baseline_tensor: torch.Tensor,
-        delta_tensor: Optional[torch.Tensor] = None,
-        eval_fn: Optional[Callable[[torch.Tensor], float]] = None,
+        delta_tensor: torch.Tensor | None = None,
+        eval_fn: Callable[[torch.Tensor], float] | None = None,
     ) -> BenchmarkControls:
         shape = baseline_tensor.shape
         dtype = baseline_tensor.dtype

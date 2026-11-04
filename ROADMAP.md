@@ -10,11 +10,11 @@
 
 > **Last updated:** 2026-11-04 · **Phase:** 0 (Foundation → M1 "It runs")
 >
-> **Done:** 0.1 Packaging & config · 0.2 Honest test harness · 0.3 Frontend scaffold & typed client · 0.4 Cross-cutting API hygiene
+> **Done:** 0.1 Packaging & config · 0.2 Honest test harness · 0.3 Frontend scaffold & typed client · 0.4 Cross-cutting API hygiene · 0.5 CI pipeline
 >
-> **Next:** **0.5 CI pipeline.** Automate backend, browser and frontend checks, contract drift, and dependency scanning. Then 0.6 (stop the lies), which completes M1.
+> **Next:** **0.6 Stop the lies.** Remove fabricated benchmark/export results and the implicit stub fallback, then rewrite the feature documentation to describe reality. The verified CI implementation is on `slice-0.5-ci`; merging it activates its default-branch nightly schedule. M1 is reached after 0.6.
 >
-> **State of the build:** T1 suite 206 passed / 1 skipped; 3 real-API browser tests. `weightforge dev` runs the API and UI (port 5280), with a token connection form. The frontend type-checks and builds. Simulated features are still live until 0.6: see [AGENTS.md §5](AGENTS.md).
+> **State of the build:** local T1 238 passed / 1 skipped; hosted Windows 239 passed and Linux 235 passed / 4 platform skips. Hosted correctness, browser/build/contracts, dependency audits and the empirical preview are green. The verified correctness run took about 2m26s. See [CI evidence and rollout notes](docs/ci.md). Simulated features are still live until 0.6: see [AGENTS.md §5](AGENTS.md).
 >
 > Update this block at the end of every slice. Conventions and gotchas for whoever picks this up: [AGENTS.md](AGENTS.md).
 
@@ -191,7 +191,10 @@ Goal: a clean checkout installs, runs and tests in one command each, and every e
 - **Done when:** the same condition gives the same status code everywhere (with a table test asserting it), and there are no hardcoded secrets.
 - **Fixes:** D19, D20, D21 (the copy-paste part).
 
-### - [ ] 0.5 CI pipeline (S)
+### - [x] 0.5 CI pipeline (S) ✅ 2026-11-04
+- **As built:** SHA-pinned GitHub Actions workflows cover Windows/Linux T1, full Python lint/format, strict core mypy, read-only contract drift, clean npm installation, generator compatibility, production build, real-API Chromium tests and pip/npm audits. The dependency lock includes audit tools and Linux-only uvloop; the CPU Torch wheel is fetched without dependencies from its dedicated index, then all dependencies resolve from PyPI under the existing pins. The Redocly/minimatch advisory is fixed by an override plus a one-line, fail-closed compatibility patch; generated contracts are unchanged and audits are clean. The empirical workflow renders bands and retains evidence, with bounded parsing/escaping and deduplicated issue reporting. Its push preview runs only on hosted Ubuntu; research runners, model caches and issue-writing privileges are default-branch only. Current T2 measures a locally constructed tiny CPU model, with an optional trusted Linux research runner/cache for future pretrained demonstrations.
+- **Proven:** [hosted correctness](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41788722245) passed in about 2m26s: Windows 239 T1 passed; Linux 235 passed / 4 platform skips; both audits, contracts/build, 2 generator tests and 3 browser tests green. [Hosted empirical preview](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41788722385) passed in about 1m29s; its table artifact was downloaded and inspected (two latency measurements within their operational bands, thread count UNASSESSED). Local T1 is 238 passed / 1 Windows symlink skip. See [CI documentation](docs/ci.md).
+- **Rollout:** the user authorized publication to the dedicated [CI branch](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/tree/slice-0.5-ci). `main` is unchanged; merging activates the default-branch schedule. No scheduled run or live regression issue was created during verification. Required-check/branch-protection settings remain a repository rollout choice. The review artifact is the pushed branch and hosted checks; no PR has been opened.
 - **Scope**
   - Wire the token-flow Playwright suite into PR checks. Resolve the existing backend lint backlog before enabling the gate. Review the three moderate development-tool dependency findings reported by `npm audit` on 2026-11-04 (`minimatch` through `@redocly/openapi-core` and `openapi-typescript`); validate a compatible fix without downgrading generated contracts blindly.
   - **PR workflow:** GitHub Actions running ruff, mypy (strict on `backend/src/core`), the T1 pytest suite, `tsc`, `vite build`, an OpenAPI-drift check that fails if the generated client is stale, and a dependency vulnerability scan (`pip-audit`, `npm audit`).

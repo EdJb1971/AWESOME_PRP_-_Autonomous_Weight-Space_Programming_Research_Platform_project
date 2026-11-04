@@ -4,6 +4,7 @@ Every ``get_*()`` service accessor is decorated with ``@singleton``: the first c
 builds the instance, later calls return it. ``reset_singletons()`` drops them all,
 so tests (and future reload paths) get a fresh, consistent object graph.
 """
+
 import functools
 from collections.abc import Callable
 from typing import TypeVar

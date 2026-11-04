@@ -23,11 +23,16 @@ npm install --prefix frontend
 
 .venv\Scripts\weightforge dev             # API :8000 (auto-reload) + UI http://127.0.0.1:5280
 .venv\Scripts\weightforge serve           # API only
-.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 206 passed, 1 skipped
+.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 238 passed, 1 skipped
 .venv\Scripts\python -m pytest -m empirical   # T2 demonstrations -> reports/empirical/*.json
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
 npm --prefix frontend run test:e2e       # 3 real-API browser tests; install Chromium once with Playwright
+npm --prefix frontend run test:tooling   # generator dependency compatibility and stale-type rejection
+.venv\Scripts\python -m ruff check backend tests scripts
+.venv\Scripts\python -m ruff format --check backend tests scripts
+.venv\Scripts\python -m mypy             # strict on core, configured in pyproject.toml
+.venv\Scripts\python -m scripts.check_contracts
 .venv\Scripts\weightforge openapi && npm --prefix frontend run gen:api   # after ANY API change
 ```
 
@@ -99,6 +104,7 @@ Full details are in ARCHITECTURE.md §3–§6.
 - **The symlink-escape test skips on Windows** without Developer Mode or admin rights. It runs on CI.
 - **LF→CRLF warnings** from git are the owner's global `core.autocrlf`. They're harmless.
 - **TypeScript is pinned to 5.9** because `openapi-typescript` 7 doesn't support TS 7 yet.
+- **Generator dependency patch (0.5):** `npm ci` must run the `patch-package` postinstall. Redocly 1.x uses a legacy minimatch import; a checked-in one-line patch adapts it to patched minimatch 11. Redocly 2.x is incompatible with this generator. Run `npm run test:tooling` and contract drift checks after dependency changes. See `docs/ci.md`.
 - **No `gh` CLI** is installed. The remote is a private GitHub repo (`origin`).
 - **Versions verified** (`requirements.lock`): torch 2.15 (CPU), transformers 5.22, fastapi 0.162, pydantic 2.14, SQLAlchemy 2.0.57, pytest 9.2. Frontend: React 19.3, Vite 8.3, Tailwind 4.3, React Router 8.5, TanStack Query 5.105.
 

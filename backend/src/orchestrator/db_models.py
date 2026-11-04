@@ -1,9 +1,10 @@
 import datetime
-from typing import Any, Dict
-from sqlalchemy import Boolean, Column, DateTime, Float, Integer, String, Text, JSON
+
+from sqlalchemy import JSON, Column, DateTime, Integer, String, Text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import declarative_base
 from sqlalchemy.pool import NullPool
+
 from backend.src.config import get_settings
 from backend.src.core.singletons import singleton
 
@@ -21,8 +22,8 @@ class SessionRecord(Base):
     tool_calls_used = Column(Integer, default=0)
     max_token_budget = Column(Integer, default=16000)
     tokens_consumed = Column(Integer, default=0)
-    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.timezone.utc))
-    updated_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.timezone.utc))
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
+    updated_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
 
 
 class LineageStepRecord(Base):
@@ -36,7 +37,7 @@ class LineageStepRecord(Base):
     tool_arguments = Column(JSON, default=dict)
     output_summary = Column(JSON, default=dict)
     tokens_used = Column(Integer, default=0)
-    timestamp = Column(DateTime, default=lambda: datetime.datetime.now(datetime.timezone.utc))
+    timestamp = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
 
 
 class BenchmarkExposureRecord(Base):
@@ -47,7 +48,7 @@ class BenchmarkExposureRecord(Base):
     benchmark_suite = Column(String(128), nullable=False)
     split = Column(String(32), nullable=False)
     exposure_count = Column(Integer, default=1)
-    last_accessed = Column(DateTime, default=lambda: datetime.datetime.now(datetime.timezone.utc))
+    last_accessed = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
 
 
 def get_db_url() -> str:

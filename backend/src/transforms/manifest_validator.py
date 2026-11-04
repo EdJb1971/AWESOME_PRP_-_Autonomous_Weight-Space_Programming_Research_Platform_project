@@ -1,6 +1,6 @@
 import uuid
 from enum import Enum
-from typing import List, Optional
+
 import torch
 from pydantic import BaseModel, Field, model_validator
 
@@ -18,19 +18,19 @@ class TransformOperation(str, Enum):
 
 
 class PatchManifest(BaseModel):
-    patch_id: Optional[str] = Field(None, description="Unique patch identifier")
+    patch_id: str | None = Field(None, description="Unique patch identifier")
     model_id: str = Field(..., pattern=r"^[a-zA-Z0-9_\-]+$", description="Model identifier")
-    patch_name: Optional[str] = Field("patch", description="Descriptive name of the patch")
+    patch_name: str | None = Field("patch", description="Descriptive name of the patch")
     target_layer: str = Field(..., description="Target parameter tensor name")
     transform_type: TransformCategory = Field(..., description="Methodological categorization")
     operation: TransformOperation = Field(..., description="Mathematical transform operation")
-    indices: Optional[List[List[int]]] = Field(None, description="Coordinate indices for sparse edits")
-    values: Optional[List[float]] = Field(None, description="Scalar delta values for sparse edits")
-    rank: Optional[int] = Field(None, description="Rank r for low-rank updates (U @ V)")
-    u_matrix: Optional[List[List[float]]] = Field(None, description="Left low-rank factor U")
-    v_matrix: Optional[List[List[float]]] = Field(None, description="Right low-rank factor V")
-    scale_factor: Optional[float] = Field(None, description="Multiplier for scalar scaling")
-    max_delta_l2: Optional[float] = Field(None, description="Upper bound for L2 norm of parameter delta")
+    indices: list[list[int]] | None = Field(None, description="Coordinate indices for sparse edits")
+    values: list[float] | None = Field(None, description="Scalar delta values for sparse edits")
+    rank: int | None = Field(None, description="Rank r for low-rank updates (U @ V)")
+    u_matrix: list[list[float]] | None = Field(None, description="Left low-rank factor U")
+    v_matrix: list[list[float]] | None = Field(None, description="Right low-rank factor V")
+    scale_factor: float | None = Field(None, description="Multiplier for scalar scaling")
+    max_delta_l2: float | None = Field(None, description="Upper bound for L2 norm of parameter delta")
 
     @model_validator(mode="after")
     def validate_manifest(self) -> "PatchManifest":
@@ -73,7 +73,7 @@ class VerificationReport(BaseModel):
 DIRECT_WSP_MAX_FRACTION = 0.05
 
 
-def categorize_transformation(manifest: PatchManifest, target_tensor_shape: List[int]) -> TransformCategory:
+def categorize_transformation(manifest: PatchManifest, target_tensor_shape: list[int]) -> TransformCategory:
     """Server-side transform taxonomy.
 
     - ``sparse_edit`` is DIRECT_WSP when it touches at most 5% of the tensor's elements,

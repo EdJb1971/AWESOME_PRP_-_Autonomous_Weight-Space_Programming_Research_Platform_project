@@ -1,10 +1,10 @@
 import hashlib
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import torch
-import torch.nn as nn
 from pydantic import BaseModel, Field
+from torch import nn
 
 from backend.src.activations.hook_manager import get_hook_manager
 from backend.src.core.errors import Invalid, NotFound
@@ -16,13 +16,13 @@ class LayerActivationStats(BaseModel):
     mean: float = Field(..., description="Mean activation value")
     std: float = Field(..., description="Standard deviation of activations")
     l2_norm: float = Field(..., description="L2 Frobenius norm of activation tensor")
-    sample_vector: List[float] = Field(default_factory=list, description="Representative sample vector")
+    sample_vector: list[float] = Field(default_factory=list, description="Representative sample vector")
 
 
 class TraceResult(BaseModel):
     trace_id: str = Field(..., description="Unique tracing execution identifier")
-    tokens: List[str] = Field(..., description="Token sequence passed to the model")
-    activations: Dict[str, LayerActivationStats] = Field(
+    tokens: list[str] = Field(..., description="Token sequence passed to the model")
+    activations: dict[str, LayerActivationStats] = Field(
         ..., description="Layer-wise activation statistics and sample vectors"
     )
 
@@ -30,25 +30,25 @@ class TraceResult(BaseModel):
 class TraceRequest(BaseModel):
     model_id: str = Field(..., description="Registered model identifier")
     prompt: str = Field(..., description="Input evaluation prompt")
-    target_layers: List[str] = Field(..., description="List of target layer names to trace")
+    target_layers: list[str] = Field(..., description="List of target layer names to trace")
 
 
 class ModelRegistry:
     """Thread-safe registry for PyTorch modules available for inference and tracing."""
 
     def __init__(self):
-        self._models: Dict[str, nn.Module] = {}
-        self._tokenizers: Dict[str, Any] = {}
+        self._models: dict[str, nn.Module] = {}
+        self._tokenizers: dict[str, Any] = {}
 
-    def register_model(self, model_id: str, module: nn.Module, tokenizer: Optional[Any] = None) -> None:
+    def register_model(self, model_id: str, module: nn.Module, tokenizer: Any | None = None) -> None:
         self._models[model_id] = module
         if tokenizer is not None:
             self._tokenizers[model_id] = tokenizer
 
-    def get_model(self, model_id: str) -> Optional[nn.Module]:
+    def get_model(self, model_id: str) -> nn.Module | None:
         return self._models.get(model_id)
 
-    def get_tokenizer(self, model_id: str) -> Optional[Any]:
+    def get_tokenizer(self, model_id: str) -> Any | None:
         return self._tokenizers.get(model_id)
 
 
@@ -71,14 +71,16 @@ class SimpleTransformerStub(nn.Module):
     def __init__(self, vocab_size: int = 1000, hidden_dim: int = 64, num_layers: int = 4):
         super().__init__()
         self.embedding = nn.Embedding(vocab_size, hidden_dim)
-        self.layers = nn.ModuleList([
-            nn.Sequential(
-                nn.Linear(hidden_dim, hidden_dim),
-                nn.GELU(),
-                nn.Linear(hidden_dim, hidden_dim),
-            )
-            for _ in range(num_layers)
-        ])
+        self.layers = nn.ModuleList(
+            [
+                nn.Sequential(
+                    nn.Linear(hidden_dim, hidden_dim),
+                    nn.GELU(),
+                    nn.Linear(hidden_dim, hidden_dim),
+                )
+                for _ in range(num_layers)
+            ]
+        )
         self.norm = nn.LayerNorm(hidden_dim)
         self.head = nn.Linear(hidden_dim, vocab_size, bias=False)
 
@@ -91,12 +93,12 @@ class SimpleTransformerStub(nn.Module):
         return logits
 
 
-def tokenize_prompt(prompt: str) -> List[str]:
+def tokenize_prompt(prompt: str) -> list[str]:
     tokens = prompt.strip().split()
     return tokens if tokens else ["<pad>"]
 
 
-def encode_tokens_to_tensor(tokens: List[str], vocab_size: int = 1000) -> torch.Tensor:
+def encode_tokens_to_tensor(tokens: list[str], vocab_size: int = 1000) -> torch.Tensor:
     ids = []
     for token in tokens:
         h = int(hashlib.sha256(token.encode("utf-8")).hexdigest(), 16)
@@ -120,9 +122,7 @@ class ResidualStreamTracer:
             self.registry.register_model(model_id, model)
         return model
 
-    async def trace_residual_stream(
-        self, model_id: str, prompt: str, layers: List[str]
-    ) -> TraceResult:
+    async def trace_residual_stream(self, model_id: str, prompt: str, layers: list[str]) -> TraceResult:
         if not prompt or not prompt.strip():
             raise Invalid("Prompt cannot be empty")
         if not layers:
@@ -143,7 +143,7 @@ class ResidualStreamTracer:
                 _ = model(input_tensor)
 
             captured = self.hook_manager.get_captured_activations(session_id)
-            activation_stats: Dict[str, LayerActivationStats] = {}
+            activation_stats: dict[str, LayerActivationStats] = {}
 
             for layer in layers:
                 if layer in captured:

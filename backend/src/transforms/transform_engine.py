@@ -1,5 +1,4 @@
 import logging
-from typing import Optional
 
 import torch
 
@@ -10,7 +9,6 @@ from backend.src.hardware.tensor_loader import get_tensor_loader
 from backend.src.transforms.manifest_validator import (
     PatchApplicationResult,
     PatchManifest,
-    TransformCategory,
     TransformOperation,
     categorize_transformation,
     compute_delta_l2_norm,
@@ -60,7 +58,9 @@ class WeightTransformEngine:
                 if mat_delta.numel() == delta.numel():
                     mat_delta = mat_delta.reshape(target_shape)
                 else:
-                    raise Invalid(f"Low-rank product shape {list(mat_delta.shape)} incompatible with target {list(target_shape)}")
+                    raise Invalid(
+                        f"Low-rank product shape {list(mat_delta.shape)} incompatible with target {list(target_shape)}"
+                    )
             delta = mat_delta
 
         elif manifest.operation == TransformOperation.SCALAR_SCALE:

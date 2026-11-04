@@ -1,10 +1,10 @@
 import uuid
-from typing import Any, List, Literal, Optional
+from typing import Literal
 
 import torch
-import torch.nn as nn
 import torch.nn.functional as F
 from pydantic import BaseModel, Field
+from torch import nn
 
 from backend.src.activations.hook_manager import get_hook_manager
 from backend.src.activations.tracer import (
@@ -22,18 +22,16 @@ from backend.src.hardware.memory_guard import get_memory_guard
 class CausalInterventionSpec(BaseModel):
     model_id: str = Field(..., description="Model identifier")
     base_prompt: str = Field(..., description="Base context input")
-    source_prompt: Optional[str] = Field(None, description="Source donor prompt for patch operations")
+    source_prompt: str | None = Field(None, description="Source donor prompt for patch operations")
     target_layer: str = Field(..., description="Layer name to intervene upon")
-    intervention_type: Literal["patch", "ablate", "steer"] = Field(
-        ..., description="Type of causal intervention"
-    )
+    intervention_type: Literal["patch", "ablate", "steer"] = Field(..., description="Type of causal intervention")
     steering_scale: float = Field(1.0, description="Scale multiplier for steer intervention")
 
 
 class CausalEffectReport(BaseModel):
     intervention_id: str = Field(..., description="Unique intervention identifier")
-    baseline_logits: List[float] = Field(..., description="Baseline top-k logit distribution")
-    intervened_logits: List[float] = Field(..., description="Intervened top-k logit distribution")
+    baseline_logits: list[float] = Field(..., description="Baseline top-k logit distribution")
+    intervened_logits: list[float] = Field(..., description="Intervened top-k logit distribution")
     kl_divergence: float = Field(..., description="Kullback-Leibler divergence between baseline and intervened logits")
     causal_effect_score: float = Field(..., description="Normalized magnitude of causal shift")
 
@@ -79,7 +77,7 @@ class CausalInterventionEngine:
             baseline_out = model(base_inputs)
             baseline_last_logits = baseline_out[:, -1, :].clone()
 
-        source_activation: Optional[torch.Tensor] = None
+        source_activation: torch.Tensor | None = None
         if spec.intervention_type == "patch":
             if not spec.source_prompt:
                 raise Invalid("source_prompt is required when intervention_type is 'patch'")
@@ -130,9 +128,7 @@ class CausalInterventionEngine:
                 return act * float(spec.steering_scale)
             return act
 
-        self.hook_manager.register_intervention_hook(
-            intervention_id, model, spec.target_layer, _intervention_callback
-        )
+        self.hook_manager.register_intervention_hook(intervention_id, model, spec.target_layer, _intervention_callback)
 
         try:
             with torch.no_grad():

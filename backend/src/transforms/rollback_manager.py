@@ -2,7 +2,6 @@ import asyncio
 import datetime
 import hashlib
 import logging
-from typing import Dict, Optional, Tuple
 
 import torch
 
@@ -19,13 +18,13 @@ class RollbackManager:
 
     def __init__(self):
         # model_id -> target_layer -> baseline_hash
-        self._baseline_hashes: Dict[str, Dict[str, str]] = {}
+        self._baseline_hashes: dict[str, dict[str, str]] = {}
         # model_id -> target_layer -> baseline_tensor (CPU clone)
-        self._baseline_tensors: Dict[str, Dict[str, torch.Tensor]] = {}
+        self._baseline_tensors: dict[str, dict[str, torch.Tensor]] = {}
         # patch_id -> (model_id, target_layer, backup_tensor_before_patch, prior_hash)
-        self._patch_backups: Dict[str, Tuple[str, str, torch.Tensor, str]] = {}
+        self._patch_backups: dict[str, tuple[str, str, torch.Tensor, str]] = {}
         # Mutex per model_id:target_layer to serialize concurrent transformations
-        self._layer_locks: Dict[str, asyncio.Lock] = {}
+        self._layer_locks: dict[str, asyncio.Lock] = {}
 
     def get_layer_lock(self, model_id: str, target_layer: str) -> asyncio.Lock:
         key = f"{model_id}:{target_layer}"
@@ -95,6 +94,7 @@ class RollbackManager:
 
             # Keep HardwareMemoryGuard synchronized with the restored tensor slice
             from backend.src.hardware.memory_guard import get_memory_guard
+
             guard = get_memory_guard()
             await guard.allocate_tensor_slice(target_layer, restored_tensor, device="cpu")
 
@@ -105,7 +105,7 @@ class RollbackManager:
                 )
 
             del self._patch_backups[patch_id]
-            iso_now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            iso_now = datetime.datetime.now(datetime.UTC).isoformat()
             return VerificationReport(
                 success=True,
                 model_id=model_id,

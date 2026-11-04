@@ -1,8 +1,9 @@
 import logging
-from typing import Any, Callable, Dict, List, Optional
+from collections.abc import Callable
+from typing import Any
 
 import torch
-import torch.nn as nn
+from torch import nn
 
 from backend.src.core.errors import NotFound
 from backend.src.core.singletons import singleton
@@ -28,11 +29,11 @@ class ActivationHookManager:
     """Manages non-invasive forward hook lifecycles and records residual stream activations."""
 
     def __init__(self):
-        self._active_hooks: Dict[str, List[HookHandle]] = {}
-        self._captured_activations: Dict[str, Dict[str, torch.Tensor]] = {}
+        self._active_hooks: dict[str, list[HookHandle]] = {}
+        self._captured_activations: dict[str, dict[str, torch.Tensor]] = {}
         self._memory_guard = get_memory_guard()
 
-    def _resolve_module(self, model: nn.Module, target_name: str) -> Optional[nn.Module]:
+    def _resolve_module(self, model: nn.Module, target_name: str) -> nn.Module | None:
         if not target_name or target_name in ("root", "model"):
             return model
         named_modules = dict(model.named_modules())
@@ -62,7 +63,7 @@ class ActivationHookManager:
             self._captured_activations[session_id] = {}
 
         def _hook_fn(module: nn.Module, inputs: Any, output: Any):
-            tensor_val: Optional[torch.Tensor] = None
+            tensor_val: torch.Tensor | None = None
             if isinstance(output, torch.Tensor):
                 tensor_val = output
             elif isinstance(output, (tuple, list)) and len(output) > 0 and isinstance(output[0], torch.Tensor):
@@ -100,7 +101,7 @@ class ActivationHookManager:
         self._active_hooks.setdefault(session_id, []).append(handle)
         return handle
 
-    def get_captured_activations(self, session_id: str) -> Dict[str, torch.Tensor]:
+    def get_captured_activations(self, session_id: str) -> dict[str, torch.Tensor]:
         return self._captured_activations.get(session_id, {})
 
     def remove_session_hooks(self, session_id: str) -> int:

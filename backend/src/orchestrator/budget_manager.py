@@ -1,5 +1,5 @@
 import json
-from typing import Any, Dict, Optional
+from typing import Any
 
 from backend.src.core.errors import BudgetExceeded
 from backend.src.core.singletons import singleton
@@ -8,7 +8,6 @@ from backend.src.orchestrator.db_models import SessionRecord
 
 class BudgetExceededError(BudgetExceeded):
     """Raised when agent tool call or token budget is depleted."""
-    pass
 
 
 class BudgetManager:
@@ -30,7 +29,7 @@ class BudgetManager:
         session: SessionRecord,
         estimated_tokens: int,
         increment_call: bool = True,
-    ) -> Dict[str, int]:
+    ) -> dict[str, int]:
         remaining_calls = session.max_tool_calls - session.tool_calls_used
         if increment_call and remaining_calls <= 0:
             raise BudgetExceededError(

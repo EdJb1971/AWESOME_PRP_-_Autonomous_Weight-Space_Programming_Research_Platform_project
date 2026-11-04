@@ -1,4 +1,3 @@
-from typing import List
 from backend.src.core.singletons import singleton
 
 
@@ -11,12 +10,12 @@ class CompactSummaryGenerator:
     def generate_compact_tokens(
         self,
         tensor_name: str,
-        shape: List[int],
+        shape: list[int],
         sparsity_ratio: float,
         l1_norm: float,
         l2_norm: float,
         outlier_ratio: float,
-        singular_values: List[float],
+        singular_values: list[float],
     ) -> str:
         svd_str = ",".join(f"{v:.3f}" for v in singular_values[:6])
         summary = (

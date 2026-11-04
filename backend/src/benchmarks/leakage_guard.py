@@ -1,18 +1,20 @@
 import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, ClassVar
+
 from sqlalchemy import select
+
 from backend.src.core.singletons import singleton
 from backend.src.orchestrator.db_models import (
     BenchmarkExposureRecord,
-    new_session,
     init_db,
+    new_session,
 )
 
 
 class BenchmarkLeakageGuard:
     """Guards held-out validation and test evaluation sets against data contamination."""
 
-    FORBIDDEN_KEYS = {
+    FORBIDDEN_KEYS: ClassVar[set[str]] = {
         "label",
         "labels",
         "ground_truth",
@@ -28,7 +30,7 @@ class BenchmarkLeakageGuard:
     }
 
     def __init__(self):
-        self._exposure_counts: Dict[str, int] = {}
+        self._exposure_counts: dict[str, int] = {}
         self._initialized = False
 
     async def ensure_db(self) -> None:
@@ -36,9 +38,7 @@ class BenchmarkLeakageGuard:
             await init_db()
             self._initialized = True
 
-    async def track_and_increment_exposure(
-        self, model_id: str, benchmark_suite: str, split: str
-    ) -> int:
+    async def track_and_increment_exposure(self, model_id: str, benchmark_suite: str, split: str) -> int:
         key = f"{model_id}:{benchmark_suite}:{split}"
         await self.ensure_db()
         async with new_session() as db:
@@ -56,13 +56,13 @@ class BenchmarkLeakageGuard:
                     benchmark_suite=benchmark_suite,
                     split=split,
                     exposure_count=1,
-                    last_accessed=datetime.datetime.now(datetime.timezone.utc),
+                    last_accessed=datetime.datetime.now(datetime.UTC),
                 )
                 db.add(record)
                 count = 1
             else:
                 record.exposure_count += 1
-                record.last_accessed = datetime.datetime.now(datetime.timezone.utc)
+                record.last_accessed = datetime.datetime.now(datetime.UTC)
                 count = record.exposure_count
             await db.commit()
             self._exposure_counts[key] = count

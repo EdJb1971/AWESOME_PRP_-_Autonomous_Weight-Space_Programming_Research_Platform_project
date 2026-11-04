@@ -4,10 +4,12 @@ Every test runs against its own data directory and SQLite file, with all service
 singletons rebuilt, so tests are order-independent and re-runnable. Settings are
 injected as environment variables, which take precedence over any developer ``.env``.
 """
+
 import json
 import os
 import platform
 import re
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -49,7 +51,9 @@ def tiny_gpt2(tmp_path) -> TinyModel:
     from transformers import GPT2Config, GPT2LMHeadModel
 
     torch.manual_seed(0)
-    config = GPT2Config(n_layer=2, n_head=2, n_embd=64, n_positions=64, vocab_size=128)
+    config = GPT2Config(
+        n_layer=2, n_head=2, n_embd=64, n_positions=64, vocab_size=128, bos_token_id=1, eos_token_id=2, pad_token_id=0
+    )
     model = GPT2LMHeadModel(config).eval()
     out = tmp_path / "tiny-gpt2"
     model.save_pretrained(out)
@@ -64,11 +68,18 @@ def empirical_report(request):
         EMPIRICAL_REPORT_DIR.mkdir(parents=True, exist_ok=True)
         name = re.sub(r"[^A-Za-z0-9_.-]+", "_", request.node.nodeid)
         report = {
+            "schema_version": 1,
             "test": request.node.nodeid,
             "measurements": measurements,
             "tolerance_band": tolerance_band,
             "seeds": seeds,
             "environment": {
+                "code_version": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip(),
+                "dirty_worktree": bool(
+                    subprocess.check_output(
+                        ["git", "status", "--porcelain", "--untracked-files=normal"], cwd=REPO_ROOT, text=True
+                    ).strip()
+                ),
                 "python": platform.python_version(),
                 "platform": platform.platform(),
                 "torch": torch.__version__,

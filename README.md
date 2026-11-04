@@ -207,6 +207,19 @@ npm --prefix frontend run test:e2e             # real API + browser token-flow t
 After any API change, regenerate the frontend types: `weightforge openapi && npm --prefix frontend run gen:api`.
 Testing tiers and rules are defined in [ROADMAP.md](ROADMAP.md) (Core definitions).
 
+CI workflows and local equivalents are described in [docs/ci.md](docs/ci.md). Additional checks:
+
+```powershell
+.venv\Scripts\python -m ruff check backend tests scripts
+.venv\Scripts\python -m ruff format --check backend tests scripts
+.venv\Scripts\python -m mypy
+.venv\Scripts\python -m scripts.check_contracts
+npm --prefix frontend run test:tooling
+.venv\Scripts\python -m pip_audit -r requirements.lock --no-deps --disable-pip --strict
+npm --prefix frontend audit
+.venv\Scripts\python -m scripts.empirical_summary  # after running T2; writes a table against declared bands
+```
+
 ---
 
 ## Workflow & User Journeys

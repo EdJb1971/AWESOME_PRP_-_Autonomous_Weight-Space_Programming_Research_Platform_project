@@ -1,7 +1,7 @@
+import asyncio
 import json
 import re
 from pathlib import Path
-from typing import Optional
 
 import torch
 
@@ -26,11 +26,14 @@ def validate_model_id(model_id: str) -> str:
 class ModelFormatAdapter:
     """Converts candidate checkpoints to GGUF or Ollama format with numeric parity checks."""
 
-    def __init__(self, export_dir: Optional[str] = None):
+    def __init__(self, export_dir: str | None = None):
         self.export_dir = Path(export_dir) if export_dir else get_settings().exports_dir
         self.export_dir.mkdir(parents=True, exist_ok=True)
 
     async def export_checkpoint(self, model_id: str, format_spec: ExportSpec) -> ExportResult:
+        return await asyncio.to_thread(self._export_checkpoint, model_id, format_spec)
+
+    def _export_checkpoint(self, model_id: str, format_spec: ExportSpec) -> ExportResult:
         validate_model_id(model_id)
         loader = get_tensor_loader()
         tensor_keys = loader.get_all_tensor_names(model_id)
@@ -74,8 +77,7 @@ class ModelFormatAdapter:
                     f.write(name_bytes)
                     shape_dims = list(out_tensor.shape)
                     f.write(len(shape_dims).to_bytes(4, "little"))
-                    for dim in shape_dims:
-                        f.write(int(dim).to_bytes(4, "little"))
+                    f.writelines(int(dim).to_bytes(4, "little") for dim in shape_dims)
 
                     t_bytes = out_tensor.detach().cpu().contiguous().numpy().tobytes()
                     f.write(len(t_bytes).to_bytes(8, "little"))
