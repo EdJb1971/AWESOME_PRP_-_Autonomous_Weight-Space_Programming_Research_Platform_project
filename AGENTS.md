@@ -23,7 +23,7 @@ npm install --prefix frontend
 
 .venv\Scripts\weightforge dev             # API :8000 (auto-reload) + UI http://127.0.0.1:5280
 .venv\Scripts\weightforge serve           # API only
-.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 665 passed, 9 skipped
+.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 668 passed, 9 skipped
 .venv\Scripts\python -m pytest -m empirical   # T2 demonstrations -> reports/empirical/*.json
 npm --prefix frontend run typecheck
 npm --prefix frontend run build

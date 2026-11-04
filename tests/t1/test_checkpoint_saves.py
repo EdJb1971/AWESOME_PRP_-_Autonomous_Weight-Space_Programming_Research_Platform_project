@@ -304,3 +304,26 @@ def test_loaded_source_parent_and_child_cannot_be_replaced(handle):
         with pytest.raises(Conflict, match="overlaps"):
             save_checkpoint(handle.model_id, SaveCheckpointRequest(output_path=destination, overwrite=True))
     assert tree(save_root() / "group") == before
+
+
+@pytest.mark.parametrize("suffix", [".", " "])
+def test_existing_directory_aliases_are_rejected_before_normalization(handle, suffix):
+    saved = save_checkpoint(handle.model_id, SaveCheckpointRequest(output_path="existing"))
+    before = tree(save_root() / "existing")
+    with TestClient(app, headers=AUTH) as client:
+        response = client.post(
+            f"/api/v1/models/{handle.model_id}/save", json={"output_path": "existing" + suffix, "overwrite": True}
+        )
+    assert response.status_code == 400, response.text
+    assert tree(save_root() / "existing") == before
+    assert not list(save_root().glob(".previous-*"))
+    assert saved.content_digest == handle.verify_state()
+
+
+def test_overlong_folder_component_is_rejected_before_snapshot_allocation(handle, monkeypatch):
+    import weightforge.runtime.checkpoint_saves as saves
+
+    monkeypatch.setattr(saves, "_snapshot", lambda *args: pytest.fail("Invalid path allocated a checkpoint snapshot"))
+    with TestClient(app, headers=AUTH) as client:
+        response = client.post(f"/api/v1/models/{handle.model_id}/save", json={"output_path": "x" * 256})
+    assert response.status_code == 400, response.text

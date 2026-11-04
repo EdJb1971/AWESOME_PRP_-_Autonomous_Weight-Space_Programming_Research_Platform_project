@@ -6,7 +6,7 @@
 {"output_path":"experiment-1/edited-model","mode":"merged","overwrite":false}
 ```
 
-All routes require the normal bearer token. Output folders resolve under `data_dir/models/saved`; absolute paths must also stay under that root. The default model reader can load these saved directories without adding an allowed-model directory. Traversal outside the root, reserved internal directories, device/alternate-stream names, ambiguous trailing dots/spaces and symlink escapes are refused. Paths that overlap any currently loaded checkpoint source in this server, including ancestors/descendants, cannot be overwritten.
+All routes require the normal bearer token. Output folders resolve under `data_dir/models/saved`; absolute paths must also stay under that root. The default model reader can load these saved directories without adding an allowed-model directory. Traversal outside the root, reserved internal directories, device/alternate-stream names, ambiguous trailing dots/spaces, overlong components and symlink escapes are refused. Raw names are checked before filesystem normalization, including aliases of existing directories. Paths that overlap any currently loaded checkpoint source in this server, including ancestors/descendants, cannot be overwritten.
 
 ## Merged checkpoints
 

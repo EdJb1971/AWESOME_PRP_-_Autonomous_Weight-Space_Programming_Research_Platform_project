@@ -6,7 +6,7 @@ import os
 import shutil
 import tempfile
 import uuid
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Literal
 
 import torch
@@ -63,19 +63,31 @@ def save_root():
 
 def output_path(raw):
     root = save_root()
-    target = safe_path(raw, [root], base=root, must_exist=False)
-    parts = target.relative_to(root).parts
-    if target == root or any(part.startswith(".") for part in parts):
-        raise Invalid("Choose a named output directory; checkpoint-save internal directories are reserved")
     reserved = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} | {
         prefix + number for prefix in ("COM", "LPT") for number in "123456789¹²³"
     }
-    if any(
-        part.endswith((".", " "))
-        or any(ord(char) < 32 or char in '<>:"|?*' for char in part)
-        or part.split(".")[0].rstrip(" ").upper() in reserved
-        for part in parts
-    ):
+
+    def unsafe_name(part):
+        return (
+            len(part.encode("utf-8")) > 255
+            or part.endswith((".", " "))
+            or any(ord(char) < 32 or char in '<>:"|?*\\/' for char in part)
+            or part.split(".")[0].rstrip(" ").upper() in reserved
+        )
+
+    # Validate raw names before Windows can canonicalize existing trailing-dot/space
+    # aliases or interpret device/alternate-stream syntax during resolution.
+    raw_tail = raw[len(PureWindowsPath(raw).drive) :]
+    if any(unsafe_name(part) for part in raw_tail.replace("\\", "/").split("/") if part not in {"", ".", ".."}):
+        raise Invalid("Checkpoint output contains an unsafe or ambiguous folder name")
+    try:
+        target = safe_path(raw, [root], base=root, must_exist=False)
+    except (OSError, RuntimeError) as exc:
+        raise Invalid("Unable to resolve checkpoint output path") from exc
+    parts = target.relative_to(root).parts
+    if target == root or any(part.startswith(".") for part in parts):
+        raise Invalid("Choose a named output directory; checkpoint-save internal directories are reserved")
+    if any(unsafe_name(part) for part in parts):
         raise Invalid(
             "Checkpoint folder names must avoid reserved devices, alternate streams and ambiguous trailing characters"
         )
