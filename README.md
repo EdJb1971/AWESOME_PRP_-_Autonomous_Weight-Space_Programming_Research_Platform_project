@@ -2,7 +2,7 @@
 
 A local-first workbench under development for inspecting and editing neural-network weights, with a planned supervised research loop.
 
-**Status: Independent model-state evaluation implemented (Slice 3.2).** The API and workbench run, contracts are generated, and correctness checks run on Windows and Linux. This is not yet an end-to-end weight-space research platform. [ROADMAP.md](ROADMAP.md) tracks implementation; [ARCHITECTURE.md](ARCHITECTURE.md) records the original audit and subsequent changes. Contributors should read [AGENTS.md](AGENTS.md).
+**Status: Controlled model evaluation implemented (Slice 3.3).** The API and workbench run, contracts are generated, and correctness checks run on Windows and Linux. This is not yet an end-to-end weight-space research platform. [ROADMAP.md](ROADMAP.md) tracks implementation; [ARCHITECTURE.md](ARCHITECTURE.md) records the original audit and subsequent changes. Contributors should read [AGENTS.md](AGENTS.md).
 
 ## What works today
 
@@ -14,7 +14,8 @@ A local-first workbench under development for inspecting and editing neural-netw
 | Patch stacks and recovery | Individual revert preserves other active edits; disjoint middle edits can be removed. Stored fp32/fp16/bf16 values replay exactly (R1), with fast/full verification and explicit whole-model baseline recovery. Inference-model journals save automatically and restore explicitly after restart. See [persistence details](docs/patch-persistence.md). See [patch-stack details](docs/patch-stacks.md). |
 | Checkpoint saving | Verified merged safetensors with config/tokenizer and provenance, or touched-parameter postimages only. Staged publication, explicit overwrite with retained backup, and safe data-dir paths. Merged reload preserves the edited content digest. [Details](docs/checkpoint-saving.md). |
 | Dataset registry | Bounded strict JSONL import, canonical SHA-256 identity/deduplication, dev/val/test splits, private related-example metadata, four original starter sets and prompt-only previews. Descriptive evaluation is available below. [Format and limits](docs/datasets.md). |
-| Model-state evaluation | Real greedy exact-match/choice accuracy, target likelihood, single-token logit difference and LM perplexity; versioned protocols, generated-history conversations, grouped evidence, measured work and verified cache reuse. Test execution stays locked; no scientific acceptance gate yet. [Scoring and limits](docs/evaluation.md). |
+| Model-state evaluation | Real greedy exact-match/choice accuracy, target likelihood, single-token logit difference and LM perplexity; versioned protocols, generated-history conversations, grouped evidence, measured work and verified cache reuse. Test execution stays locked; no catalog eligibility yet. [Scoring and limits](docs/evaluation.md). |
+| Controlled comparisons | Real original/candidate/random/shuffle/no-op studies on an isolated worker, realised norm/subspace checks, grouped confidence intervals and paired tests, selection-aware decisions and trial provenance. One active candidate patch; support is exploratory, not catalog verification. [Methods and limits](docs/controlled-evaluation.md). |
 | Real activation tracing | Canonical pre/post hooks, batched token-level norms, final-normalized logit lens and optional hash-verified safetensors snapshots. Same live module as edits. See [trace details](docs/real-tracing.md). |
 | Real activation interventions | Zero/reference mean/resample ablation, aligned donor patching, provided/stored/difference-of-means steering, separate scaling, actual target metrics/full-vocab KL and measured sweep grids. [Details](docs/real-interventions.md). |
 | Activation demo | Explicit `model_id="toy"` runs a seeded residual MLP with no attention or training. Hashes of whitespace tokens provide toy inputs. Results are actual measurements of this toy network, labeled `execution_kind=toy_demo`; they are not pretrained-model research results. |
@@ -25,13 +26,13 @@ A local-first workbench under development for inspecting and editing neural-netw
 
 ## What is unavailable
 
-- **Scientific benchmark controls:** legacy suite/agent benchmark gates return **501** until controlled comparisons ship in 3.3–3.4. Descriptive evaluation runs separately through `/api/v1/evaluations/run`. The synthetic score formula, candidate bonus and random-model fallback have been deleted.
+- **Scientific benchmark controls:** legacy suite/agent benchmark gates remain **501**; controlled comparisons are available through `/api/v1/evaluations/comparisons/run`, while automatic off-target/catalog gates remain pending. Descriptive evaluation runs separately through `/api/v1/evaluations/run`. The synthetic score formula, candidate bonus and random-model fallback have been deleted.
 - **GGUF/Ollama export:** the API returns **501** until real conversion and runtime parity checks ship in Phase 8. No placeholder files or success certificates are written.
-- **Locked-test evaluation and autonomous research:** development/validation measurements are usable, while final-test exposure controls, benchmark statistics and the supervised agent loop remain 3.3–3.5 and Phase 6. The old toy lab stays explicitly separate; header-only inspection IDs do not authorize inference.
+- **Locked-test evaluation and autonomous research:** development/validation measurements are usable, while automatic off-target gates, final-test exposure/confirmation and the supervised agent loop remain 3.4–3.5 and Phase 6. The old toy lab stays explicitly separate; header-only inspection IDs do not authorize inference.
 - **Catalog registration:** returns **501** until real evaluations and reproducible artifacts exist in Phases 3–4. Old synthetic benchmark records cannot authorize new registrations.
 - **Autonomous research:** planned in Phase 6, after the runtime, editing and evaluation foundations.
 
-The remaining correctness limits matter: scientific controls/acceptance and final-test exposure remain 3.3–3.5; header-only inspection containers remain live-only; runtime loading has conservative RAM/VRAM admission, but the memory guard does not enforce a general inference-memory ceiling; and dispatcher budget exhaustion can occur after a mutation. Token counters are character-based estimates, not measured LLM usage. These are tracked in the roadmap. The current R1 stored-value replay guarantee does not establish successful model repair, cross-device bit-identical inference or secure autonomous execution.
+The remaining correctness limits matter: automatic off-target preservation and final-test exposure remain 3.4–3.5; header-only inspection containers remain live-only; runtime loading has conservative RAM/VRAM admission, but the memory guard does not enforce a general inference-memory ceiling; and dispatcher budget exhaustion can occur after a mutation. Token counters are character-based estimates, not measured LLM usage. These are tracked in the roadmap. The current R1 stored-value replay guarantee does not establish successful model repair, cross-device bit-identical inference or secure autonomous execution.
 
 ## Install
 
@@ -97,7 +98,7 @@ For a toy trace, POST `{"model_id":"toy","prompt":"hello world","target_layers":
 
 ```powershell
 .venv\Scripts\python -m pytest                       # T1: offline deterministic correctness
-.venv\Scripts\python -m pytest -m empirical          # T2: measured tiny-model latency, not a research acceptance gate
+.venv\Scripts\python -m pytest -m empirical          # T2: offline pretrained experiments and latency; recorded outcomes
 .venv\Scripts\python -m scripts.empirical_summary    # table against declared bands
 .venv\Scripts\python -m ruff check weightforge tests scripts
 .venv\Scripts\python -m ruff format --check weightforge tests scripts

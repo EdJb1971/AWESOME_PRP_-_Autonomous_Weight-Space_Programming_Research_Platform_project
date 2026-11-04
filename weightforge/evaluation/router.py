@@ -3,6 +3,8 @@ from starlette.concurrency import run_in_threadpool
 
 from weightforge.core.auth import require_token
 from weightforge.core.errors import ERROR_RESPONSES
+from weightforge.evaluation.control_schemas import ComparisonRequest, ComparisonResult
+from weightforge.evaluation.controls import get_comparison_service
 from weightforge.evaluation.engine import get_evaluation_engine
 from weightforge.evaluation.schemas import EvaluationRequest, EvaluationResult
 
@@ -14,6 +16,16 @@ router = APIRouter(
 @router.post("/run", response_model=EvaluationResult)
 async def run_evaluation(request: EvaluationRequest):
     return await run_in_threadpool(get_evaluation_engine().run, request)
+
+
+@router.post("/comparisons/run", response_model=ComparisonResult)
+async def run_comparison(request: ComparisonRequest):
+    return await run_in_threadpool(get_comparison_service().run, request)
+
+
+@router.get("/comparisons/{comparison_id}", response_model=ComparisonResult)
+def get_comparison(comparison_id: str):
+    return get_comparison_service().read(comparison_id)
 
 
 @router.get("/{evaluation_id}", response_model=EvaluationResult)

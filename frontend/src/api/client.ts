@@ -10,6 +10,7 @@ import type { components, paths } from "./schema";
 
 type Schemas = components["schemas"];
 export type EvaluationRequest = Schemas["EvaluationRequest"];
+export type ComparisonRequest = Schemas["ComparisonRequest"];
 export type EvaluationMetric = Schemas["MetricRequirement"]["metric"];
 export type LoadModelRequest = Schemas["LoadModelRequest"];
 export type ModelInfo = Schemas["ModelInfo"];
@@ -118,6 +119,7 @@ async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Re
 }
 
 export const apiClient = {
+  runComparison: (body: ComparisonRequest) => unwrap(http.POST("/api/v1/evaluations/comparisons/run", { body })),
   runEvaluation: (body: EvaluationRequest) => unwrap(http.POST("/api/v1/evaluations/run", { body })),
   getEvaluation: (evaluationId: string) => unwrap(http.GET("/api/v1/evaluations/{evaluation_id}", { params: { path: { evaluation_id: evaluationId } } })),
   listDatasets: (offset = 0) => unwrap(http.GET("/api/v1/datasets", { params: { query: { offset, limit: 20 } } })),

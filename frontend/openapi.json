@@ -441,6 +441,357 @@
         "title": "CausalInterventionSpec",
         "type": "object"
       },
+      "ComparisonRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "alpha": {
+            "default": 0.05,
+            "exclusiveMinimum": 0.0,
+            "maximum": 0.05,
+            "title": "Alpha",
+            "type": "number"
+          },
+          "candidate_count": {
+            "default": 1,
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Candidate Count",
+            "type": "integer"
+          },
+          "confirmatory": {
+            "const": false,
+            "default": false,
+            "title": "Confirmatory",
+            "type": "boolean"
+          },
+          "feedback_evaluations": {
+            "default": 0,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Feedback Evaluations",
+            "type": "integer"
+          },
+          "model_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Model Id",
+            "type": "string"
+          },
+          "norm_relative_tolerance": {
+            "default": 0.0001,
+            "maximum": 0.05,
+            "minimum": 0.0,
+            "title": "Norm Relative Tolerance",
+            "type": "number"
+          },
+          "patch_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "title": "Patch Id",
+            "type": "string"
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/EvaluationProtocol"
+          },
+          "random_seeds": {
+            "items": {
+              "maximum": 4294967295.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 256,
+            "minItems": 19,
+            "title": "Random Seeds",
+            "type": "array"
+          },
+          "resamples": {
+            "default": 1999,
+            "maximum": 9999.0,
+            "minimum": 999.0,
+            "title": "Resamples",
+            "type": "integer"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "statistics_seed": {
+            "default": 0,
+            "maximum": 4294967295.0,
+            "minimum": 0.0,
+            "title": "Statistics Seed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model_id",
+          "patch_id",
+          "protocol"
+        ],
+        "title": "ComparisonRequest",
+        "type": "object"
+      },
+      "ComparisonResult": {
+        "additionalProperties": false,
+        "properties": {
+          "addressed_elements": {
+            "title": "Addressed Elements",
+            "type": "integer"
+          },
+          "base_fingerprint": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Base Fingerprint",
+            "type": "string"
+          },
+          "candidate_r2": {
+            "title": "Candidate R2",
+            "type": "boolean"
+          },
+          "catalog_eligible": {
+            "const": false,
+            "default": false,
+            "title": "Catalog Eligible",
+            "type": "boolean"
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/StatisticalClaim"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "comparison_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Comparison Id",
+            "type": "string"
+          },
+          "construction_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Construction Rank"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ExecutionCounts"
+          },
+          "decision": {
+            "enum": [
+              "supported",
+              "rejected",
+              "inconclusive",
+              "descriptive"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "environment": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Environment",
+            "type": "object"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "family_size": {
+            "title": "Family Size",
+            "type": "integer"
+          },
+          "limitation": {
+            "title": "Limitation",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "no_op_r1": {
+            "title": "No Op R1",
+            "type": "boolean"
+          },
+          "no_op_r2": {
+            "title": "No Op R2",
+            "type": "boolean"
+          },
+          "protocol_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Protocol Digest",
+            "type": "string"
+          },
+          "request": {
+            "$ref": "#/components/schemas/ComparisonRequest"
+          },
+          "request_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Request Digest",
+            "type": "string"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/ControlRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "sampler": {
+            "const": "cpu_float64_gaussian_or_factor_product_v1",
+            "default": "cpu_float64_gaussian_or_factor_product_v1",
+            "title": "Sampler",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "selection_history_verified": {
+            "const": false,
+            "default": false,
+            "title": "Selection History Verified",
+            "type": "boolean"
+          },
+          "source_content_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Content Digest",
+            "type": "string"
+          },
+          "source_state_id": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source State Id",
+            "type": "string"
+          },
+          "source_unchanged": {
+            "title": "Source Unchanged",
+            "type": "boolean"
+          },
+          "statistics_method": {
+            "const": "paired_cluster_basic_bootstrap_label_swap_v1",
+            "default": "paired_cluster_basic_bootstrap_label_swap_v1",
+            "title": "Statistics Method",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "incomplete",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "comparison_id",
+          "protocol_digest",
+          "request_digest",
+          "request",
+          "model_id",
+          "base_fingerprint",
+          "source_state_id",
+          "source_content_digest",
+          "source_unchanged",
+          "environment",
+          "no_op_r1",
+          "no_op_r2",
+          "candidate_r2",
+          "addressed_elements",
+          "status",
+          "decision",
+          "family_size",
+          "counts",
+          "runs",
+          "claims",
+          "limitation"
+        ],
+        "title": "ComparisonResult",
+        "type": "object"
+      },
+      "ControlRun": {
+        "additionalProperties": false,
+        "properties": {
+          "content_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Content Digest",
+            "type": "string"
+          },
+          "delta_l2": {
+            "title": "Delta L2",
+            "type": "number"
+          },
+          "evaluation_id": {
+            "title": "Evaluation Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "baseline",
+              "candidate",
+              "candidate_repeat",
+              "no_op",
+              "shuffle",
+              "random"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "norm_matched": {
+            "title": "Norm Matched",
+            "type": "boolean"
+          },
+          "patch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PatchRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "state_id": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "State Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "evaluation_id",
+          "state_id",
+          "content_digest",
+          "delta_l2",
+          "norm_matched"
+        ],
+        "title": "ControlRun",
+        "type": "object"
+      },
       "CreateSessionRequest": {
         "properties": {
           "hypothesis": {
@@ -3969,6 +4320,216 @@
         "title": "StarterInfo",
         "type": "object"
       },
+      "StatisticalClaim": {
+        "additionalProperties": false,
+        "properties": {
+          "adjusted_ci": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjusted Ci"
+          },
+          "adjusted_p_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjusted P Value"
+          },
+          "baseline": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline"
+          },
+          "candidate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate"
+          },
+          "candidate_ci": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Ci"
+          },
+          "ci95": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ci95"
+          },
+          "decision": {
+            "enum": [
+              "supported",
+              "rejected",
+              "inconclusive",
+              "descriptive"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "direction": {
+            "title": "Direction",
+            "type": "string"
+          },
+          "effect": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effect"
+          },
+          "exact_permutations": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exact Permutations"
+          },
+          "independent_groups": {
+            "default": 0,
+            "title": "Independent Groups",
+            "type": "integer"
+          },
+          "metric": {
+            "enum": [
+              "accuracy",
+              "mean_target_logprob",
+              "logit_difference",
+              "perplexity"
+            ],
+            "title": "Metric",
+            "type": "string"
+          },
+          "p_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Value"
+          },
+          "panel_index": {
+            "title": "Panel Index",
+            "type": "integer"
+          },
+          "random_effects": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Random Effects",
+            "type": "array"
+          },
+          "random_p_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Random P Value"
+          },
+          "random_percentile95": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Random Percentile95"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "shuffle_effect": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shuffle Effect"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold"
+          }
+        },
+        "required": [
+          "panel_index",
+          "metric",
+          "direction",
+          "decision",
+          "reason"
+        ],
+        "title": "StatisticalClaim",
+        "type": "object"
+      },
       "SweepRequest": {
         "additionalProperties": false,
         "properties": {
@@ -6894,6 +7455,259 @@
         "summary": "Dataset Examples",
         "tags": [
           "Datasets"
+        ]
+      }
+    },
+    "/api/v1/evaluations/comparisons/run": {
+      "post": {
+        "operationId": "run_comparison_api_v1_evaluations_comparisons_run_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComparisonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Run Comparison",
+        "tags": [
+          "Evaluation"
+        ]
+      }
+    },
+    "/api/v1/evaluations/comparisons/{comparison_id}": {
+      "get": {
+        "operationId": "get_comparison_api_v1_evaluations_comparisons__comparison_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "comparison_id",
+            "required": true,
+            "schema": {
+              "title": "Comparison Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComparisonResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Comparison",
+        "tags": [
+          "Evaluation"
         ]
       }
     },

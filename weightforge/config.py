@@ -73,6 +73,9 @@ class Settings(BaseSettings):
     max_evaluation_context_tokens: int = Field(256, ge=8, le=4096)
     max_evaluation_logit_bytes: int = Field(256 * 1024**2, ge=1024, le=4 * 1024**3)
     max_evaluation_reports: int = Field(1000, ge=1, le=10000)
+    max_control_elements: int = Field(16384, ge=1, le=65536)
+    max_control_staging_bytes: int = Field(1024**3, ge=1024, le=4 * 1024**3)
+    max_control_forward_invocations: int = Field(8192, ge=1, le=262144)
 
     @field_validator("auth_token")
     @classmethod

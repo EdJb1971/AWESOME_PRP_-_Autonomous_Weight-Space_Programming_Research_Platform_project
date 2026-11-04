@@ -242,6 +242,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/comparisons/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Comparison */
+        post: operations["run_comparison_api_v1_evaluations_comparisons_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/comparisons/{comparison_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Comparison */
+        get: operations["get_comparison_api_v1_evaluations_comparisons__comparison_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/run": {
         parameters: {
             query?: never;
@@ -1000,6 +1034,164 @@ export interface components {
              * @description Toy module name to intervene upon
              */
             target_layer: string;
+        };
+        /** ComparisonRequest */
+        ComparisonRequest: {
+            /**
+             * Alpha
+             * @default 0.05
+             */
+            alpha: number;
+            /**
+             * Candidate Count
+             * @default 1
+             */
+            candidate_count: number;
+            /**
+             * Confirmatory
+             * @default false
+             * @constant
+             */
+            confirmatory: false;
+            /**
+             * Feedback Evaluations
+             * @default 0
+             */
+            feedback_evaluations: number;
+            /** Model Id */
+            model_id: string;
+            /**
+             * Norm Relative Tolerance
+             * @default 0.0001
+             */
+            norm_relative_tolerance: number;
+            /** Patch Id */
+            patch_id: string;
+            protocol: components["schemas"]["EvaluationProtocol"];
+            /** Random Seeds */
+            random_seeds?: number[];
+            /**
+             * Resamples
+             * @default 1999
+             */
+            resamples: number;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /**
+             * Statistics Seed
+             * @default 0
+             */
+            statistics_seed: number;
+        };
+        /** ComparisonResult */
+        ComparisonResult: {
+            /** Addressed Elements */
+            addressed_elements: number;
+            /** Base Fingerprint */
+            base_fingerprint: string;
+            /** Candidate R2 */
+            candidate_r2: boolean;
+            /**
+             * Catalog Eligible
+             * @default false
+             * @constant
+             */
+            catalog_eligible: false;
+            /** Claims */
+            claims: components["schemas"]["StatisticalClaim"][];
+            /** Comparison Id */
+            comparison_id: string;
+            /** Construction Rank */
+            construction_rank?: number | null;
+            counts: components["schemas"]["ExecutionCounts"];
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "supported" | "rejected" | "inconclusive" | "descriptive";
+            /** Environment */
+            environment: {
+                [key: string]: string;
+            };
+            /** Error Code */
+            error_code?: string | null;
+            /** Family Size */
+            family_size: number;
+            /** Limitation */
+            limitation: string;
+            /** Model Id */
+            model_id: string;
+            /** No Op R1 */
+            no_op_r1: boolean;
+            /** No Op R2 */
+            no_op_r2: boolean;
+            /** Protocol Digest */
+            protocol_digest: string;
+            request: components["schemas"]["ComparisonRequest"];
+            /** Request Digest */
+            request_digest: string;
+            /** Runs */
+            runs: components["schemas"]["ControlRun"][];
+            /**
+             * Sampler
+             * @default cpu_float64_gaussian_or_factor_product_v1
+             * @constant
+             */
+            sampler: "cpu_float64_gaussian_or_factor_product_v1";
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /**
+             * Selection History Verified
+             * @default false
+             * @constant
+             */
+            selection_history_verified: false;
+            /** Source Content Digest */
+            source_content_digest: string;
+            /** Source State Id */
+            source_state_id: string;
+            /** Source Unchanged */
+            source_unchanged: boolean;
+            /**
+             * Statistics Method
+             * @default paired_cluster_basic_bootstrap_label_swap_v1
+             * @constant
+             */
+            statistics_method: "paired_cluster_basic_bootstrap_label_swap_v1";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "incomplete" | "failed";
+        };
+        /** ControlRun */
+        ControlRun: {
+            /** Content Digest */
+            content_digest: string;
+            /** Delta L2 */
+            delta_l2: number;
+            /** Evaluation Id */
+            evaluation_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "baseline" | "candidate" | "candidate_repeat" | "no_op" | "shuffle" | "random";
+            /** Norm Matched */
+            norm_matched: boolean;
+            patch?: components["schemas"]["PatchRecord"] | null;
+            /** Seed */
+            seed?: number | null;
+            /** State Id */
+            state_id: string;
         };
         /** CreateSessionRequest */
         CreateSessionRequest: {
@@ -2379,6 +2571,58 @@ export interface components {
             key: string;
             /** Name */
             name: string;
+        };
+        /** StatisticalClaim */
+        StatisticalClaim: {
+            /** Adjusted Ci */
+            adjusted_ci?: number[] | null;
+            /** Adjusted P Value */
+            adjusted_p_value?: number | null;
+            /** Baseline */
+            baseline?: number | null;
+            /** Candidate */
+            candidate?: number | null;
+            /** Candidate Ci */
+            candidate_ci?: number[] | null;
+            /** Ci95 */
+            ci95?: number[] | null;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "supported" | "rejected" | "inconclusive" | "descriptive";
+            /** Direction */
+            direction: string;
+            /** Effect */
+            effect?: number | null;
+            /** Exact Permutations */
+            exact_permutations?: boolean | null;
+            /**
+             * Independent Groups
+             * @default 0
+             */
+            independent_groups: number;
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "accuracy" | "mean_target_logprob" | "logit_difference" | "perplexity";
+            /** P Value */
+            p_value?: number | null;
+            /** Panel Index */
+            panel_index: number;
+            /** Random Effects */
+            random_effects?: number[];
+            /** Random P Value */
+            random_p_value?: number | null;
+            /** Random Percentile95 */
+            random_percentile95?: number | null;
+            /** Reason */
+            reason: string;
+            /** Shuffle Effect */
+            shuffle_effect?: number | null;
+            /** Threshold */
+            threshold?: number | null;
         };
         /** SweepRequest */
         SweepRequest: {
@@ -4156,6 +4400,214 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DatasetExamples"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    run_comparison_api_v1_evaluations_comparisons_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComparisonRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComparisonResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_comparison_api_v1_evaluations_comparisons__comparison_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                comparison_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComparisonResult"];
                 };
             };
             /** @description Bad Request */

@@ -243,7 +243,7 @@ class EvaluationEngine:
             decision="descriptive"
             if protocol.decision_rule == "descriptive" and not protocol.required_controls and status == "completed"
             else "inconclusive",
-            limitation="Measurements only. Controls/acceptance rules (3.3) and preservation gates (3.4) are not implemented. No verified-edit claim.",
+            limitation="Descriptive measurements only. Use controlled comparisons (3.3) for statistical decisions; off-target preservation gates (3.4) are pending. No verified-edit claim.",
             error_code=error_code,
             model_id=handle.model_id,
             **identity,

@@ -53,6 +53,6 @@ export function DatasetRegistry() {
       {examples.data && examples.data.total > 10 && <div className="flex gap-3"><button disabled={exampleOffset === 0} onClick={() => setExampleOffset(Math.max(0, exampleOffset - 10))}>Previous prompts</button><button disabled={exampleOffset + 10 >= examples.data.total} onClick={() => setExampleOffset(exampleOffset + 10)}>Next prompts</button></div>}
     </div>}
     <EvaluationControls datasetId={selected} />
-    <p className="text-sm text-amber-200">Scientific controls and artifact acceptance gates are not available yet. Legacy Benchmark execution still returns 501.</p>
+    <p className="text-sm text-amber-200">Statistical controls are available above. Off-target preservation and catalog acceptance gates are pending. Legacy Benchmark execution still returns 501.</p>
   </section>;
 }

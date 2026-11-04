@@ -8,15 +8,15 @@
 
 ## Where we are
 
-> **Last updated:** 2026-11-05 · **Phase:** 3 (descriptive evaluation complete; next is controls/statistics)
+> **Last updated:** 2026-11-05 · **Phase:** 3 (controlled evaluation complete; next is off-target regression)
 >
-> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify · 2.2 Durable journals/restart restore · 2.3 Hardened edits/budgets/preview/uploads · 2.4 Verified checkpoint saving · 3.1 Dataset registry · 3.2 Evaluation engine
+> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify · 2.2 Durable journals/restart restore · 2.3 Hardened edits/budgets/preview/uploads · 2.4 Verified checkpoint saving · 3.1 Dataset registry · 3.2 Evaluation engine · 3.3 Controls/statistics
 >
-> **Next:** **3.3 Honest controls & statistics.** Baseline/candidate/random/shuffle/no-op comparisons, objective-specific decisions and grouped confidence intervals.
+> **Next:** **3.4 Off-target regression suite.** Configurable side-effect panels, neighbourhood checks and preservation gates.
 >
 > **Research alignment (2026-11-05):** Generic objectives, analysis-only experiments, conversational/relational evaluation, external-checkpoint comparison and selective restoration are explicit planned requirements. See [experiment design](docs/experiment-design.md). Registry/group metadata is implemented in 3.1; the later research capabilities remain planned in the existing slice order.
 >
-> **State of the build:** Through 3.2, independent versioned protocols measure loaded states using batched likelihood/choice/exact-match/LM metrics and bounded generated-history conversations. Reports retain numeric evidence, groups, stopping/truncation rates, actual forward/sequence/token work and source/config/tokenizer/environment identities; full state verification precedes cache access. Test execution stays locked. Local T1 782 passed / 11 skips; all 13 browser tests passed with reviewed evaluation screenshot, plus typing/contracts/build/tooling/lint/format. GPT-2 T2 on six authored dev/val facts recorded strict exact-match accuracy 0/6 (descriptive 95% Wilson interval [0, 0.3903]) and exact repeated scores; no controls or repair claim. Next is 3.3; work continues directly on `main`. [Evaluation details](docs/evaluation.md), [implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main/weightforge/evaluation), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain).
+> **State of the build:** Through 3.3, isolated original/candidate/shuffle/random trials use the real evaluation engine and stored-value replay/revert, preserving the live source. Grouped basic-bootstrap intervals, paired label-swap tests, finite control-rank p-values and Bonferroni selection families drive explicit exploratory decisions. Norm, no-op and score-repeat checks gate support; catalog eligibility remains false. Local T1 810 passed / 11 skips and all 14 browser tests passed; calibration over 1,000 known-null simulations records 94.7% interval coverage and 5.0% paired-test false positives. The GPT-2 trace-guided edit did not meet improvement criteria (effect −0.50946, CI crosses zero, paired p 0.53125); source and repeats verify. Current comparisons require one active patch on the original base; grouped-stack generalization is tracked in 4.2. Next is 3.4. [Details](docs/controlled-evaluation.md), [implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main/weightforge/evaluation/controls.py), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain).
 >
 > Update this block at the end of every slice. Conventions and gotchas: [AGENTS.md](AGENTS.md).
 
@@ -429,7 +429,7 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
 
 - **Fixes:** D2 (the "score" formula is deleted), §3.7.
 
-### - [ ] 3.3 Honest controls & statistics (L)
+### - [x] 3.3 Honest controls & statistics (L) ✅ 2026-11-05
 - **Scope:** for a candidate patch, evaluate with the **same** engine and the same dataset:
   1. the **baseline** (the actual original state),
   2. the **candidate**,
@@ -444,6 +444,8 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
     - **Determinism:** control seeds are recorded, and re-running with the same seeds reproduces the control scores exactly (**R2**).
     - **Objective semantics:** planted improvement, suppression and preservation fixtures use their declared directions/bounds; descriptive and incomplete reports cannot be labelled verified successes. Grouped resampling preserves complete groups and a changed decision rule creates a new protocol identity.
   - **T2:** for a GPT-2 small edit produced by the Phase 1 workflow, the full control report (effect, CI, control distribution, decision) is recorded. Whether that particular edit passes is a research result, not a test criterion.
+> **As built (3.3):** Added controlled run/read APIs and workbench comparisons. A private verified reload of the source checkpoint measures baseline, exact candidate replay, apply/revert no-op, candidate repeat, shuffle and seeded norm/subspace-matched random edits through the same evaluator. Realised norms and construction-rank constraints are explicit; casting mismatch prevents support. Source tensor/stack/journal snapshots remain unchanged, including failure paths. Whole-group/token-weighted sufficient statistics feed basic-bootstrap CIs, exact small-group or +1 Monte Carlo paired swaps and conservative control ranks. Declared selection families adjust CIs/p-values; descriptive, bound, missing/failed and insufficient-resolution outcomes never acquire a catalog badge. Bounded inputs, forward reservations, parameter staging, private typed reports and checksummed provenance ship together. Local T1 810 passed / 11 skips, all 14 browser checks and quality gates pass. The 1,000-simulation calibration is 94.7% coverage / 5.0% false positives; the actual application decision matches an independent 1,000-random-candidate oracle. GPT-2 small T2 records a rejected trace-guided improvement hypothesis with full controls, stable repeats and unchanged source. **Scope:** exactly one active patch on its original base; aggregate multi-parameter/stack controls move to 4.2 with acceptance criteria. Preservation gates remain 3.4; test exposure/confirmation 3.5; verified artifacts 4.3; performance/retention/cancellation 7.x. [Methods and limitations](docs/controlled-evaluation.md).
+
 - **Fixes:** D2, D17, §3.7 (controls, no-op, seeding, rigged gate).
 
 ### - [ ] 3.4 Off-target regression suite (M)
@@ -472,15 +474,17 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
 - **Done when (T1):** the same patch applied through the REST route or through an agent tool produces identical lineage records, the same `state_id` and the same `content_digest`.
 - **Fixes:** S2.
 
-### - [ ] 4.2 Typed experiment DAG (M)
+### - [ ] 4.2 Typed experiment DAG (L)
 - **Scope**
   - Add a versioned experiment specification referencing the 3.2 protocol: hypothesis/objective, model-state references, candidate method/configuration, permitted operations, parameter/resource constraints, evidence policy, seeds and approval policy. Analysis-only experiments need no patch. REST, UI, scripting and supervised agents use the same validated specification; no hard-coded Rename/Swap/Forget subsystems.
   - Record planned versus actual execution, method/version, environment, failures and unsuccessful/inconclusive outcomes. Support bounded experiment matrices across supported model families, entity pairs, methods and seeds; preserve every trial and explicit unsupported cells, not just the best candidate. Scheduling and hardware admission remain 6.x/7.x.
   - The DB gets real tables: `experiments`, `runs` (`run_id`, `parent_run_id`, `kind`, `inputs`, `outputs`, `state_id_before`, `state_id_after`, `content_digest_before`, `content_digest_after`, `started_at`, `finished_at`, `status`), `patches`, `evaluations`, `datasets`.
   - Branching works naturally: revert and try something else, and you get a new branch.
+  - Generalize 3.3's single-patch controls to explicit baseline/candidate branches and complete multi-parameter patch stacks, with aggregate realised norms and per-parameter/rank/subspace constraints. Never silently compare only the last patch against an alleged original baseline.
   - Migrations move to **Alembic**. Add unique constraints, and use atomic updates or row locks for counters.
 - **Done when (T1):** the DAG for a session with a revert shows two branches. Concurrency tests (parallel tool calls) show no lost updates. Each run's recorded `content_digest_after` matches a fresh verify.
   - One specification runs with two candidate methods and with no mutation; invalid versions fail before side effects. A small scripted matrix retains successes, failures, skipped incompatibilities and costs. Specification serialization round-trips its identity and all trial statuses without implying equal parameter coordinates across architectures; portable archive import/export follows in 4.3.
+  - A two-parameter candidate stack is controlled against its declared baseline with aggregate norms and all prior edits represented; ambiguous baselines and mismatched subspaces are refused.
 - **Fixes:** S5, D12 (budget races), §3.8 "DAG is a flat list", §3.10.
 
 ### - [ ] 4.3 Catalog v2: reproducible artifacts (M)

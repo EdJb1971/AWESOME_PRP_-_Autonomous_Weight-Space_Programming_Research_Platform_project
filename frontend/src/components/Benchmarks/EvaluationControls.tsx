@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiClient } from "../../api/client";
 import type { EvaluationMetric, EvaluationRequest } from "../../api/client";
+import { ComparisonControls } from "./ComparisonControls";
 
 const METRICS: EvaluationMetric[] = ["accuracy", "mean_target_logprob", "logit_difference", "perplexity"];
 const metricName = (value: string) => value.replaceAll("_", " ");
@@ -65,5 +66,6 @@ export function EvaluationControls({ datasetId }: { datasetId: string }) {
         <details><summary className="cursor-pointer text-sm">Per-example and turn evidence</summary><div className="overflow-x-auto"><table className="w-full text-xs text-left"><thead><tr><th>Example / turn</th><th>Group</th><th>Accuracy</th><th>Target log-prob sum</th><th>Stop / truncation</th></tr></thead><tbody>{panel.examples.slice(examplePage * 20, examplePage * 20 + 20).map(example => <tr key={`${example.example_id}-${example.turn}`}><td>{example.example_id}{example.turn !== null && ` / ${example.turn}`}{example.challenge && " (challenge)"}</td><td>{example.group}</td><td>{example.accuracy ?? "n/a"}</td><td>{example.target_logprob_sum?.toPrecision(6) ?? "n/a"}</td><td>{example.stop_reason ?? "n/a"} / {example.truncated_context_tokens}</td></tr>)}</tbody></table></div>{panel.examples.length > 20 && <div className="flex gap-4"><button disabled={examplePage === 0} onClick={() => setExamplePage(examplePage - 1)}>Previous scores</button><button disabled={(examplePage + 1) * 20 >= panel.examples.length} onClick={() => setExamplePage(examplePage + 1)}>Next scores</button></div>}</details>
       </div>)}
     </div>}
+    <ComparisonControls modelId={selectedModel} datasetId={datasetId} />
   </section>;
 }

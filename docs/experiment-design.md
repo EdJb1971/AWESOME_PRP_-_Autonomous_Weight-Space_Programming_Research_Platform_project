@@ -1,6 +1,6 @@
 # Experiment architecture: research direction
 
-**Status: research direction, updated 2026-11-05.** This document records design constraints, not an implemented generic experiment API. The implemented boundary is Slice 3.2: registry, private group metadata, independent versioned evaluation, bounded conversations, numeric reports and verified caching are available; scientific controls/decisions, experiment specifications and search remain planned. [ROADMAP.md](../ROADMAP.md) owns slice order and acceptance criteria. Next is 3.3. No completed milestone is reopened.
+**Status: research direction, updated 2026-11-05.** This document records design constraints, not an implemented generic experiment API. The implemented boundary is Slice 3.3: registry, private group metadata, independent versioned evaluation, bounded conversations, numeric reports and verified caching are available; isolated single-patch controls and exploratory statistical decisions are implemented; automatic off-target gates, experiment specifications, stacked-candidate controls and search remain planned. [ROADMAP.md](../ROADMAP.md) owns slice order and acceptance criteria. Next is 3.4. No completed milestone is reopened.
 
 ## Purpose
 
