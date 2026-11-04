@@ -23,11 +23,11 @@ npm install --prefix frontend
 
 .venv\Scripts\weightforge dev             # API :8000 (auto-reload) + UI http://127.0.0.1:5280
 .venv\Scripts\weightforge serve           # API only
-.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 492 passed, 7 skipped
+.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 620 passed, 8 skipped
 .venv\Scripts\python -m pytest -m empirical   # T2 demonstrations -> reports/empirical/*.json
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
-npm --prefix frontend run test:e2e       # 9 real-API browser tests; install Chromium once with Playwright
+npm --prefix frontend run test:e2e       # 10 real-API browser tests; install Chromium once with Playwright
 npm --prefix frontend run test:tooling   # generator dependency compatibility and stale-type rejection
 .venv\Scripts\python -m ruff check weightforge tests scripts
 .venv\Scripts\python -m ruff format --check weightforge tests scripts
@@ -59,7 +59,7 @@ Hard rules from the roadmap:
 - **T1 tests gate merges and must be deterministic** (toy or tiny models, no network). Pretrained-model behaviour is **T2**: it's recorded, never asserted as a hard gate.
 - **Exact status codes in tests.** Never `in (400, 404, 422)`.
 
-## 4. Codebase conventions (after Slice 2.2)
+## 4. Codebase conventions (after Slice 2.3)
 
 **Backend** (`weightforge/`; renamed from `backend.src` in Slice 1.1)
 - **Configuration:** only via `weightforge.config.get_settings()` (`WEIGHTFORGE_*` env vars or `.env`). No `os.environ` anywhere else.
@@ -86,6 +86,8 @@ Hard rules from the roadmap:
 
 **Patch state (2.1):** mutations write stored CPU-realised values under model/parameter/journal locks. Use the stack manager, never mutate the ledger directly. Fast verification checks named touched parameters; full verification scans all live parameters. API startup enables deterministic Torch algorithms; direct Python edit callers must enable them. Payloads live under data_dir/patch-blobs; inference-model journals save atomically under data_dir/patch-journals. Restore is explicit onto a verified loaded base. Journal locks and revision CAS prevent stale writes. Read docs/patch-persistence.md before changing persistence or publication.
 
+**Edit path (2.3):** use the engine for prepare/preview/commit. Budgets measure the cast result in fp64; addressed counts include zero deltas. Categories are server-derived; legacy `transform_type` is ignored for compatibility. Dry-run never calls the journal writer. Factor POST is the sole streaming-body exception in request middleware; auth precedes ingestion, all bytes/lengths are checked, and no artifact publishes before EOF. Headers/shapes/dtypes and bounded raw numeric scans validate factors before Torch allocation. Stored provenance uses an internal validation context to preserve old large-inline journals; never expose that context to API callers. See docs/edit-operations.md.
+
 ## 5. Unavailable or limited (do not build on these as working features)
 
 | Capability | Current behavior | Implemented in |
@@ -94,7 +96,7 @@ Hard rules from the roadmap:
 | Benchmarks | 501 at service and API/tool boundaries; synthetic scoring and controls deleted | 3.x |
 | GGUF/Ollama export | 501; placeholder writers and fake parity results deleted | 8.x |
 | Agent | Manual JSON tool dispatcher, no LLM. Budget side effects/races remain open. | 6.x |
-| Rollback | Ordered stored-value journal; individual revert, disjoint middle undo, fast/full verify and explicit baseline recovery. Durable journals and explicit verified restart restore are implemented. Realised budgets remain 2.3. Read docs/patch-stacks.md before changing state logic. | 2.1–2.2 done; 2.3 next |
+| Rollback | Ordered stored-value journal; individual revert, disjoint middle undo, fast/full verify and explicit baseline recovery. Durable journals and explicit verified restart restore are implemented. Realised budgets, rounding reports, dry-run and uploaded factors are implemented; checkpoint saving is next in 2.4. Read docs/patch-stacks.md before changing state logic. | 2.1–2.3 done; 2.4 next |
 | UI model loading | Real loading, module/parameter ownership, tracing, interventions and patch-stack controls are wired. | 1.3 |
 | Catalog | New registration 501; stored metadata is `legacy_unverified`, with no replay guarantee | 3.x–4.x |
 

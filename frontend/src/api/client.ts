@@ -29,6 +29,7 @@ export type CausalInterventionSpec = Schemas["CausalInterventionSpec"];
 export type CausalEffectReport = Schemas["CausalEffectReport"];
 export type PatchManifest = Schemas["PatchManifest"];
 export type PatchApplicationResult = Schemas["PatchApplicationResult"];
+export type FactorArtifact = Schemas["FactorArtifact"];
 export type VerificationReport = Schemas["VerificationReport"];
 export type BenchmarkRunRequest = Schemas["BenchmarkRunRequest"];
 export type CreateSessionRequest = Schemas["CreateSessionRequest"];
@@ -114,6 +115,12 @@ async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Re
 }
 
 export const apiClient = {
+  uploadFactors: (modelId: string, targetLayer: string, file: File) => unwrap(http.POST("/api/v1/transforms/factors", {
+    params: { query: { model_id: modelId, target_layer: targetLayer } },
+    headers: { "Content-Type": "application/octet-stream" },
+    // OpenAPI represents binary bodies as strings; preserve the File's raw bytes on the wire.
+    body: file as unknown as string, bodySerializer: () => file,
+  })),
   savedPatchJournals: (offset = 0) => unwrap(http.GET("/api/v1/models/patch-journals/saved", { params: { query: { offset, limit: 50 } } })),
   restorePatchJournal: (modelId: string, journalId: string) => unwrap(http.POST("/api/v1/models/{model_id}/patches/restore", { params: { path: { model_id: modelId } }, body: { journal_id: journalId } })),
   patchStack: (modelId: string) => unwrap(http.GET("/api/v1/models/{model_id}/patches", { params: { path: { model_id: modelId } } })),

@@ -234,7 +234,7 @@ class TensorLoader:
 
     def load_tensor_slice(self, model_id: str, tensor_name: str) -> torch.Tensor:
         with self.model_lock(model_id), self.parameter_lock(model_id, tensor_name):
-            return self.parameter(model_id, tensor_name).detach().cpu().clone()
+            return self.parameter(model_id, tensor_name).detach().cpu().clone(memory_format=torch.contiguous_format)
 
     def get_all_tensor_names(self, model_id: str) -> list[str]:
         return sorted(self._registered_models.get(model_id, {}))

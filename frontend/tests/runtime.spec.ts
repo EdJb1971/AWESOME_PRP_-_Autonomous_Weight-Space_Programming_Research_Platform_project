@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { join } from "node:path";
 
 test.beforeEach(async ({ request }) => {
   const headers = { Authorization: "Bearer test-only-token-00000000000000000000000000000000" };
@@ -114,6 +115,42 @@ test("saved journal restores exact identity after unloading and reloading the ba
   await page.getByRole("link", { name: "Model Explorer" }).click();
   await panel.getByRole("button", { name: "Unload gpt2" }).click();
   await expect(panel.getByText("No real models loaded.")).toBeVisible();
+});
+
+test("preview reports budget violations and uploaded factors edit and revert real weights", async ({ page }, testInfo) => {
+  await page.addInitScript(() => sessionStorage.setItem("weightforge.authToken", "test-only-token-00000000000000000000000000000000"));
+  await page.goto("/explorer");
+  const panel = page.getByRole("region", { name: "Model runtime" });
+  await panel.getByRole("textbox", { name: "Checkpoint path or Hub ID" }).fill("browser-tiny");
+  await panel.getByRole("button", { name: "Load model", exact: true }).click();
+  await page.getByRole("button", { name: /^lm_head.weight/ }).click();
+  await page.getByRole("link", { name: "Weight Transforms" }).click();
+  const composer = page.getByRole("region", { name: "Weight edit composer" });
+  const stack = page.getByRole("region", { name: "Active patch stack" });
+  await expect(stack).toContainText("0 active patches");
+  await composer.getByRole("textbox", { name: "Maximum L2", exact: true }).fill("0");
+  await composer.getByRole("button", { name: "Preview edit", exact: true }).click();
+  const measurements = composer.getByRole("region", { name: "Edit measurements" });
+  await expect(measurements).toContainText("Dry-run complete");
+  await expect(measurements).toContainText("Budget violations: max_delta_l2");
+  await expect(stack).toContainText("0 active patches");
+  await composer.getByRole("textbox", { name: "Maximum L2", exact: true }).fill("1");
+  await composer.getByRole("combobox", { name: "Edit operation" }).selectOption("low_rank_update");
+  await composer.getByLabel("Safetensors factor file").setInputFiles(join(process.env.WEIGHTFORGE_E2E_DATA_DIR!, "browser-factors.safetensors"));
+  await composer.getByRole("button", { name: "Upload and validate factors" }).click();
+  await expect(composer.getByText("Validated factors:", { exact: false })).toBeVisible();
+  await composer.getByRole("button", { name: "Preview edit", exact: true }).click();
+  await expect(measurements).toContainText("All configured budgets passed.");
+  await expect(measurements).toContainText("Realised L2");
+  await expect(measurements).toContainText("Cast rounding L2");
+  await composer.getByRole("button", { name: "Apply In-Memory Patch" }).click();
+  await expect(measurements).toContainText("Patch Applied Successfully");
+  await expect(stack).toContainText("1 active patches");
+  await composer.screenshot({ path: testInfo.outputPath("realised-edit.png") });
+  await stack.getByRole("button", { name: "Revert patch 1" }).click();
+  await expect(stack).toContainText("0 active patches");
+  await page.getByRole("link", { name: "Model Explorer" }).click();
+  await panel.getByRole("button", { name: "Unload gpt2" }).click();
 });
 
 test("unsafe load paths show a useful failure", async ({ page }) => {

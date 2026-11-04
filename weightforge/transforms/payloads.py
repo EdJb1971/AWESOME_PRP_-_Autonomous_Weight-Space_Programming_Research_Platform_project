@@ -53,9 +53,17 @@ def load_provenance(record):
         raise StateIntegrityError("Patch operation provenance failed its hash check")
     try:
         values = json.loads(data, object_pairs_hook=unique_keys)
-        manifest = PatchManifest(model_id="provenance", patch_id=record.patch_id, **values)
+        manifest = PatchManifest.model_validate(
+            {**values, "model_id": "provenance", "patch_id": record.patch_id}, context={"stored_provenance": True}
+        )
         if manifest.operation.value != record.operation:
             raise ValueError("Operation differs")
+        if manifest.factor_id:
+            from weightforge.transforms.factors import read_factor_reference
+
+            artifact, _ = read_factor_reference(manifest.factor_id)
+            if artifact.base_fingerprint != record.base_fingerprint or artifact.target_layer != record.target_layer:
+                raise StateIntegrityError("Factor provenance belongs to a different base or parameter")
         return manifest
     except (ValueError, TypeError) as exc:
         raise StateIntegrityError("Invalid patch operation provenance") from exc

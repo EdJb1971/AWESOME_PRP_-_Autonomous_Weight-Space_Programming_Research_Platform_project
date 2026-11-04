@@ -62,6 +62,7 @@ class Settings(BaseSettings):
     max_patch_journal_bytes: int = Field(8 * 1024**2, ge=1024, le=64 * 1024**2)
     max_patch_restore_bytes: int = Field(1024**3, ge=1024, description="CPU before/after staging budget for restore")
     max_active_patches: int = Field(128, ge=1, le=4096, description="Active patch limit per model")
+    max_factor_upload_bytes: int = Field(64 * 1024**2, ge=1024, le=512 * 1024**2)
 
     @field_validator("auth_token")
     @classmethod

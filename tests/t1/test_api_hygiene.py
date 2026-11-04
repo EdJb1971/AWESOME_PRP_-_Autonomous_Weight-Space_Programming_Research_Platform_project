@@ -137,7 +137,7 @@ def test_domain_error_status_table_is_identical_across_routers(monkeypatch, rout
                 "target_layer": "w",
                 "operation": "scalar_scale",
                 "scale_factor": 2,
-                "l2_budget": 1,
+                "max_delta_l2": 1,
                 "transform_type": "CONVENTIONAL",
             },
         ),

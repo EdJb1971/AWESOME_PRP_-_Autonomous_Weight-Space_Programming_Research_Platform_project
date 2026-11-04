@@ -2,7 +2,7 @@
 
 A local-first workbench under development for inspecting and editing neural-network weights, with a planned supervised research loop.
 
-**Status: Durable patch journals and verified restart restore implemented (Slice 2.2).** The API and workbench run, contracts are generated, and correctness checks run on Windows and Linux. This is not yet an end-to-end weight-space research platform. [ROADMAP.md](ROADMAP.md) tracks implementation; [ARCHITECTURE.md](ARCHITECTURE.md) records the original audit and subsequent changes. Contributors should read [AGENTS.md](AGENTS.md).
+**Status: Realised edit budgets, rounding reports, dry-run and factor uploads implemented (Slice 2.3).** The API and workbench run, contracts are generated, and correctness checks run on Windows and Linux. This is not yet an end-to-end weight-space research platform. [ROADMAP.md](ROADMAP.md) tracks implementation; [ARCHITECTURE.md](ARCHITECTURE.md) records the original audit and subsequent changes. Contributors should read [AGENTS.md](AGENTS.md).
 
 ## What works today
 
@@ -10,7 +10,7 @@ A local-first workbench under development for inspecting and editing neural-netw
 |---|---|
 | Checkpoint inspection | The API enumerates safetensors shapes/dtypes and computes actual parameter counts, norms, sparsity, outliers and singular values. Reads are restricted to configured model roots. Sharded safetensors are supported; pickle inspection requires an explicit weights-only opt-in. |
 | Real model runtime | Loads real GPT-2, Llama and Qwen2 modules with their local tokenizer, validates canonical hook mappings, and reports base/state/content identity. Optional explicit Hub downloads go into the data directory. See [runtime details](docs/runtime.md). |
-| Tensor edits | Sparse coordinate edits, explicit low-rank factors and scalar scaling modify the loaded model’s actual parameters, with locking and live read-back hashes. Inspection sees the same values. Header-only IDs remain parameter containers without inference. |
+| Tensor edits | N-D sparse, row/column, scalar and low-rank edits modify the actual live parameters. CPU fp32/cast-once computation reports realised deltas and rounding; four budgets gate publication. Dry-run previews effects without writing a patch/journal. Bounded safetensors factor uploads are wired into the workbench. [Edit details](docs/edit-operations.md). Header-only IDs remain live-only parameter containers. |
 | Patch stacks and recovery | Individual revert preserves other active edits; disjoint middle edits can be removed. Stored fp32/fp16/bf16 values replay exactly (R1), with fast/full verification and explicit whole-model baseline recovery. Inference-model journals save automatically and restore explicitly after restart. See [persistence details](docs/patch-persistence.md). See [patch-stack details](docs/patch-stacks.md). |
 | Real activation tracing | Canonical pre/post hooks, batched token-level norms, final-normalized logit lens and optional hash-verified safetensors snapshots. Same live module as edits. See [trace details](docs/real-tracing.md). |
 | Real activation interventions | Zero/reference mean/resample ablation, aligned donor patching, provided/stored/difference-of-means steering, separate scaling, actual target metrics/full-vocab KL and measured sweep grids. [Details](docs/real-interventions.md). |
@@ -28,7 +28,7 @@ A local-first workbench under development for inspecting and editing neural-netw
 - **Catalog registration:** returns **501** until real evaluations and reproducible artifacts exist in Phases 3–4. Old synthetic benchmark records cannot authorize new registrations.
 - **Autonomous research:** planned in Phase 6, after the runtime, editing and evaluation foundations.
 
-The remaining correctness limits matter: delta budgets do not yet report post-cast rounding; header-only inspection containers remain live-only; runtime loading has conservative RAM/VRAM admission, but the memory guard does not enforce a general inference-memory ceiling; and dispatcher budget exhaustion can occur after a mutation. Token counters are character-based estimates, not measured LLM usage. These are tracked in the roadmap. The current R1 stored-value replay guarantee does not establish successful model repair, cross-device bit-identical inference or secure autonomous execution.
+The remaining correctness limits matter: checkpoint saving is next in 2.4; header-only inspection containers remain live-only; runtime loading has conservative RAM/VRAM admission, but the memory guard does not enforce a general inference-memory ceiling; and dispatcher budget exhaustion can occur after a mutation. Token counters are character-based estimates, not measured LLM usage. These are tracked in the roadmap. The current R1 stored-value replay guarantee does not establish successful model repair, cross-device bit-identical inference or secure autonomous execution.
 
 ## Install
 
@@ -72,7 +72,8 @@ Interactive reference: `http://127.0.0.1:8000/docs` (Authorize with the startup 
 | `GET /api/v1/models/{model_id}/structure`, `POST /api/v1/models/{model_id}/trace` | Separate module/parameter ownership and real canonical aggregate traces |
 | `POST /api/v1/models/inspect` | Register/enumerate a checkpoint and return its model ID and parameter table |
 | `POST /api/v1/models/inspect/tensor` | Inspect a registered parameter's actual tensor statistics |
-| `POST /api/v1/transforms/apply` | Edit the selected live model parameter (or a parameter-only inspection container) |
+| `POST /api/v1/transforms/apply` | Preview or commit a post-cast-budgeted edit; request categories are server-derived |
+| `POST /api/v1/transforms/factors?model_id=...&target_layer=...` | Stream raw safetensors U/V under a size cap; return a validated factor handle |
 | `POST /api/v1/transforms/rollback` | Revert only the requested patch, preserving other disjoint edits |
 | `GET /api/v1/models/{model_id}/patches`, `POST .../patches/{patch_id}/revert`, `POST .../patches/replay` | List/revert/replay the active stored-value journal |
 | `POST /api/v1/models/{model_id}/verify`, `POST .../reset` | Fast/full state verification and explicit baseline reset/recovery |

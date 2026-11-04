@@ -59,9 +59,11 @@ class RequestMiddleware:
 
         try:
             settings = get_settings()
+            factor_upload = scope["path"] == "/api/v1/transforms/factors" and scope["method"] == "POST"
+            default_limit = settings.max_factor_upload_bytes if factor_upload else settings.max_request_body_bytes
             limit = min(
-                settings.max_request_body_bytes,
-                settings.request_body_limits.get(scope["path"], settings.max_request_body_bytes),
+                default_limit,
+                settings.request_body_limits.get(scope["path"], default_limit),
             )
             lengths = [value for key, value in scope["headers"] if key.lower() == b"content-length"]
             if lengths:
@@ -74,6 +76,24 @@ class RequestMiddleware:
                     raise PayloadTooLarge(f"Request body exceeds {limit} bytes.")
                 if int(lengths[0]) > limit:
                     raise PayloadTooLarge(f"Request body exceeds {limit} bytes.")
+            if factor_upload:
+                size = 0
+
+                async def limited_receive() -> Message:
+                    nonlocal size
+                    message = await receive()
+                    if message["type"] == "http.request":
+                        size += len(message.get("body", b""))
+                        if size > limit:
+                            raise PayloadTooLarge(f"Factor upload exceeds {limit} bytes.")
+                        if not message.get("more_body", False) and lengths and size != int(lengths[0]):
+                            raise Invalid("Content-Length does not match the request body.")
+                    return message
+
+                # The sole binary route authenticates before reading, streams into a
+                # temporary file, and never publishes until this bounded stream ends.
+                await self.app(scope, limited_receive, send_response)
+                return
             # These endpoints accept bounded JSON. Read before dispatch so a route
             # cannot commit a mutation before an oversized trailing chunk is seen.
             body_buffer = bytearray()

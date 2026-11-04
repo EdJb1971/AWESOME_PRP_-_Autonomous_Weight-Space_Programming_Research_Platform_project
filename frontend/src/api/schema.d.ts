@@ -549,6 +549,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transforms/factors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload Factors */
+        post: operations["upload_factors_api_v1_transforms_factors_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transforms/rollback": {
         parameters: {
             query?: never;
@@ -908,6 +925,28 @@ export interface components {
              * @description Format to export: gguf or ollama
              */
             target_format: string;
+        };
+        /** FactorArtifact */
+        FactorArtifact: {
+            /** Base Fingerprint */
+            base_fingerprint: string;
+            /** Factor Id */
+            factor_id: string;
+            /** Payload Digest */
+            payload_digest: string;
+            /**
+             * Schema Version
+             * @default 1
+             */
+            schema_version: number;
+            /** Target Layer */
+            target_layer: string;
+            /** Target Shape */
+            target_shape: number[];
+            /** U Shape */
+            u_shape: number[];
+            /** V Shape */
+            v_shape: number[];
         };
         /** ForwardCounts */
         ForwardCounts: {
@@ -1432,47 +1471,95 @@ export interface components {
              * @description Bitwise SHA-256 of the checkpoint parameter baseline
              */
             baseline_hash: string;
+            /** Baseline Norm */
+            baseline_norm: number;
             /**
              * Budget Cleared
-             * @description Whether modification respected max_delta_l2
+             * @description Whether all configured post-cast budgets passed
              */
             budget_cleared: boolean;
+            /** Budget Violations */
+            budget_violations: string[];
+            /** Candidate Content Digest */
+            candidate_content_digest: string | null;
             /**
              * Category
              * @description Categorization of the transformation
              */
             category: string;
             /**
+             * Changed Elements
+             * @description Number of numerically nonzero post-cast deltas; addressed elements also count zero deltas
+             */
+            changed_elements: number;
+            /** Committed */
+            committed: boolean;
+            /**
              * Content Digest
-             * @description Actual live model contents after edit
+             * @description Current live model digest; unchanged for dry-run
              */
             content_digest?: string | null;
+            /** Delta Linf */
+            delta_linf: number;
             /**
              * Delta Norm
-             * @description Constructed delta L2 norm; realised post-cast reporting ships in 2.3
+             * @description Realised post-cast delta L2, measured in fp64
              */
             delta_norm: number;
+            /** Dry Run */
+            dry_run: boolean;
+            /** Evaluated Content Digest */
+            evaluated_content_digest: string | null;
+            /** Evaluated State Id */
+            evaluated_state_id: string | null;
+            /** Intended Delta Norm */
+            intended_delta_norm: number;
             /**
              * Patch Id
-             * @description Identifier of applied patch
+             * @description Applied patch UUID; null for dry-run
              */
-            patch_id: string;
+            patch_id: string | null;
             /**
              * Patched Hash
-             * @description Bitwise SHA-256 after application
+             * @description Candidate parameter SHA-256; live postimage only when committed
              */
             patched_hash: string;
+            /** Pre Patch Hash */
+            pre_patch_hash: string;
+            /** Relative Norm */
+            relative_norm: number | null;
+            /** Rounding L2 */
+            rounding_l2: number;
+            /** Rounding Linf */
+            rounding_linf: number;
             /**
              * State Id
-             * @description Logical state after edit, for a loaded inference model
+             * @description Current logical state: unchanged for dry-run, post-edit for commit
              */
             state_id?: string | null;
+            /** Touched Elements */
+            touched_elements: number;
         };
         /** PatchManifest */
         PatchManifest: {
             /**
+             * Axis Indices
+             * @description Rows or columns to edit; values concatenate one delta vector per selected axis index
+             */
+            axis_indices?: number[] | null;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+            /**
+             * Factor Id
+             * @description Validated uploaded-factor handle
+             */
+            factor_id?: string | null;
+            /**
              * Indices
-             * @description Coordinate indices for sparse edits
+             * @description N-D sparse coordinates; duplicate coordinates use the last value
              */
             indices?: number[][] | null;
             /**
@@ -1480,6 +1567,15 @@ export interface components {
              * @description Upper bound for L2 norm of parameter delta
              */
             max_delta_l2?: number | null;
+            /** Max Delta Linf */
+            max_delta_linf?: number | null;
+            /**
+             * Max Relative Norm
+             * @description Realised delta L2 / whole pre-edit parameter L2; nonzero delta on zero baseline exceeds any finite limit
+             */
+            max_relative_norm?: number | null;
+            /** Max Touched Elements */
+            max_touched_elements?: number | null;
             /**
              * Model Id
              * @description Model identifier
@@ -1513,16 +1609,14 @@ export interface components {
              * @description Target parameter tensor name
              */
             target_layer: string;
-            /** @description Methodological categorization */
-            transform_type: components["schemas"]["TransformCategory"];
             /**
              * U Matrix
-             * @description Left low-rank factor U
+             * @description Small inline U; at most 4096 factor elements total
              */
             u_matrix?: number[][] | null;
             /**
              * V Matrix
-             * @description Right low-rank factor V
+             * @description Small inline V; use safetensors upload for larger factors
              */
             v_matrix?: number[][] | null;
             /**
@@ -1553,7 +1647,7 @@ export interface components {
              * Operation
              * @enum {string}
              */
-            operation: "sparse_edit" | "scalar_scale" | "low_rank_update";
+            operation: "sparse_edit" | "scalar_scale" | "low_rank_update" | "row_edit" | "column_edit";
             /** Patch Id */
             patch_id: string;
             /** Patch Name */
@@ -1973,15 +2067,10 @@ export interface components {
             trace_id: string;
         };
         /**
-         * TransformCategory
-         * @enum {string}
-         */
-        TransformCategory: "DIRECT_WSP" | "HYBRID_WSP" | "CONVENTIONAL";
-        /**
          * TransformOperation
          * @enum {string}
          */
-        TransformOperation: "sparse_edit" | "low_rank_update" | "scalar_scale";
+        TransformOperation: "sparse_edit" | "low_rank_update" | "scalar_scale" | "row_edit" | "column_edit";
         /** UnloadResult */
         UnloadResult: {
             /** Model Id */
@@ -5454,6 +5543,114 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PatchApplicationResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    upload_factors_api_v1_transforms_factors_post: {
+        parameters: {
+            query: {
+                model_id: string;
+                target_layer: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FactorArtifact"];
                 };
             };
             /** @description Bad Request */

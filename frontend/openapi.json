@@ -593,6 +593,77 @@
         "title": "ExportSpec",
         "type": "object"
       },
+      "FactorArtifact": {
+        "additionalProperties": false,
+        "properties": {
+          "base_fingerprint": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Base Fingerprint",
+            "type": "string"
+          },
+          "factor_id": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Factor Id",
+            "type": "string"
+          },
+          "payload_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Payload Digest",
+            "type": "string"
+          },
+          "schema_version": {
+            "default": 1,
+            "maximum": 1.0,
+            "minimum": 1.0,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "target_layer": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Target Layer",
+            "type": "string"
+          },
+          "target_shape": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Target Shape",
+            "type": "array"
+          },
+          "u_shape": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "U Shape",
+            "type": "array"
+          },
+          "v_shape": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "V Shape",
+            "type": "array"
+          }
+        },
+        "required": [
+          "factor_id",
+          "payload_digest",
+          "base_fingerprint",
+          "target_layer",
+          "target_shape",
+          "u_shape",
+          "v_shape"
+        ],
+        "title": "FactorArtifact",
+        "type": "object"
+      },
       "ForwardCounts": {
         "properties": {
           "forward_passes": {
@@ -2016,15 +2087,46 @@
             "title": "Baseline Hash",
             "type": "string"
           },
+          "baseline_norm": {
+            "title": "Baseline Norm",
+            "type": "number"
+          },
           "budget_cleared": {
-            "description": "Whether modification respected max_delta_l2",
+            "description": "Whether all configured post-cast budgets passed",
             "title": "Budget Cleared",
             "type": "boolean"
+          },
+          "budget_violations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Budget Violations",
+            "type": "array"
+          },
+          "candidate_content_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Content Digest"
           },
           "category": {
             "description": "Categorization of the transformation",
             "title": "Category",
             "type": "string"
+          },
+          "changed_elements": {
+            "description": "Number of numerically nonzero post-cast deltas; addressed elements also count zero deltas",
+            "title": "Changed Elements",
+            "type": "integer"
+          },
+          "committed": {
+            "title": "Committed",
+            "type": "boolean"
           },
           "content_digest": {
             "anyOf": [
@@ -2035,23 +2137,87 @@
                 "type": "null"
               }
             ],
-            "description": "Actual live model contents after edit",
+            "description": "Current live model digest; unchanged for dry-run",
             "title": "Content Digest"
           },
+          "delta_linf": {
+            "title": "Delta Linf",
+            "type": "number"
+          },
           "delta_norm": {
-            "description": "Constructed delta L2 norm; realised post-cast reporting ships in 2.3",
+            "description": "Realised post-cast delta L2, measured in fp64",
             "title": "Delta Norm",
             "type": "number"
           },
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "evaluated_content_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluated Content Digest"
+          },
+          "evaluated_state_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluated State Id"
+          },
+          "intended_delta_norm": {
+            "title": "Intended Delta Norm",
+            "type": "number"
+          },
           "patch_id": {
-            "description": "Identifier of applied patch",
-            "title": "Patch Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Applied patch UUID; null for dry-run",
+            "title": "Patch Id"
           },
           "patched_hash": {
-            "description": "Bitwise SHA-256 after application",
+            "description": "Candidate parameter SHA-256; live postimage only when committed",
             "title": "Patched Hash",
             "type": "string"
+          },
+          "pre_patch_hash": {
+            "title": "Pre Patch Hash",
+            "type": "string"
+          },
+          "relative_norm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative Norm"
+          },
+          "rounding_l2": {
+            "title": "Rounding L2",
+            "type": "number"
+          },
+          "rounding_linf": {
+            "title": "Rounding Linf",
+            "type": "number"
           },
           "state_id": {
             "anyOf": [
@@ -2062,8 +2228,12 @@
                 "type": "null"
               }
             ],
-            "description": "Logical state after edit, for a loaded inference model",
+            "description": "Current logical state: unchanged for dry-run, post-edit for commit",
             "title": "State Id"
+          },
+          "touched_elements": {
+            "title": "Touched Elements",
+            "type": "integer"
           }
         },
         "required": [
@@ -2071,6 +2241,21 @@
           "baseline_hash",
           "patched_hash",
           "delta_norm",
+          "delta_linf",
+          "intended_delta_norm",
+          "rounding_l2",
+          "rounding_linf",
+          "relative_norm",
+          "baseline_norm",
+          "touched_elements",
+          "changed_elements",
+          "budget_violations",
+          "dry_run",
+          "committed",
+          "pre_patch_hash",
+          "evaluated_state_id",
+          "evaluated_content_digest",
+          "candidate_content_digest",
           "budget_cleared",
           "category"
         ],
@@ -2078,12 +2263,49 @@
         "type": "object"
       },
       "PatchManifest": {
+        "additionalProperties": false,
         "properties": {
+          "axis_indices": {
+            "anyOf": [
+              {
+                "items": {
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "maxItems": 65536,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Rows or columns to edit; values concatenate one delta vector per selected axis index",
+            "title": "Axis Indices"
+          },
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "factor_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Validated uploaded-factor handle",
+            "title": "Factor Id"
+          },
           "indices": {
             "anyOf": [
               {
                 "items": {
                   "items": {
+                    "minimum": 0.0,
                     "type": "integer"
                   },
                   "type": "array"
@@ -2095,7 +2317,7 @@
                 "type": "null"
               }
             ],
-            "description": "Coordinate indices for sparse edits",
+            "description": "N-D sparse coordinates; duplicate coordinates use the last value",
             "title": "Indices"
           },
           "max_delta_l2": {
@@ -2110,6 +2332,43 @@
             ],
             "description": "Upper bound for L2 norm of parameter delta",
             "title": "Max Delta L2"
+          },
+          "max_delta_linf": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Delta Linf"
+          },
+          "max_relative_norm": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Realised delta L2 / whole pre-edit parameter L2; nonzero delta on zero baseline exceeds any finite limit",
+            "title": "Max Relative Norm"
+          },
+          "max_touched_elements": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Touched Elements"
           },
           "model_id": {
             "description": "Model identifier",
@@ -2174,10 +2433,6 @@
             "title": "Target Layer",
             "type": "string"
           },
-          "transform_type": {
-            "$ref": "#/components/schemas/TransformCategory",
-            "description": "Methodological categorization"
-          },
           "u_matrix": {
             "anyOf": [
               {
@@ -2193,7 +2448,7 @@
                 "type": "null"
               }
             ],
-            "description": "Left low-rank factor U",
+            "description": "Small inline U; at most 4096 factor elements total",
             "title": "U Matrix"
           },
           "v_matrix": {
@@ -2211,7 +2466,7 @@
                 "type": "null"
               }
             ],
-            "description": "Right low-rank factor V",
+            "description": "Small inline V; use safetensors upload for larger factors",
             "title": "V Matrix"
           },
           "values": {
@@ -2234,7 +2489,6 @@
         "required": [
           "model_id",
           "target_layer",
-          "transform_type",
           "operation"
         ],
         "title": "PatchManifest",
@@ -2280,7 +2534,9 @@
             "enum": [
               "sparse_edit",
               "scalar_scale",
-              "low_rank_update"
+              "low_rank_update",
+              "row_edit",
+              "column_edit"
             ],
             "title": "Operation",
             "type": "string"
@@ -3395,20 +3651,13 @@
         "title": "TraceResult",
         "type": "object"
       },
-      "TransformCategory": {
-        "enum": [
-          "DIRECT_WSP",
-          "HYBRID_WSP",
-          "CONVENTIONAL"
-        ],
-        "title": "TransformCategory",
-        "type": "string"
-      },
       "TransformOperation": {
         "enum": [
           "sparse_edit",
           "low_rank_update",
-          "scalar_scale"
+          "scalar_scale",
+          "row_edit",
+          "column_edit"
         ],
         "title": "TransformOperation",
         "type": "string"
@@ -8044,6 +8293,157 @@
           }
         ],
         "summary": "Apply Transform Patch",
+        "tags": [
+          "Weight Transforms"
+        ]
+      }
+    },
+    "/api/v1/transforms/factors": {
+      "post": {
+        "operationId": "upload_factors_api_v1_transforms_factors_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "Model Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_layer",
+            "required": true,
+            "schema": {
+              "maxLength": 1024,
+              "minLength": 1,
+              "title": "Target Layer",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactorArtifact"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload Factors",
         "tags": [
           "Weight Transforms"
         ]

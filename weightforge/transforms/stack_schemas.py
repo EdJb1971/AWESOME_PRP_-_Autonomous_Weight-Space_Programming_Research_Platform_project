@@ -16,7 +16,7 @@ class PatchRecord(BaseModel):
     base_fingerprint: str = Field(..., pattern=r"^[0-9a-f]{64}$")
     target_layer: str = Field(..., min_length=1, max_length=1024)
     patch_name: str = Field(..., max_length=256)
-    operation: Literal["sparse_edit", "scalar_scale", "low_rank_update"]
+    operation: Literal["sparse_edit", "scalar_scale", "low_rank_update", "row_edit", "column_edit"]
     category: Literal["DIRECT_WSP", "HYBRID_WSP", "CONVENTIONAL"]
     shape: list[Annotated[int, Field(ge=0)]] = Field(..., max_length=8)
     dtype: Literal["torch.float32", "torch.float16", "torch.bfloat16"]

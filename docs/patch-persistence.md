@@ -1,5 +1,7 @@
 # Durable patch journals (Slice 2.2)
 
+> Slice 2.3 adds realised budgets, dry-run, row/column edits and uploaded factors, including verification of factor provenance on restore. See [Edit operations](edit-operations.md) for the current edit API. Existing 2.2 journals remain readable.
+
 Loaded inference models now save their ordered patch stack and `state_id → content_digest` records after each successful apply, replay, revert or reset. A journal has a stable UUID and an increasing revision; unloading a model or restarting the server leaves it on disk. A model receives its journal on the first mutation. A reset saves an empty active stack while retaining prior state and UUID history.
 
 ## Restore a model state
