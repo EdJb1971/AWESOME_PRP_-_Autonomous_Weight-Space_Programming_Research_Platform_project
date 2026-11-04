@@ -1,0 +1,648 @@
+# WeightForge Roadmap
+
+> **What this is:** the build plan for turning the generated scaffold (audited in [ARCHITECTURE.md](ARCHITECTURE.md)) into a research platform people can trust.
+> You work through it **slice by slice, in order**. Every slice leaves the system runnable, tested and better than before.
+> Audit references such as `D4` (defect #4, ARCHITECTURE.md §6) or `S1` (seam #1, §5) show which known problem a slice fixes. Appendix A maps every audit finding to the slice that fixes it.
+
+---
+
+## 1. North star
+
+**WeightForge is a local-first workbench where a researcher, or an AI agent working under their supervision, can:**
+
+1. load a real open-weights model on a consumer GPU (8 GB VRAM / 16 GB RAM),
+2. see inside it (weights, activations, attention, the logit lens),
+3. form a causal hypothesis and test it with activation interventions,
+4. turn a confirmed hypothesis into a precise weight edit,
+5. prove that the edit does what it claims, and nothing else, against honest controls with statistics,
+6. and publish it as a **reproducible artifact**: anyone with the same base model can re-apply it and get **bit-identical weights** on any machine, plus **statistically equivalent results** (exactly equal on the same machine). See *Reproducibility guarantee levels* below.
+
+### What "world-class" means here
+
+These are the quality bars every slice is judged against:
+
+| Bar | Concretely |
+|---|---|
+| **Honest** | No simulated numbers anywhere. If something isn't implemented, the API says so (501). It never returns plausible fakes. |
+| **Reproducible** | Every result is tied to (`state_id`, `content_digest`, dataset hash, seed, environment, code version). Replays meet the guarantee level they claim (R1–R4), and they say which level they achieved. |
+| **Verifiable** | The platform never trusts its own bookkeeping. Logical identity (`state_id`) and actual tensor contents (`content_digest`) are both checked. |
+| **Rigorous** | Controls use the same eval function and the same parameter subspace as the candidate. Results come with confidence intervals. The test split is locked. |
+| **One source of truth** | One `model_id` refers to one live model. Weights, activations and evals all read from the same object. |
+| **Safe by default** | Binds to localhost, uses a generated token, never executes model-shipped code, sandboxes paths, caps uploads, and gates mutating agent actions. Each protection ships with the feature it protects. Nothing leaves the machine. |
+| **Fast enough to think with** | Inspection under 1s, a trace on a 1B model under 2s, a full control eval measured in minutes, not hours. |
+| **Pleasant** | The UI explains what you're looking at, every number links to its provenance, and empty or error states are useful. |
+
+### Core definitions (every slice uses these exact terms)
+
+**Identity of a model state.** There are two identifiers, and both are always recorded:
+
+| Identifier | Definition | Proves | Can't prove |
+|---|---|---|---|
+| **Logical state ID** (`state_id`) | `H(base_fingerprint, ordered patch manifests)` | What the state is *meant to be*: which base, which edits, in which order | That the tensors in memory actually hold that state |
+| **Content digest** (`content_digest`) | A Merkle-style hash: SHA-256 per parameter over the raw bytes plus dtype and shape, combined over sorted parameter names. Each per-parameter hash is cached and updated only when that parameter is written. | What the tensors *actually contain* | Why they contain it |
+
+A state is **verified** only when its `content_digest` equals the digest recorded when that `state_id` was first produced. Any mismatch is a hard error (`StateIntegrityError`), never a warning. `base_fingerprint` is simply the `content_digest` of the unpatched model.
+
+**Reproducibility guarantee levels.** Each acceptance criterion names the level it requires:
+
+| Level | Guarantee | Holds across | How it's achieved |
+|---|---|---|---|
+| **R1: exact weights** | Replaying the same manifests on the same base gives an identical `content_digest` | **Any machine, any device**, same `weightforge` major version | Patches are applied **on CPU, in fp32, with deterministic ops**, then cast once to the parameter dtype. The *post-patch values of every touched element* are stored in the manifest. Replay writes the stored values instead of recomputing, so R1 holds by construction. |
+| **R2: exact outputs** | Bit-identical logits and metrics | Same machine, same device, same library versions, deterministic mode on | `torch.use_deterministic_algorithms(True)`, fixed seeds, recorded environment |
+| **R3: numerically equivalent outputs** | Logits within a tolerance (default: max abs diff ≤ 1e-3 for fp32, ≤ 2e-2 for bf16/fp16, top-1 agreement ≥ 99.5%) | Different devices or library versions | Tolerances recorded alongside results |
+| **R4: statistically equivalent evaluation** | Each metric's replay value falls inside the original 95% CI, and the pass/fail decision is unchanged | Anywhere | Bootstrap CIs (Slice 3.3) |
+
+Catalog replay (Slice 4.3) requires **R1 always**. It requires **R2** when the environment matches, and **R3 + R4** otherwise. The replay report states which level was achieved.
+
+**Two tiers of tests.**
+
+| Tier | What | Where it runs | Gates merges? |
+|---|---|---|---|
+| **T1: correctness** | Deterministic tests of mathematics and mechanics. They use toy models whose weights are **hand-constructed** so the right answer is known exactly (e.g. a 2-layer model with a planted feature direction at layer 1 whose effect on a target logit is known in closed form). They also cover hashing, patch stacks, controls, statistics on synthetic data, and API contracts. | Every PR, CPU-only, no downloads, < 60s | **Yes** |
+| **T2: empirical demonstrations** | Behaviour of real pretrained models (GPT-2 small and up), e.g. the logit lens finding " Paris", a patching sweep localising factual recall, an agent solving a research task. Each has a recorded expectation **with a tolerance band** and a seed set. | Nightly and on-demand (`pytest -m empirical`), on a machine with model caches | **No.** Results go to a dashboard (`reports/empirical/*.json`). A regression opens an issue, it doesn't block a merge. |
+
+A slice's **Done when** lists its T1 criteria (required) and, separately, its T2 demonstrations (required to be *implemented and recorded*, not to pass a hard threshold).
+
+**Security ships with the feature.** Every slice that adds a new input surface also adds its protections and tests in the same slice: file paths, uploads, model loading, datasets, tool calls. Phase 10 audits and hardens these; it doesn't introduce them. The baseline rules are:
+
+- **Paths:** every filesystem input resolves through one `safe_path()` helper against the allowed roots from settings. Symlinks are resolved first. Tests cover traversal, symlink escape and Windows drive and UNC paths.
+- **Model loading:** `trust_remote_code=False`, always. Safetensors only by default. Pickle-based formats (`.bin`, `.pt`, `.pth`) need an explicit per-load `allow_pickle=true` and load with `weights_only=True`. The config is validated against the adapter allowlist before any weights are read.
+- **Uploads:** a size cap per endpoint (from settings), streamed to disk (never fully into memory), content validated before registration (safetensors header parse, JSONL schema, tensor shape and dtype checks), and limits on element counts in JSON tensor payloads.
+- **Untrusted text:** dataset contents and model outputs are treated as data. Agent-facing summaries are escaped and size-bounded, and they never carry instructions into tool arguments.
+
+### Reference models (used throughout)
+
+| Tier | Model | Use |
+|---|---|---|
+| **Toy** | Tiny GPT-2 built *locally* from a config (2 layers, d=64), seeded | Unit tests and CI. No downloads. |
+| **Dev** | GPT-2 small (124M) | Day-to-day development and integration tests |
+| **Target** | Qwen2.5-0.5B / Llama-3.2-1B | Proof the platform works on modern architectures |
+| **Stretch** | 7–8B in 4-bit, read-mostly | Phase 7 scale work |
+
+---
+
+## 2. How to use this roadmap
+
+**Slice format.** Each slice has a **Goal**, its **Scope** (what to build or change), **Done when** (testable acceptance criteria), and the audit items it **Fixes**. Sizes are **S** (≤1 day), **M** (2–4 days) or **L** (1–2 weeks) for one focused developer.
+
+**Rules that apply to every slice:**
+
+1. **Vertical.** The backend change ships together with its tests *and* the minimal UI wiring to exercise it. Phase 5 adds polish, not first contact.
+2. **Delete the fake.** When a slice replaces simulated behaviour, the simulated code is removed in the same slice, not left as a fallback.
+3. **Tests first-class.** Each slice adds **T1** tests that would fail on the old behaviour, and CI stays green. Behaviour of pretrained models is recorded as **T2** demonstrations, never used as merge gates.
+4. **Contracts from code.** API changes are reflected by regenerating the OpenAPI spec and the TS client (from Slice 0.3 onward). Nobody hand-edits contract docs.
+5. **Update the docs.** At the end of each slice, update `ARCHITECTURE.md` (the as-built reality) and tick the slice here.
+6. **Security with the feature.** A new input surface ships with its protections and abuse-case tests in the same slice (see *Security ships with the feature*).
+7. **Name the guarantee.** Any reproducibility or equality claim in a criterion names its level (R1–R4) and which identifier (`state_id` / `content_digest`) is checked.
+
+**Milestones:**
+
+| Milestone | After | Meaning |
+|---|---|---|
+| **M1: It runs** | Phase 0 | Clean install, green CI, UI talks to the API, no known lies in the docs |
+| **M2: Real science** | Phases 1–3 | Trace, intervene, edit and evaluate a real GPT-2 / Qwen model with honest controls |
+| **M3: Reproducible research loop** | Phases 4–5 | Experiments are a real DAG, the catalog replays edits bit-exactly, the workbench is usable end to end |
+| **M4: Supervised autonomy** | Phase 6 | An LLM agent runs research loops through the same tools, with budgets, approvals and live streaming |
+| **M5: Scale & interop** | Phases 7–8 | Works on 7–8B models within 8 GB VRAM, exports real GGUF/Ollama |
+| **M6: Frontier features** | Phase 9 | Attribution patching, SAEs, ROME-style editing, task arithmetic |
+| **M7: v1.0 release** | Phase 10 | Installable, documented, secure, with walkthroughs |
+
+**Critical path:** 0.1 → 0.2 → 1.1 → 1.2 → 2.1 → 3.1 → 3.2 → 3.3 → 4.1. Everything else hangs off it.
+
+```
+Phase 0 Foundation ──► Phase 1 One true model ──► Phase 2 Trustworthy edits ──► Phase 3 Real evaluation
+                                   │                          │                          │
+                                   └──────────────► Phase 4 Unified experiments & catalog ◄┘
+                                                              │
+                              Phase 5 Workbench v2 ◄──────────┤
+                              Phase 6 Agent ◄─────────────────┤
+                              Phase 7 Scale ─► Phase 8 Export ─► Phase 9 Frontier ─► Phase 10 Release
+```
+
+---
+
+## Phase 0: Foundation (→ M1 "It runs")
+
+Goal: a clean checkout installs, runs and tests in one command each, and every existing test is honest.
+
+### - [ ] 0.1 Python packaging & configuration (S)
+- **Scope**
+  - Add `pyproject.toml` (Python ≥3.11) with pinned deps: fastapi, uvicorn, pydantic, pydantic-settings, torch, safetensors, transformers, sqlalchemy[asyncio], aiosqlite, alembic, psutil. Add dev extras: pytest, pytest-asyncio, httpx, ruff, mypy.
+  - Add `__init__.py` to every backend package.
+  - Add `backend/src/config.py`, a `Settings` class (pydantic-settings) for the DB URL, data directory, allowed model dirs, host/port, auth token, device preference and memory ceilings. Delete scattered `os.environ` reads.
+  - Add a data directory (default `~/.weightforge/`) for the DB, exports, datasets and caches. Nothing gets written to CWD.
+  - Add `.gitignore`, `.env.example`, and `git init`.
+- **Done when:** `pip install -e .[dev]` works on a clean venv. `weightforge serve` (a console script) starts the API. No file appears in CWD.
+- **Fixes:** missing requirements, implicit namespace packages, DB/exports written to CWD, D22.
+
+### - [ ] 0.2 Honest test harness (M)
+- **Scope**
+  - Add `conftest.py` that sets `asyncio_mode=auto` and gives each test its own temp `DATABASE_URL`, set *before* the app imports. The DB engine moves to a lazy factory.
+  - Add a fixture that resets every singleton per test. Better: replace the singletons with an `AppState` container on `app.state`, injected through `Depends`.
+  - Add a `tiny_gpt2` fixture built locally from a config, seeded and saved as safetensors in `tmp_path`.
+  - Set up the **two test tiers**. Register an `empirical` marker that is excluded by default, and add `tests/t1/` and `tests/t2/` directories. T2 tests write their measurements to `reports/empirical/<test>.json` (value, tolerance band, seeds, environment) instead of asserting hard thresholds.
+  - Add a `safe_path()` helper with its abuse-case tests (traversal, symlink escape, Windows drive and UNC paths), and route the existing checkpoint and export path checks through it.
+  - Fix the 3 failing tests (§8.1). Decide the DIRECT/HYBRID density rule and document it. Rewrite `test_memory_guard_contract_adapter` against an isolated loader.
+  - Delete tests that assert fabricated behaviour, e.g. a benchmark on a nonexistent patch returning 200.
+  - Loosen nothing. Replace `status in (400, 404, 422)` with the exact code.
+- **Done when:** the T1 suite passes twice in a row and passes in random order (`pytest-randomly`). It runs in under 60s on CPU with no network access (enforced with `pytest-socket`). `pytest -m empirical` runs and writes reports.
+- **Fixes:** the 12 errors, 2 failures, re-run collisions and order dependence.
+
+### - [ ] 0.3 Frontend scaffold & typed client (M)
+- **Scope**
+  - Move `package.json` into `frontend/`. Add `index.html`, `src/main.tsx`, `vite.config.ts` (React plugin, `/api` proxy to `:8000`), `tsconfig.json`, Tailwind 4 via `@tailwindcss/vite`, and `src/index.css` (with the `custom-scrollbar` definition).
+  - Generate the TS client from `/openapi.json` (e.g. `openapi-typescript` + a thin fetch wrapper). Replace the hand-written `api/client.ts` types.
+  - Add TanStack Query for data fetching and caching, and react-router for tabs-as-routes.
+  - Add a dev script that runs API and UI together (`npm run dev` at the root, or `make dev`).
+- **Done when:** `npm run dev` shows the workbench, styled, with the telemetry badge live from the backend. `tsc --noEmit` and `vite build` pass.
+- **Fixes:** S6 (transport), the missing entry point and config.
+
+### - [ ] 0.4 Cross-cutting API hygiene (S)
+- **Scope**
+  - One `require_token` dependency used via `Depends` on every router, so it shows up in OpenAPI security.
+  - Generate a random token on first run, store it in the data dir and print it at startup. Delete `"valid-secret-key"` everywhere.
+  - Bind to `127.0.0.1` by default. Binding to anything else needs an explicit `--allow-remote` flag and prints a warning.
+  - A global request-body size limit middleware (settings-driven), plus per-endpoint caps for later upload endpoints to plug into.
+  - A domain exception hierarchy (`NotFound`, `Conflict`, `Invalid`, `BudgetExceeded`, `NotImplemented`) with **one** exception handler mapping to HTTP codes. Delete the per-router `try/except` ladders.
+  - Structured logging with a request ID.
+  - A UI token prompt, stored in `sessionStorage`.
+- **Done when:** the same condition gives the same status code everywhere (with a table test asserting it), and there are no hardcoded secrets.
+- **Fixes:** D19, D20, D21 (the copy-paste part).
+
+### - [ ] 0.5 CI pipeline (S)
+- **Scope**
+  - **PR workflow:** GitHub Actions running ruff, mypy (strict on `backend/src/core`), the T1 pytest suite, `tsc`, `vite build`, an OpenAPI-drift check that fails if the generated client is stale, and a dependency vulnerability scan (`pip-audit`, `npm audit`).
+  - **Nightly workflow:** the T2 empirical suite (self-hosted or GPU runner, with cached models). It publishes `reports/empirical/` and auto-opens an issue when a measurement leaves its tolerance band.
+- **Done when:** every PR gets a green or red signal in under 10 minutes, and the nightly report renders as a table showing each measurement against its band.
+
+### - [ ] 0.6 Stop the lies (S)
+- **Scope**
+  - Make the simulated features fail honestly: the GGUF/Ollama exporters return `501 Not Implemented` until Phase 8.
+  - The benchmark endpoint returns `501` until Phase 3. The stub-model fallback is removed, so tracing an unknown `model_id` returns 404. The stub can still be loaded explicitly as `model_id="toy"`.
+  - Rewrite `README.md` to describe reality and link to this roadmap. Archive `ARCHITECTURE.json`, `CONTRACTS.json` and `BUILD_REPORT.json` into `docs/generated/`.
+- **Done when:** no endpoint returns a fabricated number.
+- **Fixes:** D8, D11, the README claims (§7).
+
+> **🏁 M1 reached:** installs clean, green CI, UI connected, honest API surface.
+
+---
+
+## Phase 1: One true model (→ M2, part 1)
+
+Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a real tokenizer, and inspection, tracing and editing all operate on it.
+
+### - [ ] 1.1 `ModelRuntime`: load real models (L)
+- **Scope**
+  - Add a new `backend/src/runtime/` package. `ModelRuntime.load(path | hf_id)` builds an HF `transformers` model on the meta device, then materialises weights from safetensors (sharded index supported) onto the configured device and dtype. It loads the tokenizer from the same directory.
+  - A `ModelHandle` holds the module, tokenizer, config, an **architecture adapter**, and a **`base_fingerprint`**: the `content_digest` of the unpatched weights. It's computed once and cached on disk keyed by (path, size, mtime, safetensors header hash). It's re-verified on load if the cache key changed.
+  - **Trust boundary (security with the feature):**
+    - `trust_remote_code=False`, hard-coded. There's no setting to change it.
+    - `config.json` `model_type` must match a registered adapter *before* any weights are read.
+    - Safetensors only by default. `.bin`/`.pt`/`.pth` need `allow_pickle=true` on the request and load with `weights_only=True`.
+    - Every path goes through `safe_path()`.
+    - Tokenizers load from local files only (`local_files_only=True` unless an HF Hub ID is given explicitly, and then downloads go to the data-dir cache).
+    - Size and dtype sanity checks run against the config before allocation.
+  - **Architecture adapters** (`gpt2`, `llama`, `qwen2`, …) map canonical names (`blocks[i].resid_pre`, `.attn.out`, `.mlp.out`, `.resid_post`, `embed`, `unembed`, `ln_final`) to concrete module paths. This one abstraction powers tracing, the logit lens and editing for every supported model.
+  - `TensorLoader` becomes the header-only reader used for fast inspection *before* a full load. Fix the sharded-index bug and stop re-loading the whole file for every `.bin` tensor (cache the mmap'd state dict). Lazy loading is the default.
+  - Endpoints: `POST /models/load`, `GET /models`, `DELETE /models/{id}` (unload), `GET /models/{id}`.
+  - Add **hand-built toy fixtures** (`tests/fixtures/toy_models.py`). These are tiny GPT-2-config models whose weights are set analytically (not trained), with known closed-form behaviour. Examples: an identity residual stream, a planted feature direction `v` written at layer 1 and read by the unembedding into token `T`, and a copy head. They're the backbone of T1 tests for Phases 1–3.
+- **Done when**
+  - **T1:**
+    - The tiny GPT-2 and the toy fixtures load. Their logits match a reference `transformers` forward pass of the same weights at **R2**.
+    - A sharded checkpoint loads, with the same `base_fingerprint` as its unsharded equivalent.
+    - Unknown architectures fail with a clear "no adapter" error before reading weights.
+    - A checkpoint with `auto_map` or custom code is rejected.
+    - A `.bin` file without `allow_pickle` is rejected.
+    - Path-escape attempts are rejected.
+  - **T2:** GPT-2 small greedy generation matches reference `transformers` on 20 prompts (R2 on the same machine).
+- **Fixes:** S1 (foundation), §3.1 sharding / `.bin` reload bugs, the fake tokenizer.
+
+### - [ ] 1.2 Weights live in the model (M)
+- **Scope**
+  - The patch engine reads and writes `handle.module`'s parameters directly, under `torch.no_grad()`, with a per-parameter lock. The `_active_overrides` dict is deleted.
+  - Tensor reads for inspection come from the live parameter, so they show patches.
+  - Baseline tensors for rollback are captured from the *checkpoint file*, never from live state, so a corrupted baseline is impossible.
+- **Done when (T1):**
+  - Apply a patch, and a forward pass shows the change.
+  - Roll it back, and the `content_digest` equals `base_fingerprint` (**R1**) and the logits are bit-identical to before (**R2**, same process).
+  - Re-registering a model starts from a clean baseline (digest verified).
+- **Fixes:** S1 (closed), D9.
+
+### - [ ] 1.3 Module tree vs. parameter list (S)
+- **Scope**
+  - `GET /models/{id}/structure` returns the **module tree** (with canonical adapter names) and the **parameter table** separately, each parameter linked to its owning module.
+  - The UI splits `selectedLayer` into `selectedTensor` and `selectedModule`, and the model-load panel replaces the hardcoded fake layers.
+- **Done when**
+  - **T1:** for the toy and tiny GPT-2 models, an API test shows every parameter's owning module resolves, and every canonical hook point maps to a real module.
+  - **T1 (UI smoke, Playwright):** load the tiny model, click a parameter and see its stats, click a module and trace it, with no 4xx on the default state.
+  - **T2:** the same flow on GPT-2 small (manual or nightly).
+- **Fixes:** S4, S6 (data side), the App.tsx hardcoded state.
+
+### - [ ] 1.4 Real activation tracing (M)
+- **Scope**
+  - Trace any canonical hook point **per token position**. Return the tokens as strings, per-position norms, and summary stats. Optionally store full activations to an on-disk cache (safetensors, keyed by trace ID) so the UI and later interventions can reuse them without re-running.
+  - True residual-stream points come from the adapter (pre and post block), not MLP outputs. Batch prompts.
+  - Add the **logit lens** (unembed each layer's residual), which is cheap and immediately insightful.
+- **Done when**
+  - **T1:**
+    - Trace output shapes and canonical hook-point mapping are correct for each adapter.
+    - On the planted-feature toy model, the traced `resid_post` at layer 1 has a projection onto `v` equal to the analytic value (within fp32 tolerance).
+    - The logit lens at the last layer equals the model's actual logits exactly.
+    - The logit lens at layer 1 puts `T` at top-1, as constructed.
+    - Activation cache round-trips are lossless.
+  - **T2:** for GPT-2 small, a set of 10 factual prompts records the layer at which the correct answer first enters the logit-lens top-5. The expectation band is "late layers" (configurable). Results are recorded, not gated.
+- **Fixes:** §3.5 "residual stream" mislabelling.
+
+### - [ ] 1.5 Interventions done right (L)
+- **Scope**
+  - **Ablation**: zero, mean (over a reference set) and resample.
+  - **Activation patching**: clean→corrupt with explicit position alignment (same-length prompt pairs, or explicit position maps). It errors on mismatch instead of silently truncating.
+  - **Steering**: add `α·v` where `v` is a vector you provide, a stored vector, or a difference of means between two prompt sets. User-supplied vectors are validated for shape, dtype and finiteness, with an element cap. Scalar multiplication remains as a separate "scale" op.
+  - **Metrics**: target-token logit difference (the standard patching metric), target probability, full-vocab KL, top-k token changes with strings.
+  - **Patching sweeps**: layer × position grids, returned as a matrix.
+- **Done when**
+  - **T1 (toy models, exact):**
+    - Zero-ablating the planted feature's layer removes exactly the analytic logit contribution.
+    - Clean→corrupt patching at the planted position and layer fully restores the clean logit diff, and patching anywhere else has zero effect. The sweep heatmap has exactly one non-zero cell.
+    - Steering with `α·v` shifts the target logit by exactly `α·‖v‖·w_T`.
+    - Mismatched-length patching without a position map raises an error.
+    - KL and logit-diff implementations are checked against hand-computed values.
+  - **T2 (GPT-2 small, recorded):**
+    - A factual-recall prompt-pair patching sweep is recorded, with the "localisation score" (the share of effect in the top-k cells) inside an expectation band.
+    - Difference-of-means sentiment steering is recorded, with the shift in mean sentiment-token probability over 20 prompts and its CI.
+- **Fixes:** §3.5 (steering, patching, metrics), S1 consequences.
+
+---
+
+## Phase 2: Trustworthy weight editing (→ M2, part 2)
+
+### - [ ] 2.1 Patch stack & real rollback (M)
+- **Scope**
+  - Each parameter has an **ordered stack** of applied patches. Operations:
+    - `apply` pushes onto the stack.
+    - `revert(patch_id)` reverts that patch only. A patch in the middle of the stack can be reverted only if it commutes, i.e. the patches touch disjoint indices. Otherwise you must revert from the top down.
+    - `reset(model)` returns to the baseline.
+  - Patch IDs are server-generated UUIDs, and duplicates are rejected.
+  - **Deterministic application (R1 by construction).** Each op computes in fp32 on CPU with deterministic kernels, then casts once to the parameter dtype. The manifest stores the **post-patch values of every touched element** in the parameter's dtype (and the pre-patch values, for revert). Apply and revert are *writes of stored values*, never re-computations. This makes the result independent of device, BLAS or GPU. Large dense edits (scalar scale of a whole matrix, low-rank) store the full post-patch and pre-patch tensors as content-addressed safetensors blobs. The op parameters (U, V, α) are kept alongside for provenance and display, but **replay never recomputes from them**.
+  - **Both identifiers are maintained** (see *Core definitions*):
+    - `state_id` updates on every push or pop.
+    - `content_digest` updates incrementally. Only the written parameter's hash is recomputed, by **reading the live parameter back after the write**.
+    - Each `state_id` is stored with the `content_digest` observed when it was produced.
+  - **Verification** (`POST /models/{id}/verify`, and automatically after every apply, revert or reset) recomputes the digest from live tensors and compares it to the stored digest for the current `state_id`. Modes: `fast` (only the touched parameters) and `full` (every parameter, used on restore and replay).
+- **Done when (T1):**
+  - Apply A, apply B, revert B, and A is still present. `state_id` and `content_digest` both return exactly to their post-A values.
+  - **Corruption detection:** a test mutates a parameter directly, bypassing the engine. `state_id` is unchanged, `verify` fails with `StateIntegrityError`, and the corrupted parameter is named.
+  - The same manifests applied on CPU and (where available) CUDA give an identical `content_digest`.
+  - Reverting a non-commuting middle patch is refused.
+- **Fixes:** D4, D5, D7, §3.6 (1–4).
+
+### - [ ] 2.2 Patch persistence & replay (M)
+- **Scope**
+  - A patch manifest stores the **full payload** (indices/values, or U/V stored as a safetensors blob in the data dir), target model fingerprint, parameter name, dtype, and the pre/post hashes.
+  - Applied stacks persist across restarts, together with each `state_id → content_digest` record.
+  - On boot, a session's model state can be re-materialised: load the base and check `base_fingerprint` against the recorded one (a changed base file is a hard error), re-apply the stack, then run a **full** verify of both identifiers. Stale or missing state is reported, never silently ignored.
+  - Payload blobs are content-addressed (filename = SHA-256), checked on read, and stored only under the data dir.
+- **Done when (T1):**
+  - Restart the server, reload the model and restore the stack: `state_id` and `content_digest` both match their pre-restart values (**R1**).
+  - Tampering with a payload blob on disk is detected on restore.
+  - Swapping the base checkpoint file for a different one is detected before any patch is applied.
+- **Fixes:** S3, §3.6 (5).
+
+### - [ ] 2.3 Edit operations, hardened (M)
+- **Scope**
+  - N-D sparse edits.
+  - Low-rank edits that accept factors as uploaded tensors (not JSON lists of lists for big matrices).
+  - Row and column edits.
+  - Per-op budgets: L2, L∞, number of elements touched, relative norm ‖Δ‖/‖W‖.
+  - Correct dtype handling: compute in fp32, cast once, and report the rounding error introduced by the cast (bf16/fp16 models). Report the *realised* delta (post-cast minus pre), not the intended one, and run budget checks against the realised delta.
+  - A `dry_run` mode that returns the delta stats without committing.
+  - Server-side categorisation (DIRECT/HYBRID/CONVENTIONAL) with a documented rule. The client no longer sends a category.
+  - **Upload surface (security with the feature):**
+    - Factor tensors are uploaded as safetensors only, streamed to disk under a size cap.
+    - The header is parsed and validated (shape compatible with the target, allowed dtypes, finite values) before anything is loaded.
+    - JSON index/value payloads have an element cap. Anything larger must be uploaded.
+- **Done when (T1):**
+  - Edits on fp32, fp16 and bf16 models are bit-reversible (**R1**).
+  - Each op is checked for budget violations and dtype rounding error.
+  - Oversize, malformed, NaN-containing and shape-mismatched uploads are rejected with 4xx before allocation.
+- **Fixes:** §3.6 (6–7), UI low-rank hardcoding.
+
+### - [ ] 2.4 Save edited checkpoints (S)
+- **Scope:** `POST /models/{id}/save` writes a merged safetensors checkpoint (the base config and tokenizer are copied) plus a `weightforge.json` sidecar with the base fingerprint and patch manifests. Alternatively it saves a **delta-only** file (just the touched tensors).
+- **Done when (T1):**
+  - The saved checkpoint reloads with a `content_digest` equal to the live edited state (**R1**).
+  - It loads in plain `transformers` and reproduces the edited model's logits at **R2** on the same machine.
+  - The output path goes through `safe_path()`, and overwriting an existing directory requires `overwrite=true`.
+
+---
+
+## Phase 3: Real evaluation (→ M2 complete)
+
+### - [ ] 3.1 Dataset registry (M)
+- **Scope**
+  - Datasets are JSONL with a schema (`prompt`, `target` | `choices` + `label`, optional `metadata`) and named splits (`dev`, `val`, `test`).
+  - Each is content-hashed at import. Bundle 3–4 small starter sets, e.g. factual recall, IOI, sentiment and a general-text perplexity slice. Support custom JSONL import, plus HF Datasets import later.
+  - **Labels never leave the server.** Dataset-reading endpoints return only prompts for `val`/`test`.
+  - **Import surface (security with the feature):** streamed upload with a size cap, line-length and record-count caps, strict JSON parsing (no duplicate keys, UTF-8 only) and schema validation for every record before registration. The importer rejects the whole file on the first invalid record and reports the line. Dataset text is stored as data and never interpolated into prompts or tool arguments without escaping.
+- **Done when (T1):**
+  - You can import a JSONL file and see its content hash. A re-import of the identical file is deduplicated.
+  - A schema test shows no endpoint response model can carry a `val`/`test` label.
+  - Oversize, malformed, wrong-encoding and schema-violating files are rejected with the offending line number.
+
+### - [ ] 3.2 Evaluation engine (L)
+- **Scope**
+  - Run a model *state* on a dataset split with batching. Metrics: accuracy (exact match or multiple choice), mean target log-prob, logit difference, and perplexity for LM slices.
+  - Each result records `(state_hash, dataset_hash, split, seed, code_version, metrics, per-example scores)`. Results are cached by that key.
+- **Done when**
+  - **T1:**
+    - On toy models with closed-form outputs, every metric equals its hand-computed value.
+    - Two runs in deterministic mode give identical per-example scores (**R2**).
+    - The cache key includes `state_id` *and* `content_digest`. A digest mismatch invalidates the cache instead of serving it.
+    - A re-run hits the cache.
+  - **T2:** GPT-2 small accuracy on the bundled factual-recall set is recorded with its CI. Variation across nightly runs on the same machine is expected to be zero.
+- **Fixes:** D2 (the "score" formula is deleted), §3.7.
+
+### - [ ] 3.3 Honest controls & statistics (L)
+- **Scope:** for a candidate patch, evaluate with the **same** engine and the same dataset:
+  1. the **baseline** (the actual original state),
+  2. the **candidate**,
+  3. **random-direction controls** with the same norm in the **same parameter subspace** (the same indices for sparse edits, the same rank for low-rank), N seeds,
+  4. a **magnitude-matched shuffle** (the candidate's values permuted over its own indices),
+  5. a **no-op** check (re-apply and revert, to prove the measurement is stable).
+- Report effect sizes with **bootstrap confidence intervals** and a paired test versus baseline. The candidate passes only if it beats the baseline and the 95th percentile of the random controls.
+- **Done when**
+  - **T1 (the statistics and the decision rule, on known ground truth):**
+    - **Statistics:** the bootstrap CI and the paired test reach nominal coverage (95% ± 2%) on synthetic score distributions with a known true effect, over 1,000 simulations. The false-positive rate is ≤ 5% when the true effect is zero.
+    - **Decision rule on a toy model:** on the planted-feature toy model with a toy dataset, an edit constructed analytically to strengthen the planted feature is accepted. Edits drawn from the random-subspace control distribution are rejected at the expected rate. A zero edit is rejected.
+    - **Determinism:** control seeds are recorded, and re-running with the same seeds reproduces the control scores exactly (**R2**).
+  - **T2:** for a GPT-2 small edit produced by the Phase 1 workflow, the full control report (effect, CI, control distribution, decision) is recorded. Whether that particular edit passes is a research result, not a test criterion.
+- **Fixes:** D2, D17, §3.7 (controls, no-op, seeding, rigged gate).
+
+### - [ ] 3.4 Off-target regression suite (M)
+- **Scope:** every evaluation of a candidate also runs a **side-effect panel**: general perplexity, 2–3 unrelated tasks and neighbourhood prompts near the edited behaviour. The result is a regression matrix with thresholds you can configure per experiment.
+- **Done when (T1):** on a toy model, an edit constructed to improve its target while degrading a separate "general" toy task beyond the threshold is flagged and blocked from the catalog. Thresholds are read from experiment config, and the matrix records which check failed.
+
+### - [ ] 3.5 Contamination controls (S)
+- **Scope**
+  - The `test` split is **locked**. It can be evaluated only through an explicit "final evaluation" action, which is rate-limited by an exposure cap and recorded.
+  - Exposure counts update atomically under a unique constraint.
+  - The leakage guard becomes **allowlist-by-schema**: agents receive only the fields of typed response models. The substring blocklist is deleted.
+- **Done when (T1):** concurrent evals never double-count (a parallel test with 50 concurrent requests). Hitting the cap returns 403. A response-schema test proves no label field is ever serialised to an agent.
+- **Fixes:** D12 (exposure), D13, §3.7 leakage guard.
+
+---
+
+## Phase 4: Unified experiments & catalog (→ M3, part 1)
+
+### - [ ] 4.1 One service layer (M)
+- **Scope**
+  - All operations (inspect, trace, intervene, apply, revert, evaluate) go through `services/`. REST routes and agent tools are thin adapters over the *same* functions.
+  - Every call happens inside an **Experiment** context. The UI auto-creates a "scratch" experiment, so the direct UI paths also leave provenance.
+- **Done when (T1):** the same patch applied through the REST route or through an agent tool produces identical lineage records, the same `state_id` and the same `content_digest`.
+- **Fixes:** S2.
+
+### - [ ] 4.2 Typed experiment DAG (M)
+- **Scope**
+  - The DB gets real tables: `experiments`, `runs` (`run_id`, `parent_run_id`, `kind`, `inputs`, `outputs`, `state_id_before`, `state_id_after`, `content_digest_before`, `content_digest_after`, `started_at`, `finished_at`, `status`), `patches`, `evaluations`, `datasets`.
+  - Branching works naturally: revert and try something else, and you get a new branch.
+  - Migrations move to **Alembic**. Add unique constraints, and use atomic updates or row locks for counters.
+- **Done when (T1):** the DAG for a session with a revert shows two branches. Concurrency tests (parallel tool calls) show no lost updates. Each run's recorded `content_digest_after` matches a fresh verify.
+- **Fixes:** S5, D12 (budget races), §3.8 "DAG is a flat list", §3.10.
+
+### - [ ] 4.3 Catalog v2: reproducible artifacts (M)
+- **Scope**
+  - Register from an **evaluation ID** that passed controls and the regression panel. The catalog stores the patch manifests (full payload), the base-model fingerprint, the evaluation results with CIs, dataset hashes, the hypothesis (taken from the experiment), the environment (torch/transformers versions, device, dtype) and seeds.
+  - A **Replay** action:
+    1. loads the base and checks `base_fingerprint`;
+    2. re-applies the stored values;
+    3. runs a full verify of `state_id` **and** `content_digest`;
+    4. re-runs the evaluation and compares.
+    It produces a **replay report** stating the level achieved: weights **R1** (required, otherwise the replay fails), and outputs **R2** if the recorded environment matches, otherwise **R3**/**R4** with the measured deltas.
+  - Search with real `total` and pagination.
+  - **Export or import catalog entries** as a single portable `.wfpatch` file (manifest + payload + results + environment).
+  - **Import surface (security with the feature):** `.wfpatch` is a zip containing only safetensors and JSON, with no pickle and no code. Imports check entry names (no path components, no zip-slip), a total uncompressed size cap and a compression-ratio cap (zip-bomb defence). Every blob is validated against its content address. The manifest's `base_fingerprint` must match a locally loaded base before anything is applied.
+- **Done when**
+  - **T1:**
+    - Export, import and replay on the same machine reaches **R1 + R2**.
+    - A cross-device replay (CPU vs. CUDA where available) reaches **R1**, and its outputs satisfy **R3**.
+    - Replays with a seed change satisfy **R4** (same decision, metrics within the original CIs).
+    - A `.wfpatch` that is tampered with, zip-slipped, oversize or has a mismatched base is rejected before any weights change.
+  - **T2:** a replay across two physically different machines (in the nightly job, where available) records the levels achieved.
+- **Fixes:** D3, §3.9 entirely, S7.
+
+---
+
+## Phase 5: Workbench v2 (→ M3 complete)
+
+By now the UI works end to end, because each slice added minimal wiring. This phase makes it excellent.
+
+### - [ ] 5.1 Shell & UX foundations (M)
+- **Scope:** a design system (tokens, dark/light, components), command palette, toasts with provenance links, useful empty/error/loading states, keyboard navigation, persistent layout (resizable panes), and a model switcher.
+- **Done when:** a new user can load a model and run a trace within 60 seconds, with no instructions (a hallway test).
+
+### - [ ] 5.2 Model explorer (M)
+- **Scope:** a virtualised module tree (thousands of params), a parameter table with sort/filter, and a tensor inspector with a value histogram, SVD spectrum (log-scale), norm-by-row/col heatmaps, and a "patched cells" overlay.
+
+### - [ ] 5.3 Activation lab (L)
+- **Scope:** a token strip with per-token heat colouring, logit-lens grid (layer × position, top token and prob), patching-sweep heatmaps (click a cell to drill in), steering playground (vector picker, α slider, live generation side-by-side) and attention pattern viewer.
+
+### - [ ] 5.4 Patch studio (M)
+- **Scope:** a patch stack view per parameter (revert any, reorder if commuting), a visual sparse editor, low-rank factor upload, dry-run preview with delta stats and budget meters, and before/after generation diffs.
+
+### - [ ] 5.5 Evaluation dashboard (M)
+- **Scope:** candidate vs. controls with CIs (forest plot), random-control distribution with the candidate marked, the regression matrix, and per-example drill-down (on dev/val only; test stays locked).
+
+### - [ ] 5.6 Experiment graph & catalog (M)
+- **Scope:** an interactive DAG (branches, `state_id` and `content_digest` with verified/unverified badges, click-through to inputs and outputs), compare two runs, the catalog browser with replay status badges, and `.wfpatch` import/export.
+
+---
+
+## Phase 6: Supervised autonomy (→ M4)
+
+### - [ ] 6.1 Tool layer & MCP server (M)
+- **Scope**
+  - Tool schemas are generated from the service-layer Pydantic models, so there's one definition.
+  - Expose them as an **MCP server**, so any MCP-capable agent (Claude Code, Claude Desktop, others) can drive WeightForge.
+  - Tools return compact, token-bounded summaries by default, with handles (`trace_id`, `eval_id`) for drill-down instead of dumping tensors.
+  - **Tool surface (security with the feature):**
+    - The MCP server uses stdio, or a localhost transport with the same token.
+    - Tool arguments are validated against the same Pydantic models as REST, with the same size caps.
+    - File-taking tools accept only data-dir handles (dataset IDs, upload IDs), never raw filesystem paths.
+    - Model and dataset text in tool results is clearly delimited as untrusted content.
+- **Done when (T1):**
+  - An external MCP client can load a toy model, trace it and read a logit-lens summary.
+  - Tool calls with raw paths, oversize payloads or invalid schemas are rejected, with tests.
+
+### - [ ] 6.2 Budgets & approvals, done right (S)
+- **Scope**
+  - The budget (calls, tokens, wall-clock, GPU-seconds) is **reserved atomically before** any side effect, and settled after.
+  - Mutating tools (`apply_patch`, `final_evaluation`, `register_catalog`) can require **human approval**. The policy is configurable per session.
+  - Sessions have real states: `active`, `paused`, `completed` and `aborted`.
+- **Done when:** the budget-bypass probe from ARCHITECTURE.md §8.2 is a regression test and fails to bypass. An unapproved mutation is never executed.
+- **Fixes:** D6, D18, §3.8 session binding and status.
+
+### - [ ] 6.3 Built-in research agent (L)
+- **Scope**
+  - A provider-agnostic agent runner, defaulting to a Claude model via the Anthropic SDK, with a local-model option.
+  - It runs a structured loop: **hypothesis → plan → tool calls → interim notes → conclusion**, written to the experiment DAG.
+  - Prompt templates for the standard research recipes: locate a fact, find a steering direction, design an edit, validate.
+- **Done when**
+  - **T1 (mechanics, with a scripted fake LLM):**
+    - A deterministic mock provider replays a fixed tool-call script. The runner is checked for correct budget reservation, approval pauses, DAG writes and transcript persistence.
+    - Prompt-injection text placed in dataset records or model outputs is never executed as a tool call (the runner only executes calls the provider actually returned, validated against the schemas).
+  - **T2 (behaviour, recorded):** for the task "find where GPT-2 small stores 'Eiffel Tower → Paris' and make a minimal edit to change it to Rome without breaking other facts", the outcome is recorded over 5 seeds: success or honest negative, the cost, and any false claims. Phase 6.5 turns this into a scored benchmark.
+
+### - [ ] 6.4 Live streaming & control (M)
+- **Scope:** SSE (or WebSocket) stream of agent thoughts, tool calls, results and approvals into the UI. Pause, resume, abort and approve/deny inline. The transcript is persisted with the experiment.
+- **Fixes:** the "live stream" that isn't live (§6.5).
+
+### - [ ] 6.5 Agent evaluation harness (M)
+- **Scope:** a suite of **planted-answer tasks**. For example, the platform secretly applies a known edit and the agent must find and characterise it, or locate a known circuit. This scores agents and prompt versions, and tracks success rate, cost and false-positive claims.
+- **Done when:**
+  - **T1:** the task harness itself, meaning planting, scoring and false-claim detection, is tested against scripted mock agents with known outcomes (a perfect agent scores 100%, a random one scores at chance).
+  - **T2:** there's a leaderboard JSON per agent config, run weekly on a small task set. Planted tasks use the toy fixtures, so ground truth is exact even though agent behaviour is stochastic.
+
+---
+
+## Phase 7: Scale & hardware (→ M5, part 1)
+
+### - [ ] 7.1 Real memory manager (L)
+- **Scope**
+  - Accounting per `(model_id, tensor)`. **Enforced** VRAM and RAM ceilings from settings, with LRU eviction of caches (activation cache, analysis cache).
+  - Device maps via `accelerate` (GPU, CPU offload) for models over budget.
+  - Admission control: refuse a load or trace with a clear estimate rather than OOM.
+  - Telemetry endpoint and UI meter that show the real breakdown.
+- **Done when**
+  - **T1:** with artificially low ceilings set in settings, loading a toy model that exceeds them gives a 409 with an estimate. The RAM ceiling and LRU eviction are enforced, and the guard is keyed by `(model_id, tensor)`.
+  - **T2:** a 3B model runs with offload on 8 GB VRAM. Peak memory and throughput are recorded.
+- **Fixes:** D10, D15, §3.2 entirely.
+
+### - [ ] 7.2 Quantised models (M)
+- **Scope:** load 4/8-bit (bitsandbytes or GPTQ/AWQ) for **inspection, tracing and interventions**. Weight edits on quantised models are applied to a dequantised copy of the target tensor, with an explicit warning and a reported quantisation error. The `content_digest` for quantised parameters hashes the *stored quantised representation* (packed weights plus scales), so R1 is defined for the format actually in memory. Edits that are re-quantised are marked `requantised`, and their R1 claim covers the re-quantised bytes only.
+- **Done when**
+  - **T1:** on a toy model quantised in CI (where the backend supports CPU), apply then revert restores the quantised bytes exactly (**R1**), and the digest covers packed weights and scales.
+  - **T2:** a 7–8B model in 4-bit traces on 8 GB VRAM. Peak memory and latency are recorded.
+
+### - [ ] 7.3 Performance (M)
+- **Scope:** randomised or truncated SVD (`torch.svd_lowrank`) for big matrices, with exact SVD only on request. Batched and cached traces, `torch.inference_mode`, background jobs with progress for long evals. Add a benchmark suite that **measures** the README's performance claims.
+- **Done when:** the published performance table in the README is produced by a script.
+- **Fixes:** D16, AD-01 unverified claim.
+
+---
+
+## Phase 8: Interop & export (→ M5 complete)
+
+### - [ ] 8.1 Real GGUF export (M)
+- **Scope:** export via llama.cpp's conversion tooling or the `gguf` Python package, from the merged safetensors of 2.4. Optional quantisation through llama.cpp's quantize tool. **Parity check by running both** (the HF model and the GGUF model via llama.cpp bindings) on a prompt set and comparing logits or top-k agreement.
+- **Done when:**
+  - **T1:** the exported file of a toy model loads in llama.cpp, and its unquantised parity reaches **R3** (fp16 tolerance). The output path uses `safe_path()`. External tools are invoked with argument lists (never shell strings), and their binary paths come from settings.
+  - **T2:** for GPT-2 small (unquantised and Q4), the parity report records the logit deltas and top-k agreement and is attached to the export. Quantised parity is reported, not gated.
+- **Fixes:** D11.
+
+### - [ ] 8.2 Ollama export (S)
+- **Scope:** generate a Modelfile pointing at the real GGUF, optionally running `ollama create`, plus a smoke test generation.
+
+### - [ ] 8.3 Notebook & scripting API (S)
+- **Scope:** a Python client package (`weightforge.client`) generated from OpenAPI, with Jupyter examples. Researchers live in notebooks, so this is essential.
+
+---
+
+## Phase 9: Frontier research features (→ M6)
+
+These are what make WeightForge stand out. Each builds on the runtime, eval and catalog stack, and is mostly additive.
+
+- [ ] **9.1 Attribution patching** (M): gradient-based approximation of activation patching over all layers and positions in one backward pass. It makes sweeps on 1B+ models fast.
+- [ ] **9.2 Linear probes** (M): train probes on cached activations, show probe accuracy by layer, and use probe directions as steering vectors.
+- [ ] **9.3 Sparse autoencoders** (L): load pretrained SAEs for supported models, decompose activations into features, browse top-activating examples, and steer or ablate by feature.
+- [ ] **9.4 Rank-one model editing** (L): ROME/MEMIT-style locate-then-edit for factual associations, producing standard low-rank patches that flow through the same controls and catalog.
+- [ ] **9.5 Task arithmetic** (M): task vectors (fine-tuned − base), negation and interpolation as patch types, plus weight diffing between two checkpoints of the same architecture.
+- [ ] **9.6 Circuit view** (L): combine patching results into a circuit graph (nodes = components, edges = verified effects) attached to the experiment.
+
+---
+
+## Phase 10: Release hardening (→ M7 v1.0)
+
+- [ ] **10.1 Security audit & hardening** (M): this slice **audits** protections that already shipped with their features (0.2, 0.4, 1.1, 2.3, 3.1, 4.3, 6.1, 8.1). It doesn't introduce them. It covers:
+  - a written threat model (local single-user, an untrusted model or dataset or `.wfpatch`, a prompt-injected agent);
+  - an inventory of every input surface, checked against its protection and its test;
+  - fuzzing the upload and import parsers (safetensors header, JSONL, `.wfpatch` zip);
+  - a review of the token and CORS configuration;
+  - the dependency audit trend;
+  - an external review if possible.
+  Anything found becomes a fix in the owning module, plus a regression test.
+- [ ] **10.2 Packaging** (M): `pipx install weightforge` (UI built into the wheel and served by FastAPI), plus a Docker image with CUDA, and first-run setup wizard.
+- [ ] **10.3 Documentation** (M): user guide, concepts (`state_id` vs `content_digest`, guarantee levels R1–R4, controls, T1/T2 testing), API reference (auto), adapter-authoring guide, and 3 end-to-end tutorials (locate a fact, steer sentiment, edit a fact and publish to the catalog).
+- [ ] **10.4 Example catalog** (S): ship 3–5 verified `.wfpatch` entries for GPT-2 small as a demo and replay showcase.
+- [ ] **10.5 Observability & support** (S): a debug bundle export (logs, versions, `state_id`s and `content_digest`s, last verify results) and a crash-safe job queue.
+
+---
+
+## Appendix A: Audit findings → fixing slice
+
+| Audit item (ARCHITECTURE.md) | Fixed in |
+|---|---|
+| D1 Activations on random stubs / S1 two model worlds | 0.6 (fail honestly), 1.1, 1.2 |
+| D2 Benchmark is a formula with norm bonus | 0.6, 3.2, 3.3 |
+| D3 Catalog can't reproduce | 2.2, 4.3 |
+| D4 Rollback to baseline wipes stacked patches | 2.1 |
+| D5 Tautological verification | 2.1 |
+| D6 Budget bypass after side effects | 6.2 (and 4.1 for atomic reservation groundwork) |
+| D7 Duplicate patch_id overwrite | 2.1 |
+| D8 Fabricated eval for unknown patch | 0.6, 3.2 |
+| D9 Stale overrides on re-register | 1.2 |
+| D10 Memory guard key collisions | 7.1 |
+| D11 Fake GGUF/Ollama | 0.6, 8.1, 8.2 |
+| D12 Budget and exposure races | 3.5, 4.2 |
+| D13 Leakage guard substring filter | 3.5 |
+| D14 Sharded/dead path, `.bin` reloads | 1.1 |
+| D15 RAM ceiling unenforced, unbounded cache | 7.1 |
+| D16 Full SVD on big matrices | 7.3 |
+| D17 Unseeded controls | 3.3 |
+| D18 Unsanitised args, session scope | 6.2 |
+| D19–D22 Auth copies, status codes, singletons, CWD DB | 0.1, 0.2, 0.4 |
+| S2 REST vs agent paths | 4.1 |
+| S3 Volatile vs durable state | 2.2, 4.2 |
+| S4 Param vs module names | 1.3 |
+| S5 Lineage → catalog string matching | 4.2, 4.3 |
+| S6 Frontend ↔ backend | 0.3, 1.3 |
+| S7 Benchmark ↔ patch identity | 2.1 (`state_id` + `content_digest`), 3.2 |
+| *Review: logical hash can't detect corruption* | Core definitions, 2.1, 2.2, 4.3 |
+| *Review: exact weights ≠ exact results* | Core definitions (R1–R4), 2.1, 4.3, 8.1 |
+| *Review: fragile empirical acceptance tests* | Core definitions (T1/T2), 0.2, 0.5, 1.1–1.5, 3.2–3.4, 6.3, 6.5 |
+| *Review: security deferred to Phase 10* | Core definitions, 0.2, 0.4, 1.1, 2.3, 3.1, 4.3, 6.1, 8.1, 10.1 (audit) |
+| S8 Contracts ↔ code | 0.3, 0.5 (generated contracts + drift check) |
+| Missing infra (requirements, entry, config) | 0.1, 0.3 |
+| Failing / order-dependent / non-rerunnable tests | 0.2 |
+| No agent, no streaming | 6.1–6.4 |
+| Frontend defects (§6.5) | 0.3, 1.3, 2.3, 5.x, 6.4 |
+
+## Appendix B: Decisions made (change them here if you disagree)
+
+| Decision | Choice | Why |
+|---|---|---|
+| Model library | HF `transformers` + our own architecture adapters and hooks | Widest model coverage. The existing hook manager is already model-agnostic. TransformerLens covers fewer architectures and needs weight conversion. nnsight is worth revisiting in Phase 9. |
+| Source of truth for weights | The live `nn.Module` parameters | Fixes S1 by construction |
+| Persistence | SQLite + Alembic for metadata, with safetensors blobs in the data dir for payloads and caches | Local-first and inspectable, with no server to run |
+| Contracts | Generated from code (OpenAPI → TS client, Python client, MCP tool schemas) | The generated JSON contracts drifted from day one |
+| Agent interface | MCP server first, built-in agent second | Lets you use agents you already have (e.g. Claude Code) before building your own |
+| Default agent model | A current Claude model via the Anthropic SDK, behind a provider interface | Strong tool use. Swappable. |
+| Stats | Bootstrap CIs + random-subspace controls | Simple, assumption-light, and easy to explain in the UI |
+| CI models | Tiny GPT-2 built from a local config, plus hand-constructed toy models with closed-form behaviour | Fast and download-free, and gives exact ground truth for interpretability and eval tests |
+| State identity | Two identifiers: logical `state_id` + measured `content_digest`, always both checked | The logical ID alone can't detect direct tensor corruption or a swapped base file |
+| Patch application | CPU fp32 compute, a single cast, and **stored post-patch values** that replay writes directly | Makes exact-weight reproduction (R1) independent of GPU, BLAS and driver nondeterminism |
+| Reproducibility claims | Four named levels (R1 exact weights → R4 statistical equivalence) | Exact weights are achievable everywhere. Exact outputs only hold in the same environment. Conflating the two produces false failures or false guarantees. |
+| Test gating | T1 deterministic correctness gates merges. T2 pretrained-model behaviour is recorded nightly with tolerance bands. | Pretrained-model behaviour is a research result, not a unit invariant. Gating on it makes CI flaky. |
+| Security timing | Each protection ships in the slice that introduces the input surface. Phase 10 audits. | Retrofitting trust boundaries is where security bugs come from |
+
+## Appendix C: Definition of done (every slice)
+
+- [ ] **T1** acceptance criteria demonstrated by deterministic automated tests, green in CI
+- [ ] **T2** demonstrations (if any) implemented, run once, and recording to `reports/empirical/` with tolerance bands
+- [ ] Every reproducibility or equality claim names its level (R1–R4) and checks `state_id` **and** `content_digest` where state is involved
+- [ ] Every new input surface (path, upload, import, tool argument, model file) has its protections **and** abuse-case tests in this slice, and is added to the input-surface inventory (`docs/security/surfaces.md`)
+- [ ] No simulated or fallback behaviour introduced; any replaced fake deleted
+- [ ] OpenAPI and TS client regenerated, CI drift check green
+- [ ] Minimal UI wiring exists for any new capability
+- [ ] Errors use the domain exception hierarchy, with correct status codes
+- [ ] `ARCHITECTURE.md` updated to reflect the as-built state
+- [ ] Slice ticked in this file, with the PR link
