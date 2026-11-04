@@ -6,10 +6,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
-from backend.src.catalog.catalog_models import CatalogEntryRecord
-from backend.src.main import app
-from backend.src.orchestrator.db_models import init_db, new_session
-from backend.src.orchestrator.lineage_tracker import get_lineage_tracker
+from weightforge.catalog.catalog_models import CatalogEntryRecord
+from weightforge.main import app
+from weightforge.orchestrator.db_models import init_db, new_session
+from weightforge.orchestrator.lineage_tracker import get_lineage_tracker
 
 AUTH = {"Authorization": "Bearer test-only-token-00000000000000000000000000000000"}
 client = TestClient(app)

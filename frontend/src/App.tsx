@@ -4,6 +4,7 @@ import { Navigate, NavLink, Route, Routes } from "react-router";
 import { apiClient, AUTH_REQUIRED_EVENT, getAuthToken, setAuthToken, type LayerInfo } from "./api/client";
 import { TokenPrompt } from "./components/TokenPrompt";
 import { ArchitectureTree } from "./components/ModelExplorer/ArchitectureTree";
+import { ModelLoadPanel } from "./components/ModelExplorer/ModelLoadPanel";
 import { TensorInspector } from "./components/ModelExplorer/TensorInspector";
 import { ActivationViewer } from "./components/CausalIntervention/ToyActivationViewer";
 import { PatchComposer } from "./components/WeightTransforms/PatchComposer";
@@ -120,14 +121,16 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
         </div>
       </header>
 
-      <div role="status" className="bg-amber-950/40 border-b border-amber-900 px-4 py-2 text-xs text-amber-200">Foundation build: no checkpoint selected. Checkpoint inspection is available through the API; the model-loading workbench ships in Phase 1.</div>
+      <div role="status" className="bg-amber-950/40 border-b border-amber-900 px-4 py-2 text-xs text-amber-200">Research build: real model loading is available. Live inspection and editing are being connected in roadmap order.</div>
       <main className="flex-1 p-4 overflow-hidden">
         <Routes>
           <Route path="/" element={<Navigate to="/explorer" replace />} />
           <Route
             path="/explorer"
             element={
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 h-full">
+              <div className="flex flex-col gap-4 h-full overflow-auto">
+                <ModelLoadPanel />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 min-h-80 flex-1">
                 <ArchitectureTree
                   layers={layers}
                   totalParameters={totalParams}
@@ -136,6 +139,7 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
                   onSelectLayer={setSelectedLayer}
                 />
                 <TensorInspector modelId={modelId} selectedLayer={selectedLayer} />
+                </div>
               </div>
             }
           />

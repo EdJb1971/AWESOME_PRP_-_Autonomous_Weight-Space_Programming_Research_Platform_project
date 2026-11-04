@@ -15,7 +15,7 @@ def check_openapi(path: Path, schema: dict) -> None:
 
 
 def main() -> None:
-    from backend.src.main import app
+    from weightforge.main import app
 
     check_openapi(ROOT / "frontend/openapi.json", app.openapi())
     npm = shutil.which("npm")

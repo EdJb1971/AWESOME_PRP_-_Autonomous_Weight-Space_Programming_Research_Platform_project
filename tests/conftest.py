@@ -20,7 +20,7 @@ os.environ["TRANSFORMERS_OFFLINE"] = "1"
 import pytest
 import torch
 
-from backend.src.core.singletons import reset_singletons
+from weightforge.core.singletons import reset_singletons
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EMPIRICAL_REPORT_DIR = REPO_ROOT / "reports" / "empirical"
@@ -57,6 +57,9 @@ def tiny_gpt2(tmp_path) -> TinyModel:
     model = GPT2LMHeadModel(config).eval()
     out = tmp_path / "tiny-gpt2"
     model.save_pretrained(out)
+    from tests.fixtures.toy_models import save_tokenizer
+
+    save_tokenizer(out)
     return TinyModel(path=out, num_parameters=sum(p.numel() for p in model.parameters()))
 
 

@@ -10,11 +10,11 @@
 
 > **Last updated:** 2026-11-04 · **Phase:** 1 (M1 foundation reached; starting one true model)
 >
-> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries
+> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime
 >
-> **Next:** **1.1 ModelRuntime.** Begin with the planned mechanical `backend.src` → `weightforge` package rename, then load real models/tokenizers under the runtime and adapter trust boundaries.
+> **Next:** **1.2 Weights live in the model.** Connect inspection, patches and checkpoint baselines to the runtime’s actual parameters, and remove the override dictionary.
 >
-> **State of the build:** local T1 255 passed / 1 skipped; 6 real-API browser tests; strict core typing, full Python lint/format, frontend build, generated contracts and tooling checks. Synthetic benchmark/export implementations are deleted, unknown-model inference fails, the explicit toy demo is labeled, and legacy catalog entries are unverified. Hosted verification: [correctness run](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41795646287). M1 is reached on the slice branch; main remains unchanged and the nightly schedule activates after merge.
+> **State of the build:** local T1 300 passed / 2 Windows symlink skips; 8 real-API browser tests; lint/format, strict core typing, contracts, tooling and frontend build pass. Real GPT-2/Llama/Qwen2 runtime, tokenizer and hook adapters are implemented. The pretrained GPT-2 CPU comparison recorded 20/20 exact logits and 20/20 exact greedy generations (same-environment R2); no T2 thresholds gate merges. Main remains unchanged. Hosted [correctness checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41800897001) passed on Windows and Linux, including browser and dependency jobs. Empirical preview explicitly records that its hosted runner has no GPT-2 cache.
 >
 > Update this block at the end of every slice. Conventions and gotchas: [AGENTS.md](AGENTS.md).
 
@@ -219,9 +219,9 @@ Goal: a clean checkout installs, runs and tests in one command each, and every e
 
 Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a real tokenizer, and inspection, tracing and editing all operate on it.
 
-### - [ ] 1.1 `ModelRuntime`: load real models (L)
+### - [x] 1.1 `ModelRuntime`: load real models (L) ✅ 2026-11-04
 - **Scope**
-  - Add a new `backend/src/runtime/` package. `ModelRuntime.load(path | hf_id)` builds an HF `transformers` model on the meta device, then materialises weights from safetensors (sharded index supported) onto the configured device and dtype. It loads the tokenizer from the same directory.
+  - Add a new `weightforge/runtime/` package (after the Phase 1 import-package rename). `ModelRuntime.load(path | hf_id)` builds an HF `transformers` model on the meta device, then materialises weights from safetensors (sharded index supported) onto the configured device and dtype. It loads the tokenizer from the same directory.
   - A `ModelHandle` holds the module, tokenizer, config, an **architecture adapter**, and a **`base_fingerprint`**: the `content_digest` of the unpatched weights. It's computed once and cached on disk keyed by (path, size, mtime, safetensors header hash). It's re-verified on load if the cache key changed.
   - **Trust boundary (security with the feature):**
     - `trust_remote_code=False`, hard-coded. There's no setting to change it.
@@ -244,6 +244,8 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
     - Path-escape attempts are rejected.
   - **T2:** GPT-2 small greedy generation matches reference `transformers` on 20 prompts (R2 on the same machine).
 - **Fixes:** S1 (foundation), §3.1 sharding / `.bin` reload bugs, the fake tokenizer.
+
+> **As built (1.1):** Package rename complete. HF’s meta materialization preserves non-persistent buffers; strict preflight also supports original GPT-2 naming/masks. Fingerprint records are advisory: every load rehashes actual values even when file metadata matches. Transformers minimum is now 5.22 for the verified loading API. Local T1 300 passed / 2 Windows symlink skips; 8 browser tests. The local pretrained GPT-2 comparison recorded 20/20 exact logits and greedy outputs (CPU R2). [Runtime/evidence details](docs/runtime.md), [slice branch](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/tree/slice-1.1-runtime), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41800897001). Main is unchanged.
 
 ### - [ ] 1.2 Weights live in the model (M)
 - **Scope**

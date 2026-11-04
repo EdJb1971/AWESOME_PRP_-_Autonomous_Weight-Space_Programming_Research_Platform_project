@@ -3,9 +3,9 @@ import torch
 from fastapi.testclient import TestClient
 from safetensors.torch import save_file
 
-from backend.src.hardware.memory_guard import HardwareMemoryGuard
-from backend.src.hardware.tensor_loader import TensorLoader
-from backend.src.main import app
+from weightforge.hardware.memory_guard import HardwareMemoryGuard
+from weightforge.hardware.tensor_loader import TensorLoader
+from weightforge.main import app
 
 client = TestClient(app)
 AUTH_HEADERS = {"Authorization": "Bearer test-only-token-00000000000000000000000000000000"}

@@ -13,12 +13,13 @@ process.env.WEIGHTFORGE_E2E_DATA_DIR = dataDir;
 export default defineConfig({
   testDir: "./tests",
   testMatch: "**/*.spec.ts",
+  globalSetup: "./tests/setup.ts",
   globalTeardown: "./tests/cleanup.ts",
   workers: 1,
   use: { baseURL: "http://127.0.0.1:15280", trace: "retain-on-failure" },
   webServer: [
     {
-      command: `"${python}" -m backend.src.cli serve --port 18004`,
+      command: `"${python}" -m weightforge.cli serve --port 18004`,
       cwd: repository,
       url: "http://127.0.0.1:18004/health",
       reuseExistingServer: false,

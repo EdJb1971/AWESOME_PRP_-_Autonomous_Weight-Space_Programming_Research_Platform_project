@@ -13,12 +13,12 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from backend.src.config import get_settings
-from backend.src.core.auth import get_auth_token
-from backend.src.core.errors import BudgetExceeded, Conflict, Invalid, NotFound, NotImplemented
-from backend.src.core.http import JsonFormatter, RequestMiddleware, logger
-from backend.src.core.singletons import reset_singletons
-from backend.src.main import app
+from weightforge.config import get_settings
+from weightforge.core.auth import get_auth_token
+from weightforge.core.errors import BudgetExceeded, Conflict, Invalid, NotFound, NotImplemented
+from weightforge.core.http import JsonFormatter, RequestMiddleware, logger
+from weightforge.core.singletons import reset_singletons
+from weightforge.main import app
 
 AUTH = {"Authorization": "Bearer test-only-token-00000000000000000000000000000000"}
 OPERATIONS = [
@@ -114,7 +114,7 @@ def test_domain_error_status_table_is_identical_across_routers(monkeypatch, rout
     async def fail(*args, **kwargs):
         raise failure("Known domain failure")
 
-    module = importlib.import_module(f"backend.src.{domain}.router")
+    module = importlib.import_module(f"weightforge.{domain}.router")
     monkeypatch.setattr(module, getter, lambda: SimpleNamespace(**{method: fail}))
     response = TestClient(app).post(path, json=payload, headers=AUTH)
     assert response.status_code == status, response.text
@@ -307,7 +307,7 @@ def test_unexpected_bugs_are_500_and_logs_never_include_secrets():
 @pytest.mark.parametrize("command", ["serve", "dev"])
 @pytest.mark.parametrize("host", ["0.0.0.0", "::", "example.com"])
 def test_remote_bind_requires_explicit_cli_flag(monkeypatch, command, host):
-    from backend.src import cli
+    from weightforge import cli
 
     monkeypatch.setattr(sys, "argv", ["weightforge", command, "--host", host])
     with pytest.raises(SystemExit) as exc:
@@ -319,7 +319,7 @@ def test_remote_bind_requires_explicit_cli_flag(monkeypatch, command, host):
     "host,flag", [("127.0.0.1", []), ("::1", []), ("localhost", []), ("0.0.0.0", ["--allow-remote"])]
 )
 def test_allowed_bind_and_startup_token(monkeypatch, capsys, host, flag):
-    from backend.src import cli
+    from weightforge import cli
 
     calls = []
     monkeypatch.setattr(sys, "argv", ["weightforge", "serve", "--host", host, *flag])

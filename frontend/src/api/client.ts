@@ -9,6 +9,7 @@ import createClient, { type Middleware } from "openapi-fetch";
 import type { components, paths } from "./schema";
 
 type Schemas = components["schemas"];
+export type LoadModelRequest = Schemas["LoadModelRequest"];
 
 export type SystemResourceResponse = Schemas["SystemResourceResponse"];
 export type LayerInfo = Schemas["LayerInfo"];
@@ -105,10 +106,13 @@ async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Re
 }
 
 export const apiClient = {
+  listModels: () => unwrap(http.GET("/api/v1/models")),
+  loadModel: (body: LoadModelRequest) => unwrap(http.POST("/api/v1/models/load", { body })),
+  unloadModel: (modelId: string) => unwrap(http.DELETE("/api/v1/models/{model_id}", { params: { path: { model_id: modelId } } })),
   getSystemResources: () => unwrap(http.GET("/api/v1/system/resources")),
 
   inspectModel: (checkpointPath: string, modelType?: string) =>
-    unwrap(http.POST("/api/v1/models/inspect", { body: { checkpoint_path: checkpointPath, model_type: modelType } })),
+    unwrap(http.POST("/api/v1/models/inspect", { body: { checkpoint_path: checkpointPath, model_type: modelType, allow_pickle: false } })),
 
   inspectTensor: (modelId: string, tensorName: string, maxSingularValues = 8) =>
     unwrap(

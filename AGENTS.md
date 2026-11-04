@@ -23,14 +23,14 @@ npm install --prefix frontend
 
 .venv\Scripts\weightforge dev             # API :8000 (auto-reload) + UI http://127.0.0.1:5280
 .venv\Scripts\weightforge serve           # API only
-.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 255 passed, 1 skipped
+.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 300 passed, 2 skipped
 .venv\Scripts\python -m pytest -m empirical   # T2 demonstrations -> reports/empirical/*.json
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
-npm --prefix frontend run test:e2e       # 6 real-API browser tests; install Chromium once with Playwright
+npm --prefix frontend run test:e2e       # 8 real-API browser tests; install Chromium once with Playwright
 npm --prefix frontend run test:tooling   # generator dependency compatibility and stale-type rejection
-.venv\Scripts\python -m ruff check backend tests scripts
-.venv\Scripts\python -m ruff format --check backend tests scripts
+.venv\Scripts\python -m ruff check weightforge tests scripts
+.venv\Scripts\python -m ruff format --check weightforge tests scripts
 .venv\Scripts\python -m mypy             # strict on core, configured in pyproject.toml
 .venv\Scripts\python -m scripts.check_contracts
 .venv\Scripts\weightforge openapi && npm --prefix frontend run gen:api   # after ANY API change
@@ -57,13 +57,13 @@ Hard rules from the roadmap:
 - **T1 tests gate merges and must be deterministic** (toy or tiny models, no network). Pretrained-model behaviour is **T2**: it's recorded, never asserted as a hard gate.
 - **Exact status codes in tests.** Never `in (400, 404, 422)`.
 
-## 4. Codebase conventions (after Phase 0)
+## 4. Codebase conventions (after Slice 1.1)
 
-**Backend** (`backend/src/`; the import package is still `backend.src`, renamed to `weightforge` at the start of Phase 1)
-- **Configuration:** only via `backend.src.config.get_settings()` (`WEIGHTFORGE_*` env vars or `.env`). No `os.environ` anywhere else.
+**Backend** (`weightforge/`; renamed from `backend.src` in Slice 1.1)
+- **Configuration:** only via `weightforge.config.get_settings()` (`WEIGHTFORGE_*` env vars or `.env`). No `os.environ` anywhere else.
 - **Files:** everything the backend writes goes under `settings.data_dir` (default `~/.weightforge`). Never write to the CWD.
-- **Any externally supplied path** must go through `backend.src.core.paths.safe_path(raw, roots, base=..., must_exist=...)`. Checkpoint reads use `validate_checkpoint_path()`, which allows `data_dir/models` plus `allowed_model_dirs`, with relative paths resolved inside `models/`.
-- **Service objects:** define accessors as `@singleton def get_x() -> X: return X()` (`backend.src.core.singletons`). Never use module-level globals. `reset_singletons()` rebuilds everything, and tests rely on it.
+- **Any externally supplied path** must go through `weightforge.core.paths.safe_path(raw, roots, base=..., must_exist=...)`. Checkpoint reads use `validate_checkpoint_path()`, which allows `data_dir/models` plus `allowed_model_dirs`, with relative paths resolved inside `models/`.
+- **Service objects:** define accessors as `@singleton def get_x() -> X: return X()` (`weightforge.core.singletons`). Never use module-level globals. `reset_singletons()` rebuilds everything, and tests rely on it.
 - **Database:** `get_engine()`, `new_session()` and `init_db()` from `orchestrator/db_models.py`. Engines are lazy, and SQLite uses `NullPool`. Never create engines at import time.
 - **Auth:** every router uses `Depends(require_token)` from `core/auth.py`. Tokens are generated in `data_dir/auth-token` unless explicitly configured. Never add a default secret. Domain failures come from `core/errors.py`; one handler maps them to HTTP. Unexpected bugs remain 500.
 - **501 errors:** import the domain `NotImplemented` as `FeatureUnavailable` before raising it. Ruff otherwise mistakes that name for the built-in sentinel and rewrites the raise to `NotImplementedError` (which becomes 500). Keep unavailable-capability regression tests.

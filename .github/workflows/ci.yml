@@ -31,8 +31,8 @@ jobs:
           PYTHON_EXECUTABLE: ${{ steps.backend.outputs.python }}
         shell: bash
         run: |
-          "$PYTHON_EXECUTABLE" -m ruff check backend tests scripts
-          "$PYTHON_EXECUTABLE" -m ruff format --check backend tests scripts
+          "$PYTHON_EXECUTABLE" -m ruff check weightforge tests scripts
+          "$PYTHON_EXECUTABLE" -m ruff format --check weightforge tests scripts
       - name: Strict core typing
         shell: bash
         env:

@@ -2,20 +2,21 @@
 
 A local-first workbench under development for inspecting and editing neural-network weights, with a planned supervised research loop.
 
-**Status: Phase 0 foundation complete (Slice 0.6).** The API and workbench run, contracts are generated, and correctness checks run on Windows and Linux. This is not yet an end-to-end weight-space research platform. [ROADMAP.md](ROADMAP.md) tracks implementation; [ARCHITECTURE.md](ARCHITECTURE.md) records the original audit and subsequent changes. Contributors should read [AGENTS.md](AGENTS.md).
+**Status: real model runtime implemented (Slice 1.1).** The API and workbench run, contracts are generated, and correctness checks run on Windows and Linux. This is not yet an end-to-end weight-space research platform. [ROADMAP.md](ROADMAP.md) tracks implementation; [ARCHITECTURE.md](ARCHITECTURE.md) records the original audit and subsequent changes. Contributors should read [AGENTS.md](AGENTS.md).
 
 ## What works today
 
 | Capability | Current behavior |
 |---|---|
-| Checkpoint inspection | The API enumerates safetensors shapes/dtypes and computes actual parameter counts, norms, sparsity, outliers and singular values. Reads are restricted to configured model roots. Sharded loading remains incomplete. |
+| Checkpoint inspection | The API enumerates safetensors shapes/dtypes and computes actual parameter counts, norms, sparsity, outliers and singular values. Reads are restricted to configured model roots. Sharded safetensors are supported; pickle inspection requires an explicit weights-only opt-in. |
+| Real model runtime | Loads real GPT-2, Llama and Qwen2 modules with their local tokenizer, validates canonical hook mappings, and reports base/state/content identity. Optional explicit Hub downloads go into the data directory. See [runtime details](docs/runtime.md). |
 | Tensor edits | Sparse coordinate edits, low-rank updates and scalar scaling modify in-memory tensor overrides, with an L2 check before commit. These edits do not affect an inference model yet. |
 | Baseline restoration | Restores the original baseline for a parameter. This is not stacked undo. The legacy `verified_hash` hashes the stored baseline copy; the response explicitly reports `verification_scope=stored_baseline_only`. Independent live-state verification ships in 2.1. |
 | Activation demo | Explicit `model_id="toy"` runs a seeded residual MLP with no attention or training. Hashes of whitespace tokens provide toy inputs. Results are actual measurements of this toy network, labeled `execution_kind=toy_demo`; they are not pretrained-model research results. |
 | Manual tool dispatch | A human can create a session and submit JSON tool calls. SQLite stores session counters and a flat chronological log. No LLM, autonomous loop, streaming or branching DAG exists yet. |
 | Legacy catalog | Existing records can be searched/read, labeled `verification_status=legacy_unverified`. Historical scores and metadata do not establish a real evaluation or replayable patch. New registration returns 501. |
-| Workbench | Token connection, live resource telemetry, a model-unloaded state, an opt-in toy lab, manual tool dispatch and legacy catalog browsing. A real-model loading/selection UI ships in Phase 1. |
-| Verification tools | Offline T1 correctness tests, a separate T2 latency demonstration, generated OpenAPI/TypeScript drift checks, browser tests, lint, core typing and dependency audits. See [docs/ci.md](docs/ci.md). |
+| Workbench | Token connection, live resource telemetry, a model-unloaded state, an opt-in toy lab, manual tool dispatch and legacy catalog browsing. Real-model load/list/unload controls show identity; parameter/module selection is the next workbench slice. |
+| Verification tools | Offline T1 correctness tests, separate T2 latency and 20-prompt pretrained GPT-2 reference demonstrations, generated OpenAPI/TypeScript drift checks, browser tests, lint, core typing and dependency audits. See [docs/ci.md](docs/ci.md). |
 
 ## What is unavailable
 
@@ -25,7 +26,7 @@ A local-first workbench under development for inspecting and editing neural-netw
 - **Catalog registration:** returns **501** until real evaluations and reproducible artifacts exist in Phases 3–4. Old synthetic benchmark records cannot authorize new registrations.
 - **Autonomous research:** planned in Phase 6, after the runtime, editing and evaluation foundations.
 
-The remaining correctness limits matter: edits and traces currently use separate objects; patch state is lost on restart; rollback can erase earlier edits; the memory guard does not enforce a host-RAM ceiling; and dispatcher budget exhaustion can occur after a mutation. Token counters are character-based estimates, not measured LLM usage. These are tracked in the roadmap. Do not treat the current system as providing verified model repair, reproducibility guarantees or secure autonomous execution.
+The remaining correctness limits matter: edits and traces currently use separate objects; patch state is lost on restart; rollback can erase earlier edits; runtime loading has conservative RAM/VRAM admission, but the memory guard does not enforce a general inference-memory ceiling; and dispatcher budget exhaustion can occur after a mutation. Token counters are character-based estimates, not measured LLM usage. These are tracked in the roadmap. Do not treat the current system as providing verified model repair, reproducibility guarantees or secure autonomous execution.
 
 ## Install
 
@@ -63,6 +64,7 @@ Interactive reference: `http://127.0.0.1:8000/docs` (Authorize with the startup 
 | Endpoint | Current purpose |
 |---|---|
 | `GET /api/v1/system/resources` | Actual process RAM and Torch device/VRAM telemetry |
+| `POST /api/v1/models/load`, `GET /api/v1/models`, `GET` / `DELETE /api/v1/models/{model_id}` | Load/list/identify/unload real inference modules and tokenizers |
 | `POST /api/v1/models/inspect` | Register/enumerate a checkpoint and return its model ID and parameter table |
 | `POST /api/v1/models/inspect/tensor` | Inspect a registered parameter's actual tensor statistics |
 | `POST /api/v1/transforms/apply` | Apply an in-memory edit |
@@ -84,8 +86,8 @@ For a toy trace, POST `{"model_id":"toy","prompt":"hello world","target_layers":
 .venv\Scripts\python -m pytest                       # T1: offline deterministic correctness
 .venv\Scripts\python -m pytest -m empirical          # T2: measured tiny-model latency, not a research acceptance gate
 .venv\Scripts\python -m scripts.empirical_summary    # table against declared bands
-.venv\Scripts\python -m ruff check backend tests scripts
-.venv\Scripts\python -m ruff format --check backend tests scripts
+.venv\Scripts\python -m ruff check weightforge tests scripts
+.venv\Scripts\python -m ruff format --check weightforge tests scripts
 .venv\Scripts\python -m mypy                         # strict core checks
 .venv\Scripts\python -m scripts.check_contracts
 npm --prefix frontend run build

@@ -6,12 +6,12 @@ import pytest
 import torch
 from fastapi.testclient import TestClient
 
-from backend.src.activations.hook_manager import get_hook_manager
-from backend.src.activations.tracer import encode_toy_tokens, get_model_registry, get_residual_stream_tracer
-from backend.src.core.errors import Invalid
-from backend.src.core.singletons import reset_singletons
-from backend.src.hardware.tensor_loader import get_tensor_loader
-from backend.src.main import app
+from weightforge.activations.hook_manager import get_hook_manager
+from weightforge.activations.tracer import encode_toy_tokens, get_model_registry, get_residual_stream_tracer
+from weightforge.core.errors import Invalid
+from weightforge.core.singletons import reset_singletons
+from weightforge.hardware.tensor_loader import get_tensor_loader
+from weightforge.main import app
 
 AUTH = {"Authorization": "Bearer test-only-token-00000000000000000000000000000000"}
 client = TestClient(app)

@@ -17,7 +17,7 @@ dependencies = [
     "torch>=2.6,<3",
     "safetensors>=0.4,<1",
     "numpy>=1.26,<3",
-    "transformers>=4.45,<6",
+    "transformers>=5.22,<6",
     "sqlalchemy[asyncio]>=2.0,<2.1",
     "aiosqlite>=0.20,<1",
     "alembic>=1.13,<2",
@@ -38,10 +38,10 @@ dev = [
 ]
 
 [project.scripts]
-weightforge = "backend.src.cli:main"
+weightforge = "weightforge.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["backend*"]
+include = ["weightforge*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -62,4 +62,4 @@ target-version = "py311"
 python_version = "3.14"
 strict = true
 follow_imports = "silent"
-files = ["backend/src/core"]
+files = ["weightforge/core"]

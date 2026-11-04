@@ -3,9 +3,9 @@ import sys
 
 import pytest
 
-from backend.src.core.errors import NotFound
-from backend.src.core.paths import PathNotAllowedError, safe_path
-from backend.src.hardware.tensor_loader import validate_checkpoint_path
+from weightforge.core.errors import NotFound
+from weightforge.core.paths import PathNotAllowedError, safe_path
+from weightforge.hardware.tensor_loader import validate_checkpoint_path
 
 windows_only = pytest.mark.skipif(sys.platform != "win32", reason="Windows path semantics")
 
@@ -102,7 +102,7 @@ def test_windows_drive_relative_paths(root):
 def test_checkpoint_roots_exclude_cwd_and_temp(tmp_path, monkeypatch):
     """Only the data dir's models/ folder and configured dirs are readable."""
     monkeypatch.setenv("WEIGHTFORGE_ALLOWED_MODEL_DIRS", "[]")
-    from backend.src.core.singletons import reset_singletons
+    from weightforge.core.singletons import reset_singletons
 
     reset_singletons()
     stray = tmp_path / "stray.safetensors"
@@ -112,7 +112,7 @@ def test_checkpoint_roots_exclude_cwd_and_temp(tmp_path, monkeypatch):
 
 
 def test_relative_checkpoint_resolves_inside_models_dir(isolated_backend):
-    from backend.src.config import get_settings
+    from weightforge.config import get_settings
 
     models = get_settings().models_dir
     models.mkdir(parents=True)

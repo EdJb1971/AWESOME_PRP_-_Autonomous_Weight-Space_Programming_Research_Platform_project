@@ -3,17 +3,17 @@ import torch
 from fastapi.testclient import TestClient
 from safetensors.torch import save_file
 
-from backend.src.hardware.memory_guard import get_memory_guard
-from backend.src.hardware.tensor_loader import get_tensor_loader
-from backend.src.main import app
-from backend.src.transforms.manifest_validator import (
+from weightforge.hardware.memory_guard import get_memory_guard
+from weightforge.hardware.tensor_loader import get_tensor_loader
+from weightforge.main import app
+from weightforge.transforms.manifest_validator import (
     PatchManifest,
     TransformCategory,
     TransformOperation,
     categorize_transformation,
 )
-from backend.src.transforms.rollback_manager import get_rollback_manager
-from backend.src.transforms.transform_engine import get_weight_transform_engine
+from weightforge.transforms.rollback_manager import get_rollback_manager
+from weightforge.transforms.transform_engine import get_weight_transform_engine
 
 client = TestClient(app)
 AUTH_HEADERS = {"Authorization": "Bearer test-only-token-00000000000000000000000000000000"}

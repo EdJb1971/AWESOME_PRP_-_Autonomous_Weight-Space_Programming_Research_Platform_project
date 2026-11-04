@@ -1,16 +1,16 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.src.activations.causal_patcher import (
+from weightforge.activations.causal_patcher import (
     CausalInterventionEngine,
     CausalInterventionSpec,
 )
-from backend.src.activations.hook_manager import ActivationHookManager
-from backend.src.activations.tracer import (
+from weightforge.activations.hook_manager import ActivationHookManager
+from weightforge.activations.tracer import (
     ResidualStreamTracer,
     ToyResidualMLP,
 )
-from backend.src.main import app
+from weightforge.main import app
 
 client = TestClient(app)
 AUTH_HEADERS = {"Authorization": "Bearer test-only-token-00000000000000000000000000000000"}

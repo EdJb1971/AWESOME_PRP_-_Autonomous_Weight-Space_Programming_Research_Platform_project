@@ -3,9 +3,9 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.src.config import get_settings
-from backend.src.hardware.tensor_loader import get_tensor_loader
-from backend.src.main import app
+from weightforge.config import get_settings
+from weightforge.hardware.tensor_loader import get_tensor_loader
+from weightforge.main import app
 
 client = TestClient(app)
 AUTH_HEADERS = {"Authorization": "Bearer test-only-token-00000000000000000000000000000000"}

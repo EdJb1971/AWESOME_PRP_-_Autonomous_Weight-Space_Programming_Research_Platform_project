@@ -1,9 +1,9 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.src.benchmarks.leakage_guard import BenchmarkLeakageGuard
-from backend.src.main import app
-from backend.src.orchestrator.lineage_tracker import get_lineage_tracker
+from weightforge.benchmarks.leakage_guard import BenchmarkLeakageGuard
+from weightforge.main import app
+from weightforge.orchestrator.lineage_tracker import get_lineage_tracker
 
 client = TestClient(app)
 AUTH_HEADERS = {"Authorization": "Bearer test-only-token-00000000000000000000000000000000"}

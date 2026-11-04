@@ -1,0 +1,39 @@
+from typing import Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+
+class LoadModelRequest(BaseModel):
+    checkpoint_path: str | None = Field(None, min_length=1, max_length=4096)
+    hf_id: str | None = Field(None, pattern=r"^[\w.-]+/[\w.-]+$", max_length=256)
+    revision: str = Field("main", pattern=r"^[\w./-]+$", max_length=128)
+    allow_pickle: bool = False
+    dtype: Literal["float32", "float16", "bfloat16"] = "float32"
+    device: Literal["cpu", "cuda:0", "mps"] | None = None
+
+    @model_validator(mode="after")
+    def one_source(self):
+        if (self.checkpoint_path is None) == (self.hf_id is None):
+            raise ValueError("Provide exactly one checkpoint_path or explicit hf_id")
+        return self
+
+
+class ModelInfo(BaseModel):
+    model_id: str
+    model_type: str
+    checkpoint_path: str
+    source_revision: str | None
+    device: str
+    dtype: str
+    num_parameters: int
+    base_fingerprint: str
+    state_id: str
+    content_digest: str
+    hook_points: dict[str, str]
+    hook_kinds: dict[str, Literal["pre", "post"]]
+    capabilities: list[str] = Field(default_factory=lambda: ["forward", "tokenization"])
+
+
+class UnloadResult(BaseModel):
+    model_id: str
+    unloaded: Literal[True] = True
