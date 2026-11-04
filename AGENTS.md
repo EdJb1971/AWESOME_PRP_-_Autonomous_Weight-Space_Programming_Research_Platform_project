@@ -23,7 +23,7 @@ npm install --prefix frontend
 
 .venv\Scripts\weightforge dev             # API :8000 (auto-reload) + UI http://127.0.0.1:5280
 .venv\Scripts\weightforge serve           # API only
-.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 314 passed, 2 skipped
+.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 334 passed, 2 skipped
 .venv\Scripts\python -m pytest -m empirical   # T2 demonstrations -> reports/empirical/*.json
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
@@ -57,7 +57,7 @@ Hard rules from the roadmap:
 - **T1 tests gate merges and must be deterministic** (toy or tiny models, no network). Pretrained-model behaviour is **T2**: it's recorded, never asserted as a hard gate.
 - **Exact status codes in tests.** Never `in (400, 404, 422)`.
 
-## 4. Codebase conventions (after Slice 1.2)
+## 4. Codebase conventions (after Slice 1.3)
 
 **Backend** (`weightforge/`; renamed from `backend.src` in Slice 1.1)
 - **Configuration:** only via `weightforge.config.get_settings()` (`WEIGHTFORGE_*` env vars or `.env`). No `os.environ` anywhere else.
@@ -85,7 +85,7 @@ Hard rules from the roadmap:
 
 | Capability | Current behavior | Implemented in |
 |---|---|---|
-| Real-model tracing/interventions | Unknown inference IDs 404; known non-toy modules 501. Only the explicit, bounded `toy` MLP demo runs; outputs are labeled `toy_demo`. | 1.1–1.5 |
+| Real-model tracing/interventions | Real canonical aggregate traces run from Model Explorer; per-token/lens/interventions remain 1.4–1.5. The separate opt-in toy lab remains labeled `toy_demo`. | 1.1–1.5 |
 | Benchmarks | 501 at service and API/tool boundaries; synthetic scoring and controls deleted | 3.x |
 | GGUF/Ollama export | 501; placeholder writers and fake parity results deleted | 8.x |
 | Agent | Manual JSON tool dispatcher, no LLM. Budget side effects/races remain open. | 6.x |

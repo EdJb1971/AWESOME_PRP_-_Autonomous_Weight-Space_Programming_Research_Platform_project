@@ -11,6 +11,8 @@ import type { components, paths } from "./schema";
 type Schemas = components["schemas"];
 export type LoadModelRequest = Schemas["LoadModelRequest"];
 export type ModelInfo = Schemas["ModelInfo"];
+export type ModelStructure = Schemas["ModelStructure"];
+export type ModuleTraceRequest = Schemas["ModuleTraceRequest"];
 
 export type SystemResourceResponse = Schemas["SystemResourceResponse"];
 export type LayerInfo = Schemas["LayerInfo"];
@@ -107,6 +109,8 @@ async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Re
 }
 
 export const apiClient = {
+  modelStructure: (modelId: string) => unwrap(http.GET("/api/v1/models/{model_id}/structure", { params: { path: { model_id: modelId } } })),
+  traceModule: (modelId: string, body: ModuleTraceRequest) => unwrap(http.POST("/api/v1/models/{model_id}/trace", { params: { path: { model_id: modelId } }, body })),
   listModels: () => unwrap(http.GET("/api/v1/models")),
   loadModel: (body: LoadModelRequest) => unwrap(http.POST("/api/v1/models/load", { body })),
   unloadModel: (modelId: string) => unwrap(http.DELETE("/api/v1/models/{model_id}", { params: { path: { model_id: modelId } } })),

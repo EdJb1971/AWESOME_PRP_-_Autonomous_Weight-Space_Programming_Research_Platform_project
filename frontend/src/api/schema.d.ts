@@ -260,6 +260,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models/{model_id}/structure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Structure */
+        get: operations["get_structure_api_v1_models__model_id__structure_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/models/{model_id}/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trace Selected Module */
+        post: operations["trace_selected_module_api_v1_models__model_id__trace_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/resources": {
         parameters: {
             query?: never;
@@ -812,6 +846,107 @@ export interface components {
             source_revision: string | null;
             /** State Id */
             state_id: string;
+        };
+        /** ModelStructure */
+        ModelStructure: {
+            /** Content Digest */
+            content_digest: string;
+            /** Model Id */
+            model_id: string;
+            /** Modules */
+            modules: components["schemas"]["ModuleInfo"][];
+            /** Parameters */
+            parameters: components["schemas"]["ParameterInfo"][];
+            /** State Id */
+            state_id: string;
+        };
+        /** ModuleInfo */
+        ModuleInfo: {
+            /** Class Name */
+            class_name: string;
+            /** Hook Points */
+            hook_points: string[];
+            /** Parent Path */
+            parent_path: string | null;
+            /** Path */
+            path: string;
+        };
+        /** ModuleTraceRequest */
+        ModuleTraceRequest: {
+            /** Hook Point */
+            hook_point: string;
+            /** Prompt */
+            prompt: string;
+        };
+        /** ModuleTraceResult */
+        ModuleTraceResult: {
+            /** Content Digest */
+            content_digest: string;
+            /**
+             * Execution Kind
+             * @default real_model
+             * @constant
+             */
+            execution_kind: "real_model";
+            /**
+             * Hook Kind
+             * @enum {string}
+             */
+            hook_kind: "pre" | "post";
+            /** Hook Point */
+            hook_point: string;
+            /** L2 Norm */
+            l2_norm: number;
+            /** Mean */
+            mean: number;
+            /** Model Id */
+            model_id: string;
+            /** Module Path */
+            module_path: string;
+            /** Shape */
+            shape: number[];
+            /** State Id */
+            state_id: string;
+            /** Std */
+            std: number;
+            /** Token Ids */
+            token_ids: number[];
+            /** Tokens */
+            tokens: string[];
+            /** Trace Id */
+            trace_id: string;
+        };
+        /** ParameterInfo */
+        ParameterInfo: {
+            /**
+             * Device
+             * @description Host or accelerator device location
+             */
+            device: string;
+            /**
+             * Dtype
+             * @description Data type as string
+             */
+            dtype: string;
+            /**
+             * Name
+             * @description Checkpoint parameter tensor name, not an inference module path
+             */
+            name: string;
+            /**
+             * Numel
+             * @description Total number of scalar elements
+             */
+            numel: number;
+            /** Owner Module */
+            owner_module: string;
+            /**
+             * Shape
+             * @description Tensor dimension sizes
+             */
+            shape: number[];
+            /** Tied To */
+            tied_to?: string | null;
         };
         /** PatchApplicationResult */
         PatchApplicationResult: {
@@ -2718,6 +2853,216 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UnloadResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_structure_api_v1_models__model_id__structure_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelStructure"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    trace_selected_module_api_v1_models__model_id__trace_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleTraceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleTraceResult"];
                 };
             };
             /** @description Bad Request */

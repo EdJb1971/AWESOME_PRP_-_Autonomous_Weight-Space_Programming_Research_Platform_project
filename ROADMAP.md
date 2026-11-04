@@ -8,13 +8,13 @@
 
 ## Where we are
 
-> **Last updated:** 2026-11-04 · **Phase:** 1 (M1 foundation reached; starting one true model)
+> **Last updated:** 2026-11-05 · **Phase:** 1 (M1 foundation reached; starting one true model)
 >
-> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights
+> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing
 >
-> **Next:** **1.3 Module tree vs parameter list.** Separate inference modules from tensor ownership in the API/workbench, with a bounded module-trace smoke path.
+> **Next:** **1.4 Real activation tracing.** Extend canonical traces with per-token positions, batches, activation caching and the logit lens.
 >
-> **State of the build:** local T1 314 passed / 2 Windows symlink skips; 8 real-API browser tests; lint/format, strict core typing, contracts, tooling and frontend build pass. Real GPT-2/Llama/Qwen2 runtime, tokenizer and adapters are implemented. Inspection/edits share the live module, checkpoint-derived restoration is read-back verified, and unexpected live writes fail integrity checks. Slice 1.2 [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41804510344) passed on both platforms, including contracts/browser/audits. The pretrained GPT-2 CPU comparison recorded 20/20 exact logits and 20/20 exact greedy generations (same-environment R2); no T2 thresholds gate merges. Main remains unchanged. Hosted [correctness checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41800897001) passed on Windows and Linux, including browser and dependency jobs. Empirical preview explicitly records that its hosted runner has no GPT-2 cache.
+> **State of the build:** local T1 334 passed / 2 Windows symlink skips; 8 real-API browser tests; lint/format, core typing, contracts, tooling and build green. Real model runtime, live parameter edits, ownership/module tree and bounded canonical traces are implemented. [Hosted correctness](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41828898270) passed on Windows/Linux with browser/contracts/audits. Local pretrained T2 records exact GPT-2 logits/generation and a successful explorer API flow; hosted previews explicitly record absent model caches. Main remains unchanged.
 >
 > Update this block at the end of every slice. Conventions and gotchas: [AGENTS.md](AGENTS.md).
 
@@ -260,7 +260,7 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
 
 > **As built (1.2):** Runtime IDs share one module for forward passes, inspection and edits. Header-only IDs remain explicitly non-inference parameter containers, preserving lazy inspection. Baselines come from checkpoint files; writable storage is cloned, tied aliases share locks, and apply/restore read back live values. State/content records and hard integrity refusal are implemented with full scans; incremental verification and stacked undo remain 2.1. T1 314 passed / 2 Windows symlink skips; 8 real-API browser checks cover selection, edit and baseline restoration. Pretrained T2 re-run remains 20/20 exact logits/generations. [Details](docs/live-weights.md), [slice branch](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/tree/slice-1.2-live-weights), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41804510344).
 
-### - [ ] 1.3 Module tree vs. parameter list (S)
+### - [x] 1.3 Module tree vs. parameter list (S) ✅ 2026-11-05
 - **Scope**
   - `GET /models/{id}/structure` returns the **module tree** (with canonical adapter names) and the **parameter table** separately, each parameter linked to its owning module.
   - The UI splits `selectedLayer` into `selectedTensor` and `selectedModule`, and the model-load panel replaces the hardcoded fake layers.
@@ -269,6 +269,8 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
   - **T1 (UI smoke, Playwright):** load the tiny model, click a parameter and see its stats, click a module and trace it, with no 4xx on the default state.
   - **T2:** the same flow on GPT-2 small (manual or nightly).
 - **Fixes:** S4, S6 (data side), the App.tsx hardcoded state.
+
+> **As built (1.3):** Separate module and parameter API tables, resolved owners/tied aliases and independent UI selections. A bounded real single-hook aggregate trace ships here to satisfy the module-trace smoke criterion; per-token/cache/lens remain 1.4. Local T1 334 passed / 2 Windows symlink skips; browser load→module trace→parameter inspect/edit/restore→unload has no 4xx. Pretrained GPT-2 records the corresponding API flow within status/ownership bands. [Details](docs/model-structure.md), [slice branch](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/tree/slice-1.3-model-structure), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41828898270) all green.
 
 ### - [ ] 1.4 Real activation tracing (M)
 - **Scope**

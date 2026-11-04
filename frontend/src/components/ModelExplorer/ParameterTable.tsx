@@ -1,21 +1,21 @@
 import React, { useState } from "react";
-import type { LayerInfo } from "../../api/client";
+import type { ModelStructure } from "../../api/client";
 import { Layers, Search, ChevronRight, Box } from "lucide-react";
 
-interface ArchitectureTreeProps {
-  layers: LayerInfo[];
+interface ParameterTableProps {
+  layers: ModelStructure["parameters"];
   totalParameters: number;
   modelId: string;
-  selectedLayer: string | null;
-  onSelectLayer: (layerName: string) => void;
+  selectedTensor: string | null;
+  onSelectTensor: (layerName: string) => void;
 }
 
-export const ArchitectureTree: React.FC<ArchitectureTreeProps> = ({
+export const ParameterTable: React.FC<ParameterTableProps> = ({
   layers,
   totalParameters,
   modelId,
-  selectedLayer,
-  onSelectLayer,
+  selectedTensor,
+  onSelectTensor,
 }) => {
   const [search, setSearch] = useState("");
 
@@ -60,11 +60,11 @@ export const ArchitectureTree: React.FC<ArchitectureTreeProps> = ({
           </div>
         ) : (
           filtered.map((layer) => {
-            const isSelected = selectedLayer === layer.name;
+            const isSelected = selectedTensor === layer.name;
             return (
               <button
                 key={layer.name}
-                onClick={() => onSelectLayer(layer.name)}
+                onClick={() => onSelectTensor(layer.name)}
                 className={`w-full text-left p-2.5 rounded-lg border transition-all flex items-center justify-between group ${
                   isSelected
                     ? "bg-indigo-950/60 border-indigo-500/80 text-indigo-100 shadow-sm shadow-indigo-900/50"
@@ -79,6 +79,7 @@ export const ArchitectureTree: React.FC<ArchitectureTreeProps> = ({
                   />
                   <span className="font-mono text-xs truncate font-medium">
                     {layer.name}
+                    <span className="block text-[10px] text-slate-400">Owner: {layer.owner_module || "(root)"}{layer.tied_to ? ` · tied to ${layer.tied_to}` : ""}</span>
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">

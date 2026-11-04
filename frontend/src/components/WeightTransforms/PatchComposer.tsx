@@ -5,7 +5,7 @@ import { Sliders, Zap, Undo2, CheckCircle2, ShieldCheck, AlertCircle } from "luc
 
 interface PatchComposerProps {
   modelId: string;
-  selectedLayer: string | null;
+  selectedTensor: string | null;
   onPatchApplied?: (patchId: string) => void;
 }
 
@@ -19,7 +19,7 @@ function numericInput(raw: string, name: string, integer = false): number {
 
 export const PatchComposer: React.FC<PatchComposerProps> = ({
   modelId,
-  selectedLayer,
+  selectedTensor,
   onPatchApplied,
 }) => {
   const [patchName, setPatchName] = useState("intervention_patch_1");
@@ -38,14 +38,15 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
   const queryClient = useQueryClient();
   const refresh = async () => { await Promise.all([
     queryClient.invalidateQueries({ queryKey: ["models"] }),
+    queryClient.invalidateQueries({ queryKey: ["structure", modelId] }),
     queryClient.invalidateQueries({ queryKey: ["tensor", modelId] }),
   ]); };
   const apply = useMutation({ mutationFn: apiClient.applyPatch, onSuccess: refresh });
   const rollback = useMutation({ mutationFn: (patchId: string) => apiClient.rollbackPatch(modelId, patchId), onSuccess: refresh });
 
   const handleApply = async () => {
-    if (!selectedLayer) {
-      setError("Select target layer from architecture tree");
+    if (!selectedTensor) {
+      setError("Select target layer from parameter table");
       return;
     }
     setLoading(true);
@@ -56,7 +57,7 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
       const payload: PatchManifest = {
         model_id: modelId,
         patch_name: patchName,
-        target_layer: selectedLayer,
+        target_layer: selectedTensor,
         transform_type: transformType,
         operation,
         max_delta_l2: numericInput(maxDeltaL2, "L2 budget"),
@@ -105,7 +106,7 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
           </h3>
         </div>
         <span className="text-xs font-mono text-slate-400 bg-slate-950 px-2 py-0.5 rounded border border-slate-800">
-          Layer: {selectedLayer || "None"}
+          Parameter: {selectedTensor || "None"}
         </span>
       </div>
 
@@ -212,7 +213,7 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
           )}
           <button
             onClick={handleApply}
-            disabled={loading || !selectedLayer}
+            disabled={loading || !selectedTensor}
             className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors shadow-sm shadow-indigo-900/50"
           >
             {loading ? <Zap className="w-3.5 h-3.5 animate-spin" /> : <Sliders className="w-3.5 h-3.5" />}

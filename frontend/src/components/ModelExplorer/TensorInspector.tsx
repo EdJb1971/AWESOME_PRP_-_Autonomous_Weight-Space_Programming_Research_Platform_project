@@ -5,28 +5,28 @@ import { BarChart2, Activity, Zap, CheckCircle2, AlertCircle } from "lucide-reac
 
 interface TensorInspectorProps {
   modelId: string;
-  selectedLayer: string | null;
+  selectedTensor: string | null;
 }
 
 export const TensorInspector: React.FC<TensorInspectorProps> = ({
   modelId,
-  selectedLayer,
+  selectedTensor,
 }) => {
   const query = useQuery({
-    queryKey: ["tensor", modelId, selectedLayer],
-    queryFn: () => apiClient.inspectTensor(modelId, selectedLayer!, 8),
-    enabled: Boolean(modelId && selectedLayer),
+    queryKey: ["tensor", modelId, selectedTensor],
+    queryFn: () => apiClient.inspectTensor(modelId, selectedTensor!, 8),
+    enabled: Boolean(modelId && selectedTensor),
   });
   const summary = query.data ?? null;
   const singularValues = summary?.singular_values ?? [];
   const loading = query.isFetching;
   const error = query.isError ? query.error.message || "Failed to analyze tensor" : null;
 
-  if (!selectedLayer) {
+  if (!selectedTensor) {
     return (
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-8 flex flex-col items-center justify-center text-center h-full text-slate-500">
         <Activity className="w-10 h-10 text-slate-700 mb-2 animate-pulse" />
-        <p className="text-xs">Select a parameter tensor from the architecture tree to inspect spectral properties.</p>
+        <p className="text-xs">Select a parameter tensor from the parameter table to inspect spectral properties.</p>
       </div>
     );
   }
@@ -41,7 +41,7 @@ export const TensorInspector: React.FC<TensorInspectorProps> = ({
           </h3>
         </div>
         <span className="px-2 py-0.5 text-xs font-mono bg-slate-950 text-indigo-400 rounded border border-slate-800 truncate max-w-[200px]">
-          {selectedLayer}
+          {selectedTensor}
         </span>
       </div>
 

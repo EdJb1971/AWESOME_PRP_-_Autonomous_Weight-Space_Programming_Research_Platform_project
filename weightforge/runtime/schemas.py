@@ -35,7 +35,15 @@ class ModelInfo(BaseModel):
     hook_points: dict[str, str]
     hook_kinds: dict[str, Literal["pre", "post"]]
     capabilities: list[str] = Field(
-        default_factory=lambda: ["forward", "tokenization", "inspection", "weight_edits", "baseline_restore"]
+        default_factory=lambda: [
+            "forward",
+            "tokenization",
+            "inspection",
+            "weight_edits",
+            "baseline_restore",
+            "structure",
+            "module_trace",
+        ]
     )
 
 

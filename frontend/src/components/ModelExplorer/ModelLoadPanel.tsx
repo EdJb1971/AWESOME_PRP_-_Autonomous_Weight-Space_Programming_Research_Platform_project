@@ -43,7 +43,7 @@ export function ModelLoadPanel({ selectedId, onSelect, onUnload }: { selectedId:
         <p>{Object.keys(model.hook_points).length} canonical hook points validated against the loaded module.</p>
       </details>
       <button className="rounded bg-indigo-700 px-3 py-1 disabled:opacity-50" disabled={selectedId === model.model_id} onClick={() => onSelect(model)}>{selectedId === model.model_id ? "Selected for inspection and edits" : "Select for inspection and edits"}</button>
-      <p className="text-amber-200">Edits change this live model. Baseline restoration resets earlier edits on that parameter; stacked undo is planned in 2.1. Real tracing is planned in 1.4.</p>
+      <p className="text-amber-200">Edits change this live model. Baseline restoration resets earlier edits on that parameter; stacked undo is planned in 2.1. Select an inference module to trace its canonical hook.</p>
     </article>)}</div>
   </section>;
 }

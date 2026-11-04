@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, NavLink, Route, Routes } from "react-router";
-import { apiClient, AUTH_REQUIRED_EVENT, getAuthToken, setAuthToken, type LayerInfo } from "./api/client";
+import { apiClient, AUTH_REQUIRED_EVENT, getAuthToken, setAuthToken } from "./api/client";
 import { TokenPrompt } from "./components/TokenPrompt";
-import { ArchitectureTree } from "./components/ModelExplorer/ArchitectureTree";
+import { ParameterTable } from "./components/ModelExplorer/ParameterTable";
+import { ModuleTree } from "./components/ModelExplorer/ModuleTree";
 import { ModelLoadPanel } from "./components/ModelExplorer/ModelLoadPanel";
 import { TensorInspector } from "./components/ModelExplorer/TensorInspector";
 import { ActivationViewer } from "./components/CausalIntervention/ToyActivationViewer";
@@ -49,9 +50,10 @@ export const App: React.FC = () => {
 const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => {
   const queryClient = useQueryClient();
   const [modelId, setModelId] = useState<string>("");
-  const [layers, setLayers] = useState<LayerInfo[]>([]);
   const [totalParams, setTotalParams] = useState(0);
-  const [selectedLayer, setSelectedLayer] = useState<string | null>(null);
+  const [selectedTensor, setSelectedTensor] = useState<string | null>(null);
+  const [selectedModule, setSelectedModule] = useState<string | null>(null);
+  const structure = useQuery({ queryKey: ["structure", modelId], queryFn: () => apiClient.modelStructure(modelId), enabled: Boolean(modelId) });
   const [, setActivePatchId] = useState<string | null>(null);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
 
@@ -129,16 +131,18 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
             path="/explorer"
             element={
               <div className="flex flex-col gap-4 h-full overflow-auto">
-                <ModelLoadPanel selectedId={modelId} onSelect={(model) => { setModelId(model.model_id); setLayers(model.parameters); setTotalParams(model.num_parameters); setSelectedLayer(null); }} onUnload={(id) => { if (id === modelId) { setModelId(""); setLayers([]); setTotalParams(0); setSelectedLayer(null); } }} />
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 min-h-80 flex-1">
-                <ArchitectureTree
-                  layers={layers}
+                <ModelLoadPanel selectedId={modelId} onSelect={(model) => { setModelId(model.model_id); setTotalParams(model.num_parameters); setSelectedTensor(null); setSelectedModule(null); }} onUnload={(id) => { if (id === modelId) { setModelId(""); setTotalParams(0); setSelectedTensor(null); setSelectedModule(null); } }} />
+                {structure.error && <p role="alert" className="text-xs text-rose-300">{structure.error.message}</p>}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 min-h-96 flex-1">
+                <ModuleTree key={modelId} modelId={modelId} structure={structure.data} selectedModule={selectedModule} onSelectModule={setSelectedModule} />
+                <ParameterTable
+                  layers={structure.data?.parameters ?? []}
                   totalParameters={totalParams}
                   modelId={modelId}
-                  selectedLayer={selectedLayer}
-                  onSelectLayer={setSelectedLayer}
+                  selectedTensor={selectedTensor}
+                  onSelectTensor={setSelectedTensor}
                 />
-                <TensorInspector modelId={modelId} selectedLayer={selectedLayer} />
+                <TensorInspector modelId={modelId} selectedTensor={selectedTensor} />
                 </div>
               </div>
             }
@@ -146,7 +150,7 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
           <Route path="/activations" element={<ActivationViewer />} />
           <Route
             path="/transforms"
-            element={<PatchComposer key={`${modelId}:${selectedLayer}`} modelId={modelId} selectedLayer={selectedLayer} onPatchApplied={setActivePatchId} />}
+            element={<PatchComposer key={`${modelId}:${selectedTensor}`} modelId={modelId} selectedTensor={selectedTensor} onPatchApplied={setActivePatchId} />}
           />
           <Route
             path="/agent"

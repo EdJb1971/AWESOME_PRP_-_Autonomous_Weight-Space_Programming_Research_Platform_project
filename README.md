@@ -2,7 +2,7 @@
 
 A local-first workbench under development for inspecting and editing neural-network weights, with a planned supervised research loop.
 
-**Status: real model loading and live weight editing implemented (Slice 1.2).** The API and workbench run, contracts are generated, and correctness checks run on Windows and Linux. This is not yet an end-to-end weight-space research platform. [ROADMAP.md](ROADMAP.md) tracks implementation; [ARCHITECTURE.md](ARCHITECTURE.md) records the original audit and subsequent changes. Contributors should read [AGENTS.md](AGENTS.md).
+**Status: real model loading, editing and module tracing implemented (Slice 1.3).** The API and workbench run, contracts are generated, and correctness checks run on Windows and Linux. This is not yet an end-to-end weight-space research platform. [ROADMAP.md](ROADMAP.md) tracks implementation; [ARCHITECTURE.md](ARCHITECTURE.md) records the original audit and subsequent changes. Contributors should read [AGENTS.md](AGENTS.md).
 
 ## What works today
 
@@ -15,18 +15,18 @@ A local-first workbench under development for inspecting and editing neural-netw
 | Activation demo | Explicit `model_id="toy"` runs a seeded residual MLP with no attention or training. Hashes of whitespace tokens provide toy inputs. Results are actual measurements of this toy network, labeled `execution_kind=toy_demo`; they are not pretrained-model research results. |
 | Manual tool dispatch | A human can create a session and submit JSON tool calls. SQLite stores session counters and a flat chronological log. No LLM, autonomous loop, streaming or branching DAG exists yet. |
 | Legacy catalog | Existing records can be searched/read, labeled `verification_status=legacy_unverified`. Historical scores and metadata do not establish a real evaluation or replayable patch. New registration returns 501. |
-| Workbench | Token connection, live resource telemetry, a model-unloaded state, an opt-in toy lab, manual tool dispatch and legacy catalog browsing. Real-model load/list/unload controls show identity; parameter selection/inspection and live edits are wired; a separate module tree is next. |
+| Workbench | Token connection, live resource telemetry, a model-unloaded state, an opt-in toy lab, manual tool dispatch and legacy catalog browsing. Real-model load/list/unload controls show identity; parameter selection/inspection and live edits are wired; a separate module tree resolves parameter ownership and traces canonical pre/post hooks. |
 | Verification tools | Offline T1 correctness tests, separate T2 latency and 20-prompt pretrained GPT-2 reference demonstrations, generated OpenAPI/TypeScript drift checks, browser tests, lint, core typing and dependency audits. See [docs/ci.md](docs/ci.md). |
 
 ## What is unavailable
 
 - **Benchmarks and scientific controls:** the API and dispatcher return **501** until real dataset evaluation ships in Phase 3. The synthetic score formula, candidate bonus and random-model fallback have been deleted.
 - **GGUF/Ollama export:** the API returns **501** until real conversion and runtime parity checks ship in Phase 8. No placeholder files or success certificates are written.
-- **Real-model tracing/interventions:** unknown inference IDs return **404**. A checkpoint registered for tensor inspection is not automatically an inference model. Registered non-toy modules return **501** until runtime/tokenizer integration ships in Phase 1.
+- **Per-token tracing, logit lens and real interventions:** next in 1.4–1.5. Real aggregate module tracing already runs through Model Explorer and `/models/{model_id}/trace`; the old toy-lab endpoints remain explicitly separate. Header-only inspection IDs do not authorize inference.
 - **Catalog registration:** returns **501** until real evaluations and reproducible artifacts exist in Phases 3–4. Old synthetic benchmark records cannot authorize new registrations.
 - **Autonomous research:** planned in Phase 6, after the runtime, editing and evaluation foundations.
 
-The remaining correctness limits matter: real tracing is not yet connected; patch state is lost on restart; delta budgets do not yet report post-cast rounding; rollback can erase earlier edits; runtime loading has conservative RAM/VRAM admission, but the memory guard does not enforce a general inference-memory ceiling; and dispatcher budget exhaustion can occur after a mutation. Token counters are character-based estimates, not measured LLM usage. These are tracked in the roadmap. Do not treat the current system as providing verified model repair, reproducibility guarantees or secure autonomous execution.
+The remaining correctness limits matter: advanced tracing/interventions are not yet connected; patch state is lost on restart; delta budgets do not yet report post-cast rounding; rollback can erase earlier edits; runtime loading has conservative RAM/VRAM admission, but the memory guard does not enforce a general inference-memory ceiling; and dispatcher budget exhaustion can occur after a mutation. Token counters are character-based estimates, not measured LLM usage. These are tracked in the roadmap. Do not treat the current system as providing verified model repair, reproducibility guarantees or secure autonomous execution.
 
 ## Install
 
@@ -65,6 +65,7 @@ Interactive reference: `http://127.0.0.1:8000/docs` (Authorize with the startup 
 |---|---|
 | `GET /api/v1/system/resources` | Actual process RAM and Torch device/VRAM telemetry |
 | `POST /api/v1/models/load`, `GET /api/v1/models`, `GET` / `DELETE /api/v1/models/{model_id}` | Load/list/identify/unload real inference modules and tokenizers |
+| `GET /api/v1/models/{model_id}/structure`, `POST /api/v1/models/{model_id}/trace` | Separate module/parameter ownership and real canonical aggregate traces |
 | `POST /api/v1/models/inspect` | Register/enumerate a checkpoint and return its model ID and parameter table |
 | `POST /api/v1/models/inspect/tensor` | Inspect a registered parameter's actual tensor statistics |
 | `POST /api/v1/transforms/apply` | Edit the selected live model parameter (or a parameter-only inspection container) |
