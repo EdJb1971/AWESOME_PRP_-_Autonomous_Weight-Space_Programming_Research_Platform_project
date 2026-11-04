@@ -1,0 +1,406 @@
+{
+  "overview": "WeightForge is an experimentally rigorous, local-first weight-space programming platform. The system is architected as an asynchronous modular server powering a modern reactive workbench. The backend is partitioned into discrete layers: Hardware Resource Manager (selective mmap paging and VRAM budget guard), Model Inspection Engine (lazy tensor enumeration and compact spectral/distribution analysis), Activation Hook Engine (PyTorch forward hook lifecycle and causal ablation/patching), Weight Transformation Engine (in-memory reversible patch application with SHA-256 cryptographic checkpoints), Benchmark Harness (anti-contamination evaluator with comparative baseline controls), and the Agent Protocol & Orchestrator (budgeted tool contracts and SQLite-backed experiment DAG lineage). The frontend provides a Sandboxed Research Workbench for parameter tree inspection, live causal intervention workflows, real-time agent tool transcripts, and a searchable transformation catalog.",
+  "components": [
+    {
+      "component_id": "COMP-CORE-HARDWARE",
+      "component_name": "Hardware Resource & Format Adapter",
+      "description": "Manages device offloading between host RAM and CUDA/MPS/CPU devices, enforces an 8GB VRAM / 16GB RAM limit, implements lazy memory-mapped loading for PyTorch and Safetensors, and drives format conversions (Safetensors to GGUF/Ollama) with precision parity checks.",
+      "dependencies": [],
+      "api_contracts": [
+        {
+          "endpoint": "/api/v1/system/resources",
+          "method": "GET",
+          "description": "Returns current memory allocations, device telemetry, and budget limits.",
+          "request_schema": "{\"type\":\"object\",\"properties\":{}}",
+          "response_schema": "{\"type\":\"object\",\"properties\":{\"vram_allocated_mb\":{\"type\":\"number\"},\"vram_reserved_mb\":{\"type\":\"number\"},\"ram_allocated_mb\":{\"type\":\"number\"},\"active_device\":{\"type\":\"string\"},\"threshold_exceeded\":{\"type\":\"boolean\"}},\"required\":[\"vram_allocated_mb\",\"vram_reserved_mb\",\"ram_allocated_mb\",\"active_device\",\"threshold_exceeded\"]}",
+          "error_responses": "{\"500\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}}}",
+          "authentication": "Bearer-Token-Local-Secret"
+        },
+        {
+          "endpoint": "/api/v1/models/export",
+          "method": "POST",
+          "description": "Exports a candidate model patch or merged checkpoint to GGUF or Ollama format with tolerance validation.",
+          "request_schema": "{\"type\":\"object\",\"properties\":{\"model_id\":{\"type\":\"string\"},\"target_format\":{\"type\":\"string\",\"enum\":[\"gguf\",\"ollama\"]},\"quantization\":{\"type\":\"string\"},\"parity_tolerance\":{\"type\":\"number\"}},\"required\":[\"model_id\",\"target_format\"]}",
+          "response_schema": "{\"type\":\"object\",\"properties\":{\"export_path\":{\"type\":\"string\"},\"format\":{\"type\":\"string\"},\"max_absolute_delta\":{\"type\":\"number\"},\"verified\":{\"type\":\"boolean\"}},\"required\":[\"export_path\",\"format\",\"max_absolute_delta\",\"verified\"]}",
+          "error_responses": "{\"400\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}},\"422\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}}}",
+          "authentication": "Bearer-Token-Local-Secret"
+        }
+      ],
+      "file_paths": [
+        "backend/src/hardware/memory_guard.py",
+        "backend/src/hardware/tensor_loader.py",
+        "backend/src/hardware/format_converter.py",
+        "backend/src/hardware/schemas.py"
+      ],
+      "interfaces": [
+        {
+          "name": "IHardwareMemoryGuard",
+          "signature": "async def allocate_tensor_slice(layer_name: str, device: str) -> torch.Tensor",
+          "producer": "COMP-CORE-HARDWARE",
+          "consumers": [
+            "COMP-INSPECT-MODEL",
+            "COMP-HOOK-ACTIVATION",
+            "COMP-WEIGHT-TRANSFORM"
+          ]
+        },
+        {
+          "name": "IModelFormatAdapter",
+          "signature": "async def export_checkpoint(model_id: str, format_spec: ExportSpec) -> ExportResult",
+          "producer": "COMP-CORE-HARDWARE",
+          "consumers": [
+            "COMP-RESEARCH-ORCHESTRATOR",
+            "COMP-BENCHMARK-HARNESS"
+          ]
+        }
+      ]
+    },
+    {
+      "component_id": "COMP-INSPECT-MODEL",
+      "component_name": "Universal Model Inspection Engine",
+      "description": "Performs zero-copy or mmap parameter enumeration, computes norms, sparsity, outlier counts, singular value decomposition (SVD) summaries, and outputs compact token-bounded numerical representations for reasoning agents.",
+      "dependencies": [
+        "COMP-CORE-HARDWARE"
+      ],
+      "api_contracts": [
+        {
+          "endpoint": "/api/v1/models/inspect",
+          "method": "POST",
+          "description": "Discovers model architecture layout and lists layers without full tensor memory loading.",
+          "request_schema": "{\"type\":\"object\",\"properties\":{\"checkpoint_path\":{\"type\":\"string\"},\"model_type\":{\"type\":\"string\"}},\"required\":[\"checkpoint_path\"]}",
+          "response_schema": "{\"type\":\"object\",\"properties\":{\"model_id\":{\"type\":\"string\"},\"total_parameters\":{\"type\":\"integer\"},\"layers\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"shape\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"}},\"dtype\":{\"type\":\"string\"},\"device\":{\"type\":\"string\"},\"numel\":{\"type\":\"integer\"}}}}},\"required\":[\"model_id\",\"total_parameters\",\"layers\"]}",
+          "error_responses": "{\"404\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}},\"422\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}}}",
+          "authentication": "Bearer-Token-Local-Secret"
+        },
+        {
+          "endpoint": "/api/v1/models/inspect/tensor",
+          "method": "POST",
+          "description": "Computes compact structural decomposition and distribution statistics for a specific parameter tensor.",
+          "request_schema": "{\"type\":\"object\",\"properties\":{\"model_id\":{\"type\":\"string\"},\"tensor_name\":{\"type\":\"string\"},\"max_singular_values\":{\"type\":\"integer\",\"default\":8}},\"required\":[\"model_id\",\"tensor_name\"]}",
+          "response_schema": "{\"type\":\"object\",\"properties\":{\"tensor_name\":{\"type\":\"string\"},\"shape\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"}},\"sparsity_ratio\":{\"type\":\"number\"},\"l1_norm\":{\"type\":\"number\"},\"l2_norm\":{\"type\":\"number\"},\"outlier_ratio\":{\"type\":\"number\"},\"singular_values\":{\"type\":\"array\",\"items\":{\"type\":\"number\"}},\"compact_summary_tokens\":{\"type\":\"string\"}},\"required\":[\"tensor_name\",\"shape\",\"sparsity_ratio\",\"l1_norm\",\"l2_norm\",\"singular_values\",\"compact_summary_tokens\"]}",
+          "error_responses": "{\"404\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}},\"400\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}}}",
+          "authentication": "Bearer-Token-Local-Secret"
+        }
+      ],
+      "file_paths": [
+        "backend/src/inspection/model_loader.py",
+        "backend/src/inspection/tensor_analyzer.py",
+        "backend/src/inspection/summary_generator.py",
+        "backend/src/inspection/router.py"
+      ],
+      "interfaces": [
+        {
+          "name": "IModelInspector",
+          "signature": "async def inspect_architecture(checkpoint_path: str) -> ModelArchitectureManifest",
+          "producer": "COMP-INSPECT-MODEL",
+          "consumers": [
+            "COMP-RESEARCH-ORCHESTRATOR",
+            "COMP-BENCHMARK-HARNESS",
+            "COMP-UI-WORKBENCH"
+          ]
+        },
+        {
+          "name": "ITensorAnalyzer",
+          "signature": "async def analyze_tensor(model_id: str, tensor_name: str, max_svd: int) -> TensorSpectralSummary",
+          "producer": "COMP-INSPECT-MODEL",
+          "consumers": [
+            "COMP-RESEARCH-ORCHESTRATOR",
+            "COMP-WEIGHT-TRANSFORM"
+          ]
+        }
+      ]
+    },
+    {
+      "component_id": "COMP-HOOK-ACTIVATION",
+      "component_name": "Activation Hook & Causal Intervention Subsystem",
+      "description": "Provides lifecycle-managed PyTorch forward hooks to record residual stream states, apply runtime activation patching, execute directional ablations, and compute behavioral variance metrics against baseline inputs.",
+      "dependencies": [
+        "COMP-CORE-HARDWARE",
+        "COMP-INSPECT-MODEL"
+      ],
+      "api_contracts": [
+        {
+          "endpoint": "/api/v1/activations/trace",
+          "method": "POST",
+          "description": "Executes forward inference with tracing enabled to record layer activations across chosen modules.",
+          "request_schema": "{\"type\":\"object\",\"properties\":{\"model_id\":{\"type\":\"string\"},\"prompt\":{\"type\":\"string\"},\"target_layers\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"model_id\",\"prompt\",\"target_layers\"]}",
+          "response_schema": "{\"type\":\"object\",\"properties\":{\"trace_id\":{\"type\":\"string\"},\"tokens\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"activations\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"object\",\"properties\":{\"mean\":{\"type\":\"number\"},\"std\":{\"type\":\"number\"},\"l2_norm\":{\"type\":\"number\"},\"sample_vector\":{\"type\":\"array\",\"items\":{\"type\":\"number\"}}}}}},\"required\":[\"trace_id\",\"tokens\",\"activations\"]}",
+          "error_responses": "{\"400\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}},\"404\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}}}",
+          "authentication": "Bearer-Token-Local-Secret"
+        },
+        {
+          "endpoint": "/api/v1/activations/intervene",
+          "method": "POST",
+          "description": "Executes causal intervention via activation patching or ablation and reports output logit delta and behavioral variance.",
+          "request_schema": "{\"type\":\"object\",\"properties\":{\"model_id\":{\"type\":\"string\"},\"base_prompt\":{\"type\":\"string\"},\"source_prompt\":{\"type\":\"string\"},\"target_layer\":{\"type\":\"string\"},\"intervention_type\":{\"type\":\"string\",\"enum\":[\"patch\",\"ablate\",\"steer\"]},\"steering_scale\":{\"type\":\"number\",\"default\":1.0}},\"required\":[\"model_id\",\"base_prompt\",\"target_layer\",\"intervention_type\"]}",
+          "response_schema": "{\"type\":\"object\",\"properties\":{\"intervention_id\":{\"type\":\"string\"},\"baseline_logits\":{\"type\":\"array\",\"items\":{\"type\":\"number\"}},\"intervened_logits\":{\"type\":\"array\",\"items\":{\"type\":\"number\"}},\"kl_divergence\":{\"type\":\"number\"},\"causal_effect_score\":{\"type\":\"number\"}},\"required\":[\"intervention_id\",\"baseline_logits\",\"intervened_logits\",\"kl_divergence\",\"causal_effect_score\"]}",
+          "error_responses": "{\"400\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}},\"422\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}}}",
+          "authentication": "Bearer-Token-Local-Secret"
+        }
+      ],
+      "file_paths": [
+        "backend/src/activations/hook_manager.py",
+        "backend/src/activations/causal_patcher.py",
+        "backend/src/activations/tracer.py",
+        "backend/src/activations/router.py"
+      ],
+      "interfaces": [
+        {
+          "name": "IActivationHookManager",
+          "signature": "async def trace_residual_stream(model_id: str, prompt: str, layers: list[str]) -> TraceResult",
+          "producer": "COMP-HOOK-ACTIVATION",
+          "consumers": [
+            "COMP-RESEARCH-ORCHESTRATOR",
+            "COMP-BENCHMARK-HARNESS"
+          ]
+        },
+        {
+          "name": "ICausalInterventionEngine",
+          "signature": "async def patch_and_evaluate(spec: CausalInterventionSpec) -> CausalEffectReport",
+          "producer": "COMP-HOOK-ACTIVATION",
+          "consumers": [
+            "COMP-RESEARCH-ORCHESTRATOR",
+            "COMP-BENCHMARK-HARNESS"
+          ]
+        }
+      ]
+    },
+    {
+      "component_id": "COMP-WEIGHT-TRANSFORM",
+      "component_name": "Declarative Weight Transformation Engine",
+      "description": "Applies declarative weight modifications (sparse indexed, direct scalar, and low-rank outer-product deltas) in-memory, tracks rollback states with SHA-256 baseline hashes, enforces delta magnitude budgets, and categorizes transforms into Direct WSP, Hybrid WSP, or Conventional.",
+      "dependencies": [
+        "COMP-CORE-HARDWARE",
+        "COMP-INSPECT-MODEL"
+      ],
+      "api_contracts": [
+        {
+          "endpoint": "/api/v1/transforms/apply",
+          "method": "POST",
+          "description": "Applies a declarative transformation patch to the model parameters in-memory with strict parameter delta budget enforcement and rollback registration.",
+          "request_schema": "{\"type\":\"object\",\"properties\":{\"model_id\":{\"type\":\"string\"},\"patch_name\":{\"type\":\"string\"},\"target_layer\":{\"type\":\"string\"},\"transform_type\":{\"type\":\"string\",\"enum\":[\"DIRECT_WSP\",\"HYBRID_WSP\",\"CONVENTIONAL\"]},\"operation\":{\"type\":\"string\",\"enum\":[\"sparse_edit\",\"low_rank_update\",\"scalar_scale\"]},\"indices\":{\"type\":\"array\",\"items\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"}}},\"values\":{\"type\":\"array\",\"items\":{\"type\":\"number\"}},\"rank\":{\"type\":\"integer\"},\"u_matrix\":{\"type\":\"array\",\"items\":{\"type\":\"array\",\"items\":{\"type\":\"number\"}}},\"v_matrix\":{\"type\":\"array\",\"items\":{\"type\":\"array\",\"items\":{\"type\":\"number\"}}},\"max_delta_l2\":{\"type\":\"number\"}},\"required\":[\"model_id\",\"target_layer\",\"transform_type\",\"operation\"]}",
+          "response_schema": "{\"type\":\"object\",\"properties\":{\"patch_id\":{\"type\":\"string\"},\"baseline_hash\":{\"type\":\"string\"},\"patched_hash\":{\"type\":\"string\"},\"delta_norm\":{\"type\":\"number\"},\"budget_cleared\":{\"type\":\"boolean\"},\"category\":{\"type\":\"string\"}},\"required\":[\"patch_id\",\"baseline_hash\",\"patched_hash\",\"delta_norm\",\"budget_cleared\",\"category\"]}",
+          "error_responses": "{\"400\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}},\"409\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}}}",
+          "authentication": "Bearer-Token-Local-Secret"
+        },
+        {
+          "endpoint": "/api/v1/transforms/rollback",
+          "method": "POST",
+          "description": "Reverts an applied patch and verifies that the model tensors match the baseline SHA-256 checksum bitwise.",
+          "request_schema": "{\"type\":\"object\",\"properties\":{\"model_id\":{\"type\":\"string\"},\"patch_id\":{\"type\":\"string\"}},\"required\":[\"model_id\",\"patch_id\"]}",
+          "response_schema": "{\"type\":\"object\",\"properties\":{\"success\":{\"type\":\"boolean\"},\"model_id\":{\"type\":\"string\"},\"verified_hash\":{\"type\":\"string\"},\"restored_at\":{\"type\":\"string\"}},\"required\":[\"success\",\"model_id\",\"verified_hash\",\"restored_at\"]}",
+          "error_responses": "{\"404\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}},\"500\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}}}",
+          "authentication": "Bearer-Token-Local-Secret"
+        }
+      ],
+      "file_paths": [
+        "backend/src/transforms/transform_engine.py",
+        "backend/src/transforms/rollback_manager.py",
+        "backend/src/transforms/manifest_validator.py",
+        "backend/src/transforms/router.py"
+      ],
+      "interfaces": [
+        {
+          "name": "IWeightTransformEngine",
+          "signature": "async def apply_patch(manifest: PatchManifest) -> PatchApplicationResult",
+          "producer": "COMP-WEIGHT-TRANSFORM",
+          "consumers": [
+            "COMP-RESEARCH-ORCHESTRATOR",
+            "COMP-BENCHMARK-HARNESS"
+          ]
+        },
+        {
+          "name": "IRollbackCoordinator",
+          "signature": "async def rollback_to_baseline(model_id: str, patch_id: str) -> VerificationReport",
+          "producer": "COMP-WEIGHT-TRANSFORM",
+          "consumers": [
+            "COMP-RESEARCH-ORCHESTRATOR",
+            "COMP-BENCHMARK-HARNESS"
+          ]
+        }
+      ]
+    },
+    {
+      "component_id": "COMP-BENCHMARK-HARNESS",
+      "component_name": "Scientific Benchmark & Control Harness",
+      "description": "Evaluates candidate model transformations on diagnostic tasks, isolates train/validation/test splits with zero leakage, tracks exposure counts, and evaluates against 3 mandatory controls: unmodified baseline, random perturbation, and magnitude-matched noise.",
+      "dependencies": [
+        "COMP-WEIGHT-TRANSFORM",
+        "COMP-HOOK-ACTIVATION"
+      ],
+      "api_contracts": [
+        {
+          "endpoint": "/api/v1/benchmarks/run",
+          "method": "POST",
+          "description": "Executes regression and target task benchmarks against the patched model and mandatory controls without disclosing held-out test labels.",
+          "request_schema": "{\"type\":\"object\",\"properties\":{\"model_id\":{\"type\":\"string\"},\"patch_id\":{\"type\":\"string\"},\"benchmark_suite\":{\"type\":\"string\"},\"split\":{\"type\":\"string\",\"enum\":[\"val\",\"test\"]}},\"required\":[\"model_id\",\"patch_id\",\"benchmark_suite\",\"split\"]}",
+          "response_schema": "{\"type\":\"object\",\"properties\":{\"evaluation_id\":{\"type\":\"string\"},\"candidate_score\":{\"type\":\"number\"},\"controls\":{\"type\":\"object\",\"properties\":{\"unmodified_baseline\":{\"type\":\"number\"},\"random_perturbation\":{\"type\":\"number\"},\"magnitude_matched_noise\":{\"type\":\"number\"},\"no_op_control\":{\"type\":\"number\"}},\"required\":[\"unmodified_baseline\",\"random_perturbation\",\"magnitude_matched_noise\",\"no_op_control\"]},\"delta_vs_baseline\":{\"type\":\"number\"},\"regression_detected\":{\"type\":\"boolean\"},\"exposure_count\":{\"type\":\"integer\"}},\"required\":[\"evaluation_id\",\"candidate_score\",\"controls\",\"delta_vs_baseline\",\"regression_detected\",\"exposure_count\"]}",
+          "error_responses": "{\"400\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}},\"403\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}}}",
+          "authentication": "Bearer-Token-Local-Secret"
+        }
+      ],
+      "file_paths": [
+        "backend/src/benchmarks/benchmark_runner.py",
+        "backend/src/benchmarks/leakage_guard.py",
+        "backend/src/benchmarks/control_evaluator.py",
+        "backend/src/benchmarks/router.py"
+      ],
+      "interfaces": [
+        {
+          "name": "IBenchmarkHarness",
+          "signature": "async def evaluate_candidate(eval_request: BenchmarkRunRequest) -> BenchmarkEvaluationResult",
+          "producer": "COMP-BENCHMARK-HARNESS",
+          "consumers": [
+            "COMP-RESEARCH-ORCHESTRATOR",
+            "COMP-CATALOG-SERVICE"
+          ]
+        }
+      ]
+    },
+    {
+      "component_id": "COMP-RESEARCH-ORCHESTRATOR",
+      "component_name": "Autonomous Agent Protocol & Experiment DAG Orchestrator",
+      "description": "Hosts the JSON tool-calling interface for reasoning agents, maintains the experiment state DAG, validates tool token and compute budgets, and records experiment provenance into an asynchronous SQLite database.",
+      "dependencies": [
+        "COMP-INSPECT-MODEL",
+        "COMP-HOOK-ACTIVATION",
+        "COMP-WEIGHT-TRANSFORM",
+        "COMP-BENCHMARK-HARNESS"
+      ],
+      "api_contracts": [
+        {
+          "endpoint": "/api/v1/agent/session",
+          "method": "POST",
+          "description": "Initializes an autonomous research session with compute, token, and tool-call limits.",
+          "request_schema": "{\"type\":\"object\",\"properties\":{\"hypothesis\":{\"type\":\"string\"},\"model_id\":{\"type\":\"string\"},\"max_tool_calls\":{\"type\":\"integer\",\"default\":20},\"max_token_budget\":{\"type\":\"integer\",\"default\":16000}},\"required\":[\"hypothesis\",\"model_id\"]}",
+          "response_schema": "{\"type\":\"object\",\"properties\":{\"session_id\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"},\"remaining_calls\":{\"type\":\"integer\"},\"created_at\":{\"type\":\"string\"}},\"required\":[\"session_id\",\"status\",\"remaining_calls\",\"created_at\"]}",
+          "error_responses": "{\"400\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}}}",
+          "authentication": "Bearer-Token-Local-Secret"
+        },
+        {
+          "endpoint": "/api/v1/agent/tool_call",
+          "method": "POST",
+          "description": "Executes a budgeted structured tool call (inspect, trace, intervene, propose_patch, evaluate) within the session sandbox.",
+          "request_schema": "{\"type\":\"object\",\"properties\":{\"session_id\":{\"type\":\"string\"},\"tool_name\":{\"type\":\"string\",\"enum\":[\"inspect_model\",\"inspect_tensor\",\"trace_activations\",\"causal_intervene\",\"apply_patch\",\"rollback_patch\",\"run_benchmark\"]},\"tool_arguments\":{\"type\":\"object\"}},\"required\":[\"session_id\",\"tool_name\",\"tool_arguments\"]}",
+          "response_schema": "{\"type\":\"object\",\"properties\":{\"call_id\":{\"type\":\"string\"},\"tool_name\":{\"type\":\"string\"},\"output\":{\"type\":\"object\"},\"budget_spent\":{\"type\":\"object\",\"properties\":{\"tool_calls_remaining\":{\"type\":\"integer\"},\"tokens_consumed\":{\"type\":\"integer\"}}}},\"required\":[\"call_id\",\"tool_name\",\"output\",\"budget_spent\"]}",
+          "error_responses": "{\"403\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}},\"400\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}}}",
+          "authentication": "Bearer-Token-Local-Secret"
+        },
+        {
+          "endpoint": "/api/v1/experiments/{session_id}/lineage",
+          "method": "GET",
+          "description": "Retrieves the persistent experiment lineage graph and transcripts for an active or completed research cycle.",
+          "request_schema": "{\"type\":\"object\",\"properties\":{}}",
+          "response_schema": "{\"type\":\"object\",\"properties\":{\"session_id\":{\"type\":\"string\"},\"hypothesis\":{\"type\":\"string\"},\"steps\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"step_id\":{\"type\":\"string\"},\"phase\":{\"type\":\"string\"},\"action\":{\"type\":\"string\"},\"metrics\":{\"type\":\"object\"},\"timestamp\":{\"type\":\"string\"}}}}},\"required\":[\"session_id\",\"hypothesis\",\"steps\"]}",
+          "error_responses": "{\"404\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}}}",
+          "authentication": "Bearer-Token-Local-Secret"
+        }
+      ],
+      "file_paths": [
+        "backend/src/orchestrator/agent_protocol.py",
+        "backend/src/orchestrator/lineage_tracker.py",
+        "backend/src/orchestrator/budget_manager.py",
+        "backend/src/orchestrator/db_models.py",
+        "backend/src/orchestrator/router.py"
+      ],
+      "interfaces": [
+        {
+          "name": "IAgentOrchestrator",
+          "signature": "async def execute_agent_tool(session_id: str, tool_name: str, args: dict) -> ToolExecutionResult",
+          "producer": "COMP-RESEARCH-ORCHESTRATOR",
+          "consumers": [
+            "COMP-UI-WORKBENCH"
+          ]
+        },
+        {
+          "name": "IExperimentLineageStore",
+          "signature": "async def append_experiment_node(session_id: str, node: ExperimentNode) -> None",
+          "producer": "COMP-RESEARCH-ORCHESTRATOR",
+          "consumers": [
+            "COMP-CATALOG-SERVICE"
+          ]
+        }
+      ]
+    },
+    {
+      "component_id": "COMP-CATALOG-SERVICE",
+      "component_name": "Transformation Catalog & Lineage Service",
+      "description": "Indexes verified parameter transformations that successfully clear regression controls, storing mathematical definitions, affected tensors, reproduction seeds, and benchmark artifacts into searchable records.",
+      "dependencies": [
+        "COMP-RESEARCH-ORCHESTRATOR",
+        "COMP-BENCHMARK-HARNESS"
+      ],
+      "api_contracts": [
+        {
+          "endpoint": "/api/v1/catalog/entries",
+          "method": "GET",
+          "description": "Searches the transformation catalog by target layer, task type, or keyword query.",
+          "request_schema": "{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\"},\"target_layer\":{\"type\":\"string\"},\"limit\":{\"type\":\"integer\",\"default\":20}}}",
+          "response_schema": "{\"type\":\"object\",\"properties\":{\"total\":{\"type\":\"integer\"},\"entries\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"catalog_id\":{\"type\":\"string\"},\"patch_name\":{\"type\":\"string\"},\"target_layer\":{\"type\":\"string\"},\"hypothesis\":{\"type\":\"string\"},\"transform_category\":{\"type\":\"string\"},\"baseline_score\":{\"type\":\"number\"},\"candidate_score\":{\"type\":\"number\"},\"created_at\":{\"type\":\"string\"}}}}},\"required\":[\"total\",\"entries\"]}",
+          "error_responses": "{\"500\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}}}",
+          "authentication": "Bearer-Token-Local-Secret"
+        },
+        {
+          "endpoint": "/api/v1/catalog/register",
+          "method": "POST",
+          "description": "Registers a regression-tested patch into the catalog with full lineage records.",
+          "request_schema": "{\"type\":\"object\",\"properties\":{\"patch_id\":{\"type\":\"string\"},\"session_id\":{\"type\":\"string\"},\"hypothesis\":{\"type\":\"string\"},\"reproduction_conditions\":{\"type\":\"object\"}},\"required\":[\"patch_id\",\"session_id\",\"hypothesis\"]}",
+          "response_schema": "{\"type\":\"object\",\"properties\":{\"catalog_id\":{\"type\":\"string\"},\"registered_at\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"catalog_id\",\"registered_at\",\"status\"]}",
+          "error_responses": "{\"400\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}},\"409\":{\"type\":\"object\",\"properties\":{\"detail\":{\"type\":\"string\"}}}}",
+          "authentication": "Bearer-Token-Local-Secret"
+        }
+      ],
+      "file_paths": [
+        "backend/src/catalog/catalog_service.py",
+        "backend/src/catalog/catalog_models.py",
+        "backend/src/catalog/router.py"
+      ],
+      "interfaces": [
+        {
+          "name": "ICatalogRegistry",
+          "signature": "async def register_patch(candidate: CatalogRegistrationRequest) -> CatalogRecord",
+          "producer": "COMP-CATALOG-SERVICE",
+          "consumers": [
+            "COMP-UI-WORKBENCH"
+          ]
+        }
+      ]
+    },
+    {
+      "component_id": "COMP-UI-WORKBENCH",
+      "component_name": "Sandboxed Research Workbench UI",
+      "description": "React-based interactive researcher dashboard showing model architecture DAGs, parameter distribution curves, live causal intervention controls, real-time agent transcripts, and a searchable transformation catalog.",
+      "dependencies": [
+        "COMP-CORE-HARDWARE",
+        "COMP-INSPECT-MODEL",
+        "COMP-HOOK-ACTIVATION",
+        "COMP-WEIGHT-TRANSFORM",
+        "COMP-BENCHMARK-HARNESS",
+        "COMP-RESEARCH-ORCHESTRATOR",
+        "COMP-CATALOG-SERVICE"
+      ],
+      "api_contracts": [],
+      "file_paths": [
+        "frontend/src/App.tsx",
+        "frontend/src/components/ModelExplorer/ArchitectureTree.tsx",
+        "frontend/src/components/ModelExplorer/TensorInspector.tsx",
+        "frontend/src/components/CausalIntervention/ActivationViewer.tsx",
+        "frontend/src/components/WeightTransforms/PatchComposer.tsx",
+        "frontend/src/components/AgentOrchestrator/AgentLiveStream.tsx",
+        "frontend/src/components/AgentOrchestrator/LineageGraph.tsx",
+        "frontend/src/components/Benchmarks/EvaluationMatrix.tsx",
+        "frontend/src/components/Catalog/CatalogBrowser.tsx",
+        "frontend/src/api/client.ts"
+      ],
+      "interfaces": [
+        {
+          "name": "IWorkbenchStateConsumer",
+          "signature": "function useExperimentSession(sessionId: string): ExperimentSessionState",
+          "producer": "COMP-UI-WORKBENCH",
+          "consumers": [
+            "COMP-UI-WORKBENCH"
+          ]
+        }
+      ]
+    }
+  ]
+}

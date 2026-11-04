@@ -1,0 +1,189 @@
+import React, { useState } from "react";
+import { apiClient, ToolCallResponse } from "../../api/client";
+import { Terminal, Play, Zap, CheckCircle2, AlertTriangle, Layers, Cpu } from "lucide-react";
+
+interface AgentLiveStreamProps {
+  modelId: string;
+  activeSessionId: string | null;
+  onSessionCreated: (sessionId: string) => void;
+  onStepLogged: () => void;
+}
+
+export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
+  modelId,
+  activeSessionId,
+  onSessionCreated,
+  onStepLogged,
+}) => {
+  const [hypothesis, setHypothesis] = useState(
+    "Sparse intervention on intermediate attention weights amplifies target entity recall without cross-domain regression."
+  );
+  const [toolName, setToolName] = useState<string>("inspect_tensor");
+  const [toolArgsRaw, setToolArgsRaw] = useState<string>(
+    JSON.stringify({ model_id: modelId || "model-sample", tensor_name: "layer1.weight", max_singular_values: 4 }, null, 2)
+  );
+
+  const [transcripts, setTranscripts] = useState<ToolCallResponse[]>([]);
+  const [toolCallsRemaining, setToolCallsRemaining] = useState<number | null>(null);
+  const [tokensConsumed, setTokensConsumed] = useState<number>(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleStartSession = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await apiClient.createAgentSession({
+        hypothesis,
+        model_id: modelId || "wf-active-model",
+        max_tool_calls: 15,
+        max_token_budget: 16000,
+      });
+      onSessionCreated(res.session_id);
+      setToolCallsRemaining(res.remaining_calls);
+      setTranscripts([]);
+      setTokensConsumed(0);
+    } catch (err: any) {
+      setError(err.message || "Session initialization failed");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleExecuteTool = async () => {
+    if (!activeSessionId) {
+      setError("Initialize an agent research session first");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const parsedArgs = JSON.parse(toolArgsRaw);
+      const resp = await apiClient.executeAgentTool({
+        session_id: activeSessionId,
+        tool_name: toolName,
+        tool_arguments: parsedArgs,
+      });
+      setTranscripts((prev) => [resp, ...prev]);
+      setToolCallsRemaining(resp.budget_spent.tool_calls_remaining);
+      setTokensConsumed(resp.budget_spent.tokens_consumed);
+      onStepLogged();
+    } catch (err: any) {
+      setError(err.message || "Tool call execution failed");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col h-full overflow-hidden">
+      <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-3">
+        <div className="flex items-center gap-2">
+          <Terminal className="w-5 h-5 text-indigo-400" />
+          <h3 className="font-semibold text-slate-100 text-sm tracking-wide">
+            Autonomous Reasoning Agent Protocol
+          </h3>
+        </div>
+        {toolCallsRemaining !== null && (
+          <div className="flex items-center gap-2 text-xs font-mono">
+            <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-indigo-300">
+              Calls: {toolCallsRemaining} left
+            </span>
+            <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-400">
+              Tokens: {tokensConsumed}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {!activeSessionId ? (
+        <div className="p-4 bg-slate-950 rounded-lg border border-slate-800 mb-3">
+          <label className="text-[11px] font-medium text-slate-400 block mb-1">
+            Guiding Scientific Hypothesis
+          </label>
+          <textarea
+            value={hypothesis}
+            onChange={(e) => setHypothesis(e.target.value)}
+            rows={2}
+            className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 mb-3 font-mono"
+          />
+          <button
+            onClick={handleStartSession}
+            disabled={loading}
+            className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors"
+          >
+            {loading ? <Zap className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
+            Initialize Research Sandbox Session
+          </button>
+        </div>
+      ) : (
+        <div className="p-3 bg-slate-950 rounded-lg border border-slate-800 mb-3">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-mono text-slate-400 truncate max-w-[280px]">
+              Session: {activeSessionId}
+            </span>
+            <select
+              value={toolName}
+              onChange={(e) => setToolName(e.target.value)}
+              className="bg-slate-900 border border-slate-800 rounded px-2 py-1 text-xs text-slate-200 font-mono"
+            >
+              <option value="inspect_tensor">inspect_tensor</option>
+              <option value="trace_activations">trace_activations</option>
+              <option value="causal_intervene">causal_intervene</option>
+              <option value="apply_patch">apply_patch</option>
+              <option value="run_benchmark">run_benchmark</option>
+              <option value="rollback_patch">rollback_patch</option>
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <textarea
+              value={toolArgsRaw}
+              onChange={(e) => setToolArgsRaw(e.target.value)}
+              rows={2}
+              className="flex-1 bg-slate-900 border border-slate-800 rounded p-1.5 text-[11px] font-mono text-slate-300 focus:outline-none focus:border-indigo-500"
+            />
+            <button
+              onClick={handleExecuteTool}
+              disabled={loading}
+              className="px-3 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded text-xs font-medium flex items-center gap-1 self-stretch shrink-0"
+            >
+              {loading ? <Zap className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
+              Send Tool
+            </button>
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <div className="p-2.5 bg-rose-950/40 border border-rose-800 rounded text-rose-300 text-xs mb-3">
+          {error}
+        </div>
+      )}
+
+      <div className="flex-1 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
+        <span className="text-[10px] text-slate-500 font-mono uppercase tracking-wider block">
+          Live Agent Tool Execution Stream
+        </span>
+        {transcripts.length === 0 ? (
+          <div className="text-xs text-slate-600 p-6 text-center">
+            Transcripts will appear in real time as the agent executes actions.
+          </div>
+        ) : (
+          transcripts.map((t) => (
+            <div key={t.call_id} className="p-2.5 bg-slate-950 rounded border border-slate-800 text-xs font-mono">
+              <div className="flex items-center justify-between text-indigo-300 mb-1">
+                <span className="font-bold flex items-center gap-1.5">
+                  <Terminal className="w-3.5 h-3.5 text-indigo-400" /> {t.tool_name}
+                </span>
+                <span className="text-[10px] text-slate-500">{t.call_id}</span>
+              </div>
+              <pre className="bg-slate-900/80 p-2 rounded text-[10px] text-slate-300 overflow-x-auto">
+                {JSON.stringify(t.output, null, 2)}
+              </pre>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+};

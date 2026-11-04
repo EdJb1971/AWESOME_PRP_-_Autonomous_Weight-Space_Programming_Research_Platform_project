@@ -1,0 +1,2670 @@
+{
+  "validation": {
+    "method": "llm_review_and_static_contracts",
+    "execution": "not_run"
+  },
+  "issues": [
+    {
+      "vulnerability_id": "SEC-01",
+      "type": "Authentication Bypass",
+      "severity": "high",
+      "file_path": "backend/src/inspection/router.py",
+      "line_number": 18,
+      "description": "verify_bearer_token permits unauthenticated requests when the Authorization header is omitted entirely, violating the contract requiring Bearer-Token-Local-Secret on all inspection and hardware endpoints.",
+      "recommended_fix": "Enforce mandatory Authorization header validation by raising HTTPException 401 when the header is missing or does not match the configured local secret token.",
+      "id": "SEC-01",
+      "category": "security",
+      "sprintNumber": 1,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "backend/src/inspection/router.py lines 19-41 enforce mandatory Authorization header validation, raising HTTP 401 for omitted, malformed, empty, or mismatched bearer tokens."
+    },
+    {
+      "vulnerability_id": "SEC-02",
+      "type": "CORS Misconfiguration",
+      "severity": "medium",
+      "file_path": "backend/src/main.py",
+      "line_number": 12,
+      "description": "CORSMiddleware specifies allow_origins=['*'] alongside allow_credentials=True, creating an insecure cross-origin posture that is rejected by modern browsers and exposes credentials.",
+      "recommended_fix": "Configure an explicit origin whitelist (e.g., http://localhost:5173, http://127.0.0.1:5173) instead of '*' when allow_credentials is True.",
+      "id": "SEC-02",
+      "category": "security",
+      "sprintNumber": 1,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "backend/src/main.py lines 10-22 replace wildcard origins with an explicit ALLOWED_ORIGINS whitelist (http://localhost:5173, http://127.0.0.1:5173, http://localhost:3000, http://127.0.0.1:3000) when allow_credentials=True."
+    },
+    {
+      "vulnerability_id": "SEC-03",
+      "type": "Path Traversal / Arbitrary File Access",
+      "severity": "high",
+      "file_path": "backend/src/hardware/tensor_loader.py",
+      "line_number": 17,
+      "description": "checkpoint_path is accepted directly from untrusted API payloads without validation against an allowed workspace directory, allowing unconstrained filesystem discovery and file reads.",
+      "recommended_fix": "Sanitize and resolve checkpoint_path against an approved base model storage directory and verify that the target path does not escape the boundary.",
+      "id": "SEC-03",
+      "category": "security",
+      "sprintNumber": 1,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "backend/src/hardware/tensor_loader.py lines 20-43 implement validate_checkpoint_path, verifying resolution against permitted storage roots (cwd, tempdir, ALLOWED_MODEL_DIR) and rejecting traversal and null-byte attempts."
+    },
+    {
+      "vulnerability_id": "SEC-04",
+      "type": "Path Traversal via Model ID",
+      "severity": "high",
+      "file_path": "backend/src/hardware/format_converter.py",
+      "line_number": 26,
+      "description": "dest_dir uses format self.export_dir / model_id without sanitizing model_id. Supplying path traversal patterns such as '../../' allows arbitrary filesystem writes.",
+      "recommended_fix": "Validate that model_id contains only alphanumeric characters, underscores, and hyphens, and resolve dest_dir to verify it remains within export_dir.",
+      "id": "SEC-04",
+      "category": "security",
+      "sprintNumber": 1,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "backend/src/hardware/format_converter.py lines 10-15 and 31-36 enforce regex validation via SAFE_MODEL_ID_REGEX and assert that dest_dir stays within export_dir boundary."
+    },
+    {
+      "issue_id": "ISS-01",
+      "type": "Incomplete Logic / Stubbed Implementation",
+      "severity": "high",
+      "file_path": "backend/src/hardware/format_converter.py",
+      "line_number": 49,
+      "description": "GGUF binary serialization truncates tensor payload bytes using [:64] instead of writing the full tensor buffer or valid quantized GGUF tensor format.",
+      "recommended_fix": "Implement complete tensor data streaming and byte serialization for GGUF structures rather than truncating byte slices.",
+      "id": "ISS-01",
+      "category": "quality",
+      "sprintNumber": 1,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "backend/src/hardware/format_converter.py lines 67-70 serialize complete tensor byte buffers with 64-bit length prefixes and detach/contiguous numpy conversions rather than truncating slices."
+    },
+    {
+      "issue_id": "ISS-02",
+      "type": "Defective Test Implementation",
+      "severity": "high",
+      "file_path": "tests/test_inspection_and_hardware.py",
+      "line_number": 67,
+      "description": "test_memory_guard_eviction assigns allocated = pytest.run_async = torch.tensor([1.0]) without awaiting allocate_tensor_slice, leaving the eviction and CPU fallback logic untested.",
+      "recommended_fix": "Convert test_memory_guard_eviction to an async test with @pytest.mark.asyncio and await guard.allocate_tensor_slice with a real tensor.",
+      "id": "ISS-02",
+      "category": "quality",
+      "sprintNumber": 1,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "tests/test_inspection_and_hardware.py lines 95-107 decorate test_memory_guard_eviction with @pytest.mark.asyncio and properly await guard.allocate_tensor_slice to test eviction and memory telemetry."
+    },
+    {
+      "issue_id": "ISS-03",
+      "type": "Contract Signature Divergence",
+      "severity": "medium",
+      "file_path": "backend/src/hardware/memory_guard.py",
+      "line_number": 59,
+      "description": "allocate_tensor_slice signature (layer_name: str, tensor: torch.Tensor, device: Optional[str]) diverges from the authoritative contract IHardwareMemoryGuard (layer_name: str, device: str) -> torch.Tensor.",
+      "recommended_fix": "Align method signature or implement an adapter matching IHardwareMemoryGuard to maintain interoperability across consuming components.",
+      "id": "ISS-03",
+      "category": "quality",
+      "sprintNumber": 1,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "backend/src/hardware/memory_guard.py lines 58-101 implement IHardwareMemoryGuard, polymorphically accepting (layer_name, device) and resolving registered checkpoint slices automatically, verified by test_memory_guard_contract_adapter."
+    },
+    {
+      "vulnerability_id": "SEC-01",
+      "type": "Timing Side-Channel",
+      "severity": "medium",
+      "file_path": "backend/src/activations/router.py",
+      "line_number": 33,
+      "description": "Bearer token comparison uses standard inequality operator (token != configured_secret) which is vulnerable to timing side-channel attacks.",
+      "recommended_fix": "Use secrets.compare_digest(token, configured_secret) for constant-time cryptographic string comparison.",
+      "id": "SEC-01",
+      "category": "security",
+      "sprintNumber": 2,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "backend/src/activations/router.py:32 implements secrets.compare_digest(token, configured_secret) for constant-time cryptographic equality verification."
+    },
+    {
+      "vulnerability_id": "SEC-02",
+      "type": "Insecure Default Authentication",
+      "severity": "medium",
+      "file_path": "backend/src/activations/router.py",
+      "line_number": 32,
+      "description": "If LOCAL_SECRET_TOKEN environment variable is unset, any arbitrary non-empty token string is accepted, bypassing token authorization.",
+      "recommended_fix": "Enforce a mandatory default secret or raise an HTTP 500 error on startup if LOCAL_SECRET_TOKEN is not configured in production environments.",
+      "id": "SEC-02",
+      "category": "security",
+      "sprintNumber": 2,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "backend/src/activations/router.py:12 and router.py:31 declare DEFAULT_LOCAL_SECRET = 'valid-secret-key' and fall back to configured_secret = os.environ.get('LOCAL_SECRET_TOKEN', DEFAULT_LOCAL_SECRET), preventing arbitrary token bypass."
+    },
+    {
+      "issue_id": "CQ-01",
+      "type": "Runtime Error Risk",
+      "severity": "high",
+      "file_path": "backend/src/activations/tracer.py",
+      "line_number": 113,
+      "description": "Input tensor created via encode_tokens_to_tensor is placed on CPU without matching the model's target device, causing a RuntimeError if the registered model resides on CUDA or MPS.",
+      "recommended_fix": "Determine the device of the model using device = next(model.parameters()).device and move input_tensor = input_tensor.to(device).",
+      "id": "CQ-01",
+      "category": "quality",
+      "sprintNumber": 2,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "backend/src/activations/tracer.py:112-113 resolves the device via _get_model_device(model) and applies encode_tokens_to_tensor(tokens).to(device), preventing CPU/CUDA device mismatches."
+    },
+    {
+      "issue_id": "CQ-02",
+      "type": "Runtime Error Risk",
+      "severity": "high",
+      "file_path": "backend/src/activations/causal_patcher.py",
+      "line_number": 98,
+      "description": "The patch callback assumes activations are at least 3D with sequence length at index 1 (act.shape[1]), causing an IndexError on 1D tensors or unintended slicing on 2D tensors.",
+      "recommended_fix": "Inspect act.ndim and apply dimensionality-aware slicing based on whether activation is 2D (batch, hidden) or 3D (batch, seq, hidden).",
+      "id": "CQ-02",
+      "category": "quality",
+      "sprintNumber": 2,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "backend/src/activations/causal_patcher.py:96-114 explicitly branches on act.ndim and src.ndim (handling 3D, 2D, and 1D tensors) before applying dimension-safe slicing."
+    },
+    {
+      "issue_id": "CQ-03",
+      "type": "Dead Code / Concurrency",
+      "severity": "low",
+      "file_path": "backend/src/activations/hook_manager.py",
+      "line_number": 23,
+      "description": "self._lock is initialized as an asyncio.Lock() but never acquired or released during concurrent registration and deletion of hook handles.",
+      "recommended_fix": "Use async with self._lock: around mutations to _active_hooks and _captured_activations, or remove the lock if synchronous invocation is intended.",
+      "id": "CQ-03",
+      "category": "quality",
+      "sprintNumber": 2,
+      "status": "open",
+      "validation": "llm_review"
+    },
+    {
+      "vulnerability_id": "SEC-01",
+      "type": "Authentication Bypass & Timing Attack",
+      "severity": "high",
+      "file_path": "backend/src/inspection/router.py",
+      "line_number": 33,
+      "description": "In verify_bearer_token, when LOCAL_SECRET_TOKEN is not configured in the environment, configured_secret is None, causing the check 'if configured_secret and token != configured_secret' to evaluate to False, allowing unauthenticated requests with arbitrary tokens. Furthermore, direct string comparison is used instead of constant-time secrets.compare_digest, creating timing attack susceptibility.",
+      "recommended_fix": "Align inspection/router.py with activations and transforms routers by defining a DEFAULT_LOCAL_SECRET fallback and validating tokens using secrets.compare_digest(token, configured_secret).",
+      "id": "SEC-01",
+      "category": "security",
+      "sprintNumber": 3,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "backend/src/inspection/router.py defines DEFAULT_LOCAL_SECRET on line 19 and verifies the header token using constant-time secrets.compare_digest(token, configured_secret) on lines 39-43, mitigating unauthenticated access and timing attacks."
+    },
+    {
+      "issue_id": "ISSUE-01",
+      "type": "State Inconsistency / Memory Guard Desync",
+      "severity": "high",
+      "file_path": "backend/src/transforms/rollback_manager.py",
+      "line_number": 65,
+      "description": "During rollback_to_baseline, loader.override_active_tensor updates the tensor in TensorLoader, but does not evict or update HardwareMemoryGuard._allocated_slices. Subsequent calls to guard.allocate_tensor_slice(target_layer) will return the stale patched tensor slice rather than the restored baseline tensor.",
+      "recommended_fix": "In RollbackManager.rollback_to_baseline, invoke get_memory_guard().allocate_tensor_slice(target_layer, restored_tensor, device='cpu') or call guard.evict_inactive_tensors() to keep cached allocations synchronized.",
+      "id": "ISSUE-01",
+      "category": "quality",
+      "sprintNumber": 3,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "backend/src/transforms/rollback_manager.py lines 77-80 invoke get_memory_guard().allocate_tensor_slice(target_layer, restored_tensor, device='cpu') during rollback_to_baseline, ensuring HardwareMemoryGuard cache remains synchronized with the restored baseline tensor."
+    },
+    {
+      "issue_id": "ISSUE-02",
+      "type": "State Pollution on Validation Failure",
+      "severity": "high",
+      "file_path": "backend/src/transforms/transform_engine.py",
+      "line_number": 60,
+      "description": "save_patch_backup is called prior to delta computation and max_delta_l2 budget validation. If validation fails and raises ValueError or IndexError, the rejected patch remains in _patch_backups, leaking memory and allowing phantom rollbacks.",
+      "recommended_fix": "Compute and validate delta_tensor and max_delta_l2 before registering the patch backup in save_patch_backup, or wrap apply_patch with an exception handler that removes patch_id from _patch_backups if validation fails.",
+      "id": "ISSUE-02",
+      "category": "quality",
+      "sprintNumber": 3,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "backend/src/transforms/transform_engine.py lines 70-89 construct the delta tensor, check index bounds, and enforce max_delta_l2 budget limits prior to registering the patch via save_patch_backup, preventing state pollution and phantom rollbacks."
+    },
+    {
+      "issue_id": "ISSUE-03",
+      "type": "Redundant Dead Logic",
+      "severity": "low",
+      "file_path": "backend/src/transforms/transform_engine.py",
+      "line_number": 40,
+      "description": "In _construct_delta_tensor, the SCALAR_SCALE branch extracts scale_factor but performs a pass statement, leaving delta as zeros. The actual scaling calculation is re-implemented in apply_patch, rendering the block in _construct_delta_tensor dead code.",
+      "recommended_fix": "Remove the unused branch in _construct_delta_tensor or compute the scalar delta directly inside _construct_delta_tensor by passing current_tensor.",
+      "id": "ISSUE-03",
+      "category": "quality",
+      "sprintNumber": 3,
+      "status": "open",
+      "validation": "llm_review"
+    },
+    {
+      "vulnerability_id": "SEC-01",
+      "type": "CWE-863: Incorrect Authorization / Unbounded Resource Consumption",
+      "severity": "critical",
+      "file_path": "backend/src/orchestrator/lineage_tracker.py",
+      "line_number": 65,
+      "description": "SessionRecord attributes tool_calls_used and tokens_consumed are never persisted to the SQLite database during agent tool execution or lineage step persistence. Subsequent tool invocations reload the session from SQLite with tool_calls_used=0 and tokens_consumed=0, enabling agents to bypass max_tool_calls and max_token_budget quotas indefinitely.",
+      "recommended_fix": "In LineageTracker.append_step, explicitly update sess.tool_calls_used += 1 and sess.tokens_consumed += tokens_used, committing these modifications to the database within the transaction.",
+      "id": "SEC-01",
+      "category": "security",
+      "sprintNumber": 4,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "In backend/src/orchestrator/lineage_tracker.py (lines 80-99), append_step reloads SessionRecord within the transaction, updates sess.tool_calls_used and sess.tokens_consumed, updates sess.updated_at, calls db.add(sess), and commits the transaction to SQLite."
+    },
+    {
+      "vulnerability_id": "SEC-02",
+      "type": "CWE-200: Information Exposure / Incomplete Data Sanitization",
+      "severity": "medium",
+      "file_path": "backend/src/benchmarks/leakage_guard.py",
+      "line_number": 11,
+      "description": "FORBIDDEN_KEYS in BenchmarkLeakageGuard only strips exact lowercase matches. Payloads containing composite key naming conventions (such as ground_truth_label, test_labels, or expected_target) bypass sanitization, leaking held-out benchmark metadata into agent context prompts.",
+      "recommended_fix": "Enhance sanitize_agent_payload to check whether any key substring matches forbidden tokens (e.g., any(token in k.lower() for token in self.FORBIDDEN_KEYS)) in addition to exact dictionary keys.",
+      "id": "SEC-02",
+      "category": "security",
+      "sprintNumber": 4,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "In backend/src/benchmarks/leakage_guard.py (lines 53-57), is_forbidden_key inspects key substrings using any(token in k_lower for token in self.FORBIDDEN_KEYS), properly stripping composite keys such as target_labels, ground_truth_answer, and expected_test_output while preserving target_layer."
+    },
+    {
+      "issue_id": "QA-01",
+      "type": "Incomplete State Synchronization",
+      "severity": "high",
+      "file_path": "backend/src/orchestrator/agent_protocol.py",
+      "line_number": 56,
+      "description": "check_and_deduct_budget modifies session.tool_calls_used and session.tokens_consumed only on the in-memory detached SQLAlchemy object. AgentProtocolOrchestrator never synchronizes these updated metrics back to SQLite, causing total quota amnesia between calls.",
+      "recommended_fix": "Provide updated tool_calls_used and tokens_consumed to LineageTracker.append_step and issue an UPDATE query against agent_sessions.",
+      "id": "QA-01",
+      "category": "quality",
+      "sprintNumber": 4,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "In backend/src/orchestrator/agent_protocol.py (lines 150-163 and 172-184), handle_tool_call forwards session.tool_calls_used and session.tokens_consumed to tracker.append_step across both successful executions and caught exceptions, synchronizing state to SQLite and preventing quota amnesia."
+    },
+    {
+      "issue_id": "QA-02",
+      "type": "Performance / Redundant DDL Overhead",
+      "severity": "medium",
+      "file_path": "backend/src/benchmarks/leakage_guard.py",
+      "line_number": 21,
+      "description": "track_and_increment_exposure unconditionally calls await init_db() on every benchmark invocation, forcing schema checks and write locks on SQLite.",
+      "recommended_fix": "Cache initialization status with an instance boolean flag self._initialized so init_db() runs at most once per process.",
+      "id": "QA-02",
+      "category": "quality",
+      "sprintNumber": 4,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "In backend/src/benchmarks/leakage_guard.py (lines 26-30), ensure_db guards init_db() with self._initialized flag, eliminating redundant DDL execution on repeated benchmark invocations."
+    },
+    {
+      "issue_id": "QA-03",
+      "type": "Incomplete Control Baseline Gate",
+      "severity": "medium",
+      "file_path": "backend/src/benchmarks/benchmark_runner.py",
+      "line_number": 55,
+      "description": "regression_detected only checks candidate_score against random_perturbation and unmodified_baseline, failing to flag patches where magnitude-matched noise achieves equal or superior performance.",
+      "recommended_fix": "Update regression condition to: regression_detected = (candidate_score < controls.unmodified_baseline or candidate_score <= controls.random_perturbation or candidate_score <= controls.magnitude_matched_noise).",
+      "id": "QA-03",
+      "category": "quality",
+      "sprintNumber": 4,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "In backend/src/benchmarks/benchmark_runner.py (lines 62-66), regression_detected incorporates candidate_score <= controls.magnitude_matched_noise alongside unmodified_baseline and random_perturbation checks."
+    },
+    {
+      "vulnerability_id": "SEC-01",
+      "type": "CWE-345: Insufficient Verification of Data Authenticity",
+      "severity": "high",
+      "file_path": "backend/src/catalog/catalog_service.py",
+      "line_number": 43,
+      "description": "The register_patch method allows indexing arbitrary patches into the authoritative transformation catalog without verifying session existence or validating that the patch cleared benchmark controls (regression_detected == False). A caller can register unbenchmarked or failing transforms as verified platform artifacts.",
+      "recommended_fix": "Query the agent session and benchmark lineage records. Verify that session_id exists and that an evaluation step exists for the patch with regression_detected == False and candidate_score >= unmodified_baseline before persisting to CatalogEntryRecord.",
+      "id": "SEC-01",
+      "category": "security",
+      "sprintNumber": 5,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "backend/src/catalog/catalog_service.py queries SessionRecord by session_id (lines 55-61) and verifies that regression_matrix is non-empty, regression_detected is False, and candidate_score >= unmodified_baseline (lines 104-121) before persisting to CatalogEntryRecord."
+    },
+    {
+      "issue_id": "QUAL-01",
+      "type": "Missing Component Route Integration",
+      "severity": "high",
+      "file_path": "backend/src/main.py",
+      "line_number": 20,
+      "description": "backend/src/main.py does not import or include backend.src.catalog.router.py. When the application is booted via Uvicorn (uvicorn backend.src.main:app), all /api/v1/catalog routes return 404.",
+      "recommended_fix": "Import catalog_router from backend.src.catalog.router and add app.include_router(catalog_router) in backend/src/main.py.",
+      "id": "QUAL-01",
+      "category": "quality",
+      "sprintNumber": 5,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "backend/src/main.py imports catalog_router on line 4 and registers it via app.include_router(catalog_router) on line 27."
+    },
+    {
+      "issue_id": "QUAL-02",
+      "type": "Circular Import & Fragile Self-Registration",
+      "severity": "high",
+      "file_path": "backend/src/catalog/router.py",
+      "line_number": 86,
+      "description": "The try/except block importing app from backend.src.main inside backend/src/catalog/router.py creates a circular dependency and silences runtime failures.",
+      "recommended_fix": "Remove lines 86-91 from backend/src/catalog/router.py and register the router explicitly in backend/src/main.py.",
+      "id": "QUAL-02",
+      "category": "quality",
+      "sprintNumber": 5,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "backend/src/catalog/router.py contains no circular imports or try/except self-registration blocks; the router is cleanly defined and exported."
+    },
+    {
+      "issue_id": "QUAL-03",
+      "type": "Missing Regression Gate Verification",
+      "severity": "high",
+      "file_path": "backend/src/catalog/catalog_service.py",
+      "line_number": 75,
+      "description": "register_patch does not assert that candidate transformations successfully cleared regression controls. Patches with regression_detected == True or unbenchmarked patches can be registered contrary to COMP-CATALOG-SERVICE and STORY-701 criteria.",
+      "recommended_fix": "Check regression_matrix.get('regression_detected', False) is False and regression_matrix is non-empty; otherwise raise ValueError rejecting registration.",
+      "id": "QUAL-03",
+      "category": "quality",
+      "sprintNumber": 5,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "backend/src/catalog/catalog_service.py explicitly verifies regression_matrix presence and checks regression_matrix.get('regression_detected', False) is False (lines 104-115), rejecting any patch failing controls with ValueError."
+    },
+    {
+      "issue_id": "QUAL-04",
+      "type": "Missing Sprint Test Suite",
+      "severity": "high",
+      "file_path": "tests/",
+      "line_number": 1,
+      "description": "No test file (e.g., tests/test_catalog.py) was delivered for Sprint 5, failing the requirement that all platform features maintain verified test pass rates.",
+      "recommended_fix": "Add tests/test_catalog.py to the project test suite and verify it in the CI pipeline.",
+      "id": "QUAL-04",
+      "category": "quality",
+      "sprintNumber": 5,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "tests/test_catalog.py is present and provides tests for registration, keyword/layer search, duplicate rejection, auth verification, unbenchmarked patch rejection, and regression rejection."
+    },
+    {
+      "issue_id": "QUAL-05",
+      "type": "Dead Code / Unused Prop in LineageGraph",
+      "severity": "medium",
+      "file_path": "frontend/src/components/AgentOrchestrator/LineageGraph.tsx",
+      "line_number": 9,
+      "description": "The onRegisterToCatalog callback prop is declared in LineageGraphProps and component arguments but is never invoked or bound to any UI action.",
+      "recommended_fix": "Add an action button on benchmarked steps in LineageGraph to trigger onRegisterToCatalog(step.patch_id, sessionId) or remove the unused prop.",
+      "id": "QUAL-05",
+      "category": "quality",
+      "sprintNumber": 5,
+      "status": "reviewed_resolved",
+      "validation": "llm_review",
+      "evidence": "frontend/src/components/AgentOrchestrator/LineageGraph.tsx binds the onRegisterToCatalog callback prop to a 'Register to Catalog' action button rendered on benchmarked steps (lines 79-88)."
+    },
+    {
+      "issue_id": "QUAL-06",
+      "type": "Syntactic Quirk / Comma Operator Abuse",
+      "severity": "low",
+      "file_path": "frontend/src/components/CausalIntervention/ActivationViewer.tsx",
+      "line_number": 97,
+      "description": "Expression (('patch' as const), ('ablate' as const), ('steer' as const)).length uses the Javascript sequence comma operator evaluating to 'steer'.length, which is confusing and redundant.",
+      "recommended_fix": "Replace (('patch' as const), ('ablate' as const), ('steer' as const)).length with true or remove the redundant condition.",
+      "id": "QUAL-06",
+      "category": "quality",
+      "sprintNumber": 5,
+      "status": "open",
+      "validation": "llm_review"
+    }
+  ],
+  "progress": {
+    "current": {
+      "key": "0:pwf_6",
+      "taskType": "GENERATE_ARCHITECTURE_DOCUMENTATION",
+      "name": "Generate Architecture Documentation",
+      "sprint": null,
+      "state": "completed",
+      "updatedAt": "2026-11-04T00:41:21.570Z",
+      "adaptive": {
+        "unit": "root",
+        "label": "Generate Architecture Documentation",
+        "completed": 1,
+        "divisions": 0,
+        "state": "checkpoint"
+      },
+      "context": {
+        "mode": "full",
+        "contractRevision": "80956d8d78e190b5",
+        "totalFiles": 46,
+        "includedFiles": [
+          "backend/src/hardware/schemas.py",
+          "backend/src/hardware/memory_guard.py",
+          "backend/src/hardware/tensor_loader.py",
+          "backend/src/hardware/format_converter.py",
+          "backend/src/inspection/model_loader.py",
+          "backend/src/inspection/summary_generator.py",
+          "backend/src/inspection/tensor_analyzer.py",
+          "backend/src/inspection/router.py",
+          "backend/src/main.py",
+          "tests/test_inspection_and_hardware.py",
+          "backend/src/activations/hook_manager.py",
+          "backend/src/activations/tracer.py",
+          "backend/src/activations/causal_patcher.py",
+          "backend/src/activations/router.py",
+          "tests/test_activations.py",
+          "backend/src/transforms/manifest_validator.py",
+          "backend/src/transforms/rollback_manager.py",
+          "backend/src/transforms/transform_engine.py",
+          "backend/src/transforms/router.py",
+          "tests/test_transforms.py",
+          "backend/src/orchestrator/db_models.py",
+          "backend/src/orchestrator/budget_manager.py",
+          "backend/src/orchestrator/lineage_tracker.py",
+          "backend/src/benchmarks/leakage_guard.py",
+          "backend/src/benchmarks/control_evaluator.py",
+          "backend/src/benchmarks/benchmark_runner.py",
+          "backend/src/benchmarks/router.py",
+          "backend/src/orchestrator/agent_protocol.py",
+          "backend/src/orchestrator/router.py",
+          "tests/test_benchmarks_and_orchestrator.py",
+          "tests/test_qa_agent_budget_and_controls.py",
+          "backend/src/catalog/catalog_models.py",
+          "backend/src/catalog/catalog_service.py",
+          "backend/src/catalog/router.py",
+          "frontend/src/api/client.ts",
+          "frontend/src/components/ModelExplorer/ArchitectureTree.tsx",
+          "frontend/src/components/ModelExplorer/TensorInspector.tsx",
+          "frontend/src/components/CausalIntervention/ActivationViewer.tsx",
+          "frontend/src/components/WeightTransforms/PatchComposer.tsx",
+          "frontend/src/components/AgentOrchestrator/AgentLiveStream.tsx",
+          "frontend/src/components/AgentOrchestrator/LineageGraph.tsx",
+          "frontend/src/components/Benchmarks/EvaluationMatrix.tsx",
+          "frontend/src/components/Catalog/CatalogBrowser.tsx",
+          "frontend/src/App.tsx",
+          "tests/test_catalog.py",
+          "package.json"
+        ],
+        "omittedFiles": [],
+        "retrievedChunks": 0,
+        "estimatedTokens": 82862,
+        "warnings": []
+      }
+    },
+    "steps": [
+      {
+        "key": "0:pwf_1/root",
+        "taskType": "GENERATE_PROJECT_DEFINITION",
+        "name": "Generate Project Definition: Generate Project Definition",
+        "sprint": null,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:04:57.787Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 25378,
+          "usage": {
+            "promptTokenCount": 4393,
+            "candidatesTokenCount": 2837,
+            "totalTokenCount": 7467,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 4393
+              }
+            ],
+            "thoughtsTokenCount": 237,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "0:pwf_1",
+        "taskType": "GENERATE_PROJECT_DEFINITION",
+        "name": "Generate Project Definition",
+        "sprint": null,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:04:59.374Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Generate Project Definition",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "4f53cda18c2baa0c",
+          "totalFiles": 0,
+          "includedFiles": [],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 49,
+          "warnings": []
+        }
+      },
+      {
+        "key": "0:pwf_2/root",
+        "taskType": "GENERATE_TECHNICAL_BLUEPRINT",
+        "name": "Generate Technical Blueprint: Generate Technical Blueprint",
+        "sprint": null,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:05:51.242Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 50239,
+          "usage": {
+            "promptTokenCount": 4765,
+            "candidatesTokenCount": 8552,
+            "totalTokenCount": 13317,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 4765
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "0:pwf_2",
+        "taskType": "GENERATE_TECHNICAL_BLUEPRINT",
+        "name": "Generate Technical Blueprint",
+        "sprint": null,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:05:52.403Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Generate Technical Blueprint",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "4f53cda18c2baa0c",
+          "totalFiles": 0,
+          "includedFiles": [],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 1720,
+          "warnings": []
+        }
+      },
+      {
+        "key": "1:swf_1/root",
+        "taskType": "GENERATE_CODE_FOR_TASK",
+        "name": "Generate Code for Task: Generate Code for Task",
+        "sprint": 1,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:07:10.699Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 75876,
+          "usage": {
+            "promptTokenCount": 10651,
+            "candidatesTokenCount": 8553,
+            "totalTokenCount": 22994,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 10651
+              }
+            ],
+            "thoughtsTokenCount": 3790,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "1:swf_1",
+        "taskType": "GENERATE_CODE_FOR_TASK",
+        "name": "Generate Code for Task",
+        "sprint": 1,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:07:12.340Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Generate Code for Task",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 0,
+          "includedFiles": [],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 7854,
+          "warnings": []
+        }
+      },
+      {
+        "key": "1:swf_2/root",
+        "taskType": "AUDIT_CODE_FOR_TASK",
+        "name": "Perform QA & Security Audit: Perform QA & Security Audit",
+        "sprint": 1,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:07:39.836Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 25705,
+          "usage": {
+            "promptTokenCount": 19826,
+            "candidatesTokenCount": 1778,
+            "totalTokenCount": 23192,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 19826
+              }
+            ],
+            "thoughtsTokenCount": 1588,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "1:swf_2",
+        "taskType": "AUDIT_CODE_FOR_TASK",
+        "name": "Perform QA & Security Audit",
+        "sprint": 1,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:07:41.184Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Perform QA & Security Audit",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 10,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 16215,
+          "warnings": []
+        }
+      },
+      {
+        "key": "1:swf_3/root",
+        "taskType": "FIX_CODE_FOR_TASK",
+        "name": "Fix Issues from Combined Report: Fix Issues from Combined Report",
+        "sprint": 1,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:10:13.234Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 149691,
+          "usage": {
+            "promptTokenCount": 18133,
+            "candidatesTokenCount": 10971,
+            "totalTokenCount": 44917,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 18133
+              }
+            ],
+            "thoughtsTokenCount": 15813,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "1:swf_3",
+        "taskType": "FIX_CODE_FOR_TASK",
+        "name": "Fix Issues from Combined Report",
+        "sprint": 1,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:10:16.722Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Fix Issues from Combined Report",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 10,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 16215,
+          "warnings": []
+        }
+      },
+      {
+        "key": "1:verify_sprint/root",
+        "taskType": "VERIFY_SPRINT",
+        "name": "Verify fixes and interface seams: Verify fixes and interface seams",
+        "sprint": 1,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:10:44.230Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 24414,
+          "usage": {
+            "promptTokenCount": 18869,
+            "candidatesTokenCount": 738,
+            "totalTokenCount": 22174,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 18869
+              }
+            ],
+            "thoughtsTokenCount": 2567,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "1:verify_sprint",
+        "taskType": "VERIFY_SPRINT",
+        "name": "Verify fixes and interface seams",
+        "sprint": 1,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:10:46.423Z",
+        "refinementAttempt": 0,
+        "adaptive": {
+          "unit": "root",
+          "label": "Verify fixes and interface seams",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 10,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 19682,
+          "warnings": []
+        }
+      },
+      {
+        "key": "2:swf_1/root",
+        "taskType": "GENERATE_CODE_FOR_TASK",
+        "name": "Generate Code for Task: Generate Code for Task",
+        "sprint": 2,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:12:08.269Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 65712,
+          "usage": {
+            "promptTokenCount": 21152,
+            "candidatesTokenCount": 8358,
+            "totalTokenCount": 32463,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 21152
+              }
+            ],
+            "thoughtsTokenCount": 2953,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "2:swf_1",
+        "taskType": "GENERATE_CODE_FOR_TASK",
+        "name": "Generate Code for Task",
+        "sprint": 2,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:12:11.886Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Generate Code for Task",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 10,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 18311,
+          "warnings": []
+        }
+      },
+      {
+        "key": "2:swf_2/root",
+        "taskType": "AUDIT_CODE_FOR_TASK",
+        "name": "Perform QA & Security Audit: Perform QA & Security Audit",
+        "sprint": 2,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:12:56.155Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 41028,
+          "usage": {
+            "promptTokenCount": 29540,
+            "candidatesTokenCount": 1422,
+            "totalTokenCount": 35079,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 29540
+              }
+            ],
+            "thoughtsTokenCount": 4117,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "2:swf_2",
+        "taskType": "AUDIT_CODE_FOR_TASK",
+        "name": "Perform QA & Security Audit",
+        "sprint": 2,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:12:58.243Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Perform QA & Security Audit",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 15,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 26335,
+          "warnings": []
+        }
+      },
+      {
+        "key": "2:swf_3/root",
+        "taskType": "FIX_CODE_FOR_TASK",
+        "name": "Fix Issues from Combined Report: Fix Issues from Combined Report",
+        "sprint": 2,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:14:06.243Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 64569,
+          "usage": {
+            "promptTokenCount": 27500,
+            "candidatesTokenCount": 9057,
+            "totalTokenCount": 43660,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 27500
+              }
+            ],
+            "thoughtsTokenCount": 7103,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "2:swf_3",
+        "taskType": "FIX_CODE_FOR_TASK",
+        "name": "Fix Issues from Combined Report",
+        "sprint": 2,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:14:07.960Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Fix Issues from Combined Report",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 15,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 26335,
+          "warnings": []
+        }
+      },
+      {
+        "key": "2:verify_sprint/root",
+        "taskType": "VERIFY_SPRINT",
+        "name": "Verify fixes and interface seams: Verify fixes and interface seams",
+        "sprint": 2,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:14:32.016Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 21412,
+          "usage": {
+            "promptTokenCount": 26593,
+            "candidatesTokenCount": 381,
+            "totalTokenCount": 29568,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 26593
+              }
+            ],
+            "thoughtsTokenCount": 2594,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "2:verify_sprint",
+        "taskType": "VERIFY_SPRINT",
+        "name": "Verify fixes and interface seams",
+        "sprint": 2,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:14:33.842Z",
+        "refinementAttempt": 0,
+        "adaptive": {
+          "unit": "root",
+          "label": "Verify fixes and interface seams",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 15,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 27377,
+          "warnings": []
+        }
+      },
+      {
+        "key": "3:swf_1/root",
+        "taskType": "GENERATE_CODE_FOR_TASK",
+        "name": "Generate Code for Task: Generate Code for Task",
+        "sprint": 3,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:16:16.050Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 88594,
+          "usage": {
+            "promptTokenCount": 29616,
+            "candidatesTokenCount": 12034,
+            "totalTokenCount": 44181,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 29616
+              }
+            ],
+            "thoughtsTokenCount": 2531,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "3:swf_1",
+        "taskType": "GENERATE_CODE_FOR_TASK",
+        "name": "Generate Code for Task",
+        "sprint": 3,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:16:19.954Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Generate Code for Task",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 15,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 26835,
+          "warnings": []
+        }
+      },
+      {
+        "key": "3:swf_2/root",
+        "taskType": "AUDIT_CODE_FOR_TASK",
+        "name": "Perform QA & Security Audit: Perform QA & Security Audit",
+        "sprint": 3,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:17:33.308Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 68061,
+          "usage": {
+            "promptTokenCount": 38792,
+            "candidatesTokenCount": 2100,
+            "totalTokenCount": 49562,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 38792
+              }
+            ],
+            "thoughtsTokenCount": 8670,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "3:swf_2",
+        "taskType": "AUDIT_CODE_FOR_TASK",
+        "name": "Perform QA & Security Audit",
+        "sprint": 3,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:17:37.600Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Perform QA & Security Audit",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 20,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py",
+            "backend/src/transforms/manifest_validator.py",
+            "backend/src/transforms/rollback_manager.py",
+            "backend/src/transforms/transform_engine.py",
+            "backend/src/transforms/router.py",
+            "tests/test_transforms.py"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 35371,
+          "warnings": []
+        }
+      },
+      {
+        "key": "3:swf_3/root",
+        "taskType": "FIX_CODE_FOR_TASK",
+        "name": "Fix Issues from Combined Report: Fix Issues from Combined Report",
+        "sprint": 3,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:19:52.959Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 131779,
+          "usage": {
+            "promptTokenCount": 37330,
+            "candidatesTokenCount": 9511,
+            "totalTokenCount": 61123,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 37330
+              }
+            ],
+            "thoughtsTokenCount": 14282,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "3:swf_3",
+        "taskType": "FIX_CODE_FOR_TASK",
+        "name": "Fix Issues from Combined Report",
+        "sprint": 3,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:19:55.303Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Fix Issues from Combined Report",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 20,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py",
+            "backend/src/transforms/manifest_validator.py",
+            "backend/src/transforms/rollback_manager.py",
+            "backend/src/transforms/transform_engine.py",
+            "backend/src/transforms/router.py",
+            "tests/test_transforms.py"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 35371,
+          "warnings": []
+        }
+      },
+      {
+        "key": "3:verify_sprint/root",
+        "taskType": "VERIFY_SPRINT",
+        "name": "Verify fixes and interface seams: Verify fixes and interface seams",
+        "sprint": 3,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:20:22.227Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 21040,
+          "usage": {
+            "promptTokenCount": 36343,
+            "candidatesTokenCount": 374,
+            "totalTokenCount": 39369,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 36343
+              }
+            ],
+            "thoughtsTokenCount": 2652,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "3:verify_sprint",
+        "taskType": "VERIFY_SPRINT",
+        "name": "Verify fixes and interface seams",
+        "sprint": 3,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:20:26.172Z",
+        "refinementAttempt": 0,
+        "adaptive": {
+          "unit": "root",
+          "label": "Verify fixes and interface seams",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 20,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py",
+            "backend/src/transforms/manifest_validator.py",
+            "backend/src/transforms/rollback_manager.py",
+            "backend/src/transforms/transform_engine.py",
+            "backend/src/transforms/router.py",
+            "tests/test_transforms.py"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 37228,
+          "warnings": []
+        }
+      },
+      {
+        "key": "4:swf_1/root",
+        "taskType": "GENERATE_CODE_FOR_TASK",
+        "name": "Generate Code for Task: Generate Code for Task",
+        "sprint": 4,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:22:16.234Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 94617,
+          "usage": {
+            "promptTokenCount": 39300,
+            "candidatesTokenCount": 13523,
+            "totalTokenCount": 55644,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 39300
+              }
+            ],
+            "thoughtsTokenCount": 2821,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "4:swf_1",
+        "taskType": "GENERATE_CODE_FOR_TASK",
+        "name": "Generate Code for Task",
+        "sprint": 4,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:22:18.937Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Generate Code for Task",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 20,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py",
+            "backend/src/transforms/manifest_validator.py",
+            "backend/src/transforms/rollback_manager.py",
+            "backend/src/transforms/transform_engine.py",
+            "backend/src/transforms/router.py",
+            "tests/test_transforms.py"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 36583,
+          "warnings": []
+        }
+      },
+      {
+        "key": "4:swf_2/root",
+        "taskType": "AUDIT_CODE_FOR_TASK",
+        "name": "Perform QA & Security Audit: Perform QA & Security Audit",
+        "sprint": 4,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:24:13.968Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 111862,
+          "usage": {
+            "promptTokenCount": 53210,
+            "candidatesTokenCount": 1802,
+            "totalTokenCount": 69926,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 53210
+              }
+            ],
+            "thoughtsTokenCount": 14914,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "4:swf_2",
+        "taskType": "AUDIT_CODE_FOR_TASK",
+        "name": "Perform QA & Security Audit",
+        "sprint": 4,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:24:17.138Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Perform QA & Security Audit",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 30,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py",
+            "backend/src/transforms/manifest_validator.py",
+            "backend/src/transforms/rollback_manager.py",
+            "backend/src/transforms/transform_engine.py",
+            "backend/src/transforms/router.py",
+            "tests/test_transforms.py",
+            "backend/src/orchestrator/db_models.py",
+            "backend/src/orchestrator/budget_manager.py",
+            "backend/src/orchestrator/lineage_tracker.py",
+            "backend/src/benchmarks/leakage_guard.py",
+            "backend/src/benchmarks/control_evaluator.py",
+            "backend/src/benchmarks/benchmark_runner.py",
+            "backend/src/benchmarks/router.py",
+            "backend/src/orchestrator/agent_protocol.py",
+            "backend/src/orchestrator/router.py",
+            "tests/test_benchmarks_and_orchestrator.py"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 49911,
+          "warnings": []
+        }
+      },
+      {
+        "key": "4:swf_3/root",
+        "taskType": "FIX_CODE_FOR_TASK",
+        "name": "Fix Issues from Combined Report: Fix Issues from Combined Report",
+        "sprint": 4,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:27:10.148Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 169176,
+          "usage": {
+            "promptTokenCount": 51545,
+            "candidatesTokenCount": 14534,
+            "totalTokenCount": 80992,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 51545
+              }
+            ],
+            "thoughtsTokenCount": 14913,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "4:swf_3",
+        "taskType": "FIX_CODE_FOR_TASK",
+        "name": "Fix Issues from Combined Report",
+        "sprint": 4,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:27:12.327Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Fix Issues from Combined Report",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 30,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py",
+            "backend/src/transforms/manifest_validator.py",
+            "backend/src/transforms/rollback_manager.py",
+            "backend/src/transforms/transform_engine.py",
+            "backend/src/transforms/router.py",
+            "tests/test_transforms.py",
+            "backend/src/orchestrator/db_models.py",
+            "backend/src/orchestrator/budget_manager.py",
+            "backend/src/orchestrator/lineage_tracker.py",
+            "backend/src/benchmarks/leakage_guard.py",
+            "backend/src/benchmarks/control_evaluator.py",
+            "backend/src/benchmarks/benchmark_runner.py",
+            "backend/src/benchmarks/router.py",
+            "backend/src/orchestrator/agent_protocol.py",
+            "backend/src/orchestrator/router.py",
+            "tests/test_benchmarks_and_orchestrator.py"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 49911,
+          "warnings": []
+        }
+      },
+      {
+        "key": "4:verify_sprint/root",
+        "taskType": "VERIFY_SPRINT",
+        "name": "Verify fixes and interface seams: Verify fixes and interface seams",
+        "sprint": 4,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:28:05.440Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 48706,
+          "usage": {
+            "promptTokenCount": 51124,
+            "candidatesTokenCount": 617,
+            "totalTokenCount": 58317,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 51124
+              }
+            ],
+            "thoughtsTokenCount": 6576,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "4:verify_sprint",
+        "taskType": "VERIFY_SPRINT",
+        "name": "Verify fixes and interface seams",
+        "sprint": 4,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:28:10.015Z",
+        "refinementAttempt": 0,
+        "adaptive": {
+          "unit": "root",
+          "label": "Verify fixes and interface seams",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 31,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py",
+            "backend/src/transforms/manifest_validator.py",
+            "backend/src/transforms/rollback_manager.py",
+            "backend/src/transforms/transform_engine.py",
+            "backend/src/transforms/router.py",
+            "tests/test_transforms.py",
+            "backend/src/orchestrator/db_models.py",
+            "backend/src/orchestrator/budget_manager.py",
+            "backend/src/orchestrator/lineage_tracker.py",
+            "backend/src/benchmarks/leakage_guard.py",
+            "backend/src/benchmarks/control_evaluator.py",
+            "backend/src/benchmarks/benchmark_runner.py",
+            "backend/src/benchmarks/router.py",
+            "backend/src/orchestrator/agent_protocol.py",
+            "backend/src/orchestrator/router.py",
+            "tests/test_benchmarks_and_orchestrator.py",
+            "tests/test_qa_agent_budget_and_controls.py"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 52268,
+          "warnings": []
+        }
+      },
+      {
+        "key": "5:swf_1/root",
+        "taskType": "GENERATE_CODE_FOR_TASK",
+        "name": "Generate Code for Task: Generate Code for Task",
+        "sprint": 5,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:31:55.789Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 208025,
+          "usage": {
+            "promptTokenCount": 53591,
+            "candidatesTokenCount": 27048,
+            "totalTokenCount": 88247,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 53591
+              }
+            ],
+            "thoughtsTokenCount": 7608,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "5:swf_1",
+        "taskType": "GENERATE_CODE_FOR_TASK",
+        "name": "Generate Code for Task",
+        "sprint": 5,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:31:57.938Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Generate Code for Task",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 31,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py",
+            "backend/src/transforms/manifest_validator.py",
+            "backend/src/transforms/rollback_manager.py",
+            "backend/src/transforms/transform_engine.py",
+            "backend/src/transforms/router.py",
+            "tests/test_transforms.py",
+            "backend/src/orchestrator/db_models.py",
+            "backend/src/orchestrator/budget_manager.py",
+            "backend/src/orchestrator/lineage_tracker.py",
+            "backend/src/benchmarks/leakage_guard.py",
+            "backend/src/benchmarks/control_evaluator.py",
+            "backend/src/benchmarks/benchmark_runner.py",
+            "backend/src/benchmarks/router.py",
+            "backend/src/orchestrator/agent_protocol.py",
+            "backend/src/orchestrator/router.py",
+            "tests/test_benchmarks_and_orchestrator.py",
+            "tests/test_qa_agent_budget_and_controls.py"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 51017,
+          "warnings": []
+        }
+      },
+      {
+        "key": "5:swf_2/root",
+        "taskType": "AUDIT_CODE_FOR_TASK",
+        "name": "Perform QA & Security Audit: Perform QA & Security Audit",
+        "sprint": 5,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:33:13.097Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 70743,
+          "usage": {
+            "promptTokenCount": 81532,
+            "candidatesTokenCount": 2659,
+            "totalTokenCount": 91445,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 81532
+              }
+            ],
+            "thoughtsTokenCount": 7254,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "5:swf_2",
+        "taskType": "AUDIT_CODE_FOR_TASK",
+        "name": "Perform QA & Security Audit",
+        "sprint": 5,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:33:16.981Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Perform QA & Security Audit",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 44,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py",
+            "backend/src/transforms/manifest_validator.py",
+            "backend/src/transforms/rollback_manager.py",
+            "backend/src/transforms/transform_engine.py",
+            "backend/src/transforms/router.py",
+            "tests/test_transforms.py",
+            "backend/src/orchestrator/db_models.py",
+            "backend/src/orchestrator/budget_manager.py",
+            "backend/src/orchestrator/lineage_tracker.py",
+            "backend/src/benchmarks/leakage_guard.py",
+            "backend/src/benchmarks/control_evaluator.py",
+            "backend/src/benchmarks/benchmark_runner.py",
+            "backend/src/benchmarks/router.py",
+            "backend/src/orchestrator/agent_protocol.py",
+            "backend/src/orchestrator/router.py",
+            "tests/test_benchmarks_and_orchestrator.py",
+            "tests/test_qa_agent_budget_and_controls.py",
+            "backend/src/catalog/catalog_models.py",
+            "backend/src/catalog/catalog_service.py",
+            "backend/src/catalog/router.py",
+            "frontend/src/api/client.ts",
+            "frontend/src/components/ModelExplorer/ArchitectureTree.tsx",
+            "frontend/src/components/ModelExplorer/TensorInspector.tsx",
+            "frontend/src/components/CausalIntervention/ActivationViewer.tsx",
+            "frontend/src/components/WeightTransforms/PatchComposer.tsx",
+            "frontend/src/components/AgentOrchestrator/AgentLiveStream.tsx",
+            "frontend/src/components/AgentOrchestrator/LineageGraph.tsx",
+            "frontend/src/components/Benchmarks/EvaluationMatrix.tsx",
+            "frontend/src/components/Catalog/CatalogBrowser.tsx",
+            "frontend/src/App.tsx"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 78697,
+          "warnings": []
+        }
+      },
+      {
+        "key": "5:swf_3/root",
+        "taskType": "FIX_CODE_FOR_TASK",
+        "name": "Fix Issues from Combined Report: Fix Issues from Combined Report",
+        "sprint": 5,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:37:12.534Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 232622,
+          "usage": {
+            "promptTokenCount": 80629,
+            "candidatesTokenCount": 16586,
+            "totalTokenCount": 121910,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 80629
+              }
+            ],
+            "thoughtsTokenCount": 24695,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "5:swf_3",
+        "taskType": "FIX_CODE_FOR_TASK",
+        "name": "Fix Issues from Combined Report",
+        "sprint": 5,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:37:15.371Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Fix Issues from Combined Report",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 44,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py",
+            "backend/src/transforms/manifest_validator.py",
+            "backend/src/transforms/rollback_manager.py",
+            "backend/src/transforms/transform_engine.py",
+            "backend/src/transforms/router.py",
+            "tests/test_transforms.py",
+            "backend/src/orchestrator/db_models.py",
+            "backend/src/orchestrator/budget_manager.py",
+            "backend/src/orchestrator/lineage_tracker.py",
+            "backend/src/benchmarks/leakage_guard.py",
+            "backend/src/benchmarks/control_evaluator.py",
+            "backend/src/benchmarks/benchmark_runner.py",
+            "backend/src/benchmarks/router.py",
+            "backend/src/orchestrator/agent_protocol.py",
+            "backend/src/orchestrator/router.py",
+            "tests/test_benchmarks_and_orchestrator.py",
+            "tests/test_qa_agent_budget_and_controls.py",
+            "backend/src/catalog/catalog_models.py",
+            "backend/src/catalog/catalog_service.py",
+            "backend/src/catalog/router.py",
+            "frontend/src/api/client.ts",
+            "frontend/src/components/ModelExplorer/ArchitectureTree.tsx",
+            "frontend/src/components/ModelExplorer/TensorInspector.tsx",
+            "frontend/src/components/CausalIntervention/ActivationViewer.tsx",
+            "frontend/src/components/WeightTransforms/PatchComposer.tsx",
+            "frontend/src/components/AgentOrchestrator/AgentLiveStream.tsx",
+            "frontend/src/components/AgentOrchestrator/LineageGraph.tsx",
+            "frontend/src/components/Benchmarks/EvaluationMatrix.tsx",
+            "frontend/src/components/Catalog/CatalogBrowser.tsx",
+            "frontend/src/App.tsx"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 78697,
+          "warnings": []
+        }
+      },
+      {
+        "key": "5:verify_sprint/root",
+        "taskType": "VERIFY_SPRINT",
+        "name": "Verify fixes and interface seams: Verify fixes and interface seams",
+        "sprint": 5,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:37:37.078Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 16735,
+          "usage": {
+            "promptTokenCount": 81049,
+            "candidatesTokenCount": 459,
+            "totalTokenCount": 83348,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 81049
+              }
+            ],
+            "thoughtsTokenCount": 1840,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "5:verify_sprint",
+        "taskType": "VERIFY_SPRINT",
+        "name": "Verify fixes and interface seams",
+        "sprint": 5,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:37:40.922Z",
+        "refinementAttempt": 0,
+        "adaptive": {
+          "unit": "root",
+          "label": "Verify fixes and interface seams",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 45,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py",
+            "backend/src/transforms/manifest_validator.py",
+            "backend/src/transforms/rollback_manager.py",
+            "backend/src/transforms/transform_engine.py",
+            "backend/src/transforms/router.py",
+            "tests/test_transforms.py",
+            "backend/src/orchestrator/db_models.py",
+            "backend/src/orchestrator/budget_manager.py",
+            "backend/src/orchestrator/lineage_tracker.py",
+            "backend/src/benchmarks/leakage_guard.py",
+            "backend/src/benchmarks/control_evaluator.py",
+            "backend/src/benchmarks/benchmark_runner.py",
+            "backend/src/benchmarks/router.py",
+            "backend/src/orchestrator/agent_protocol.py",
+            "backend/src/orchestrator/router.py",
+            "tests/test_benchmarks_and_orchestrator.py",
+            "tests/test_qa_agent_budget_and_controls.py",
+            "backend/src/catalog/catalog_models.py",
+            "backend/src/catalog/catalog_service.py",
+            "backend/src/catalog/router.py",
+            "frontend/src/api/client.ts",
+            "frontend/src/components/ModelExplorer/ArchitectureTree.tsx",
+            "frontend/src/components/ModelExplorer/TensorInspector.tsx",
+            "frontend/src/components/CausalIntervention/ActivationViewer.tsx",
+            "frontend/src/components/WeightTransforms/PatchComposer.tsx",
+            "frontend/src/components/AgentOrchestrator/AgentLiveStream.tsx",
+            "frontend/src/components/AgentOrchestrator/LineageGraph.tsx",
+            "frontend/src/components/Benchmarks/EvaluationMatrix.tsx",
+            "frontend/src/components/Catalog/CatalogBrowser.tsx",
+            "frontend/src/App.tsx",
+            "tests/test_catalog.py"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 82546,
+          "warnings": []
+        }
+      },
+      {
+        "key": "0:pwf_4",
+        "taskType": "INTEGRATE_PROJECT_CODE",
+        "name": "Integrate Codebase",
+        "sprint": null,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:38:05.477Z"
+      },
+      {
+        "key": "0:review_a372293925f443c6/root",
+        "taskType": "FINALIZER_REVIEW_BATCH",
+        "name": "Review Complete codebase review: Complete codebase review",
+        "sprint": null,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:38:45.272Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 31351,
+          "usage": {
+            "promptTokenCount": 89298,
+            "candidatesTokenCount": 255,
+            "totalTokenCount": 93805,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 89298
+              }
+            ],
+            "thoughtsTokenCount": 4252,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "0:review_a372293925f443c6",
+        "taskType": "FINALIZER_REVIEW_BATCH",
+        "name": "Review Complete codebase review",
+        "sprint": null,
+        "state": "running",
+        "updatedAt": "2026-11-04T00:38:48.065Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Complete codebase review",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 46,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py",
+            "backend/src/transforms/manifest_validator.py",
+            "backend/src/transforms/rollback_manager.py",
+            "backend/src/transforms/transform_engine.py",
+            "backend/src/transforms/router.py",
+            "tests/test_transforms.py",
+            "backend/src/orchestrator/db_models.py",
+            "backend/src/orchestrator/budget_manager.py",
+            "backend/src/orchestrator/lineage_tracker.py",
+            "backend/src/benchmarks/leakage_guard.py",
+            "backend/src/benchmarks/control_evaluator.py",
+            "backend/src/benchmarks/benchmark_runner.py",
+            "backend/src/benchmarks/router.py",
+            "backend/src/orchestrator/agent_protocol.py",
+            "backend/src/orchestrator/router.py",
+            "tests/test_benchmarks_and_orchestrator.py",
+            "tests/test_qa_agent_budget_and_controls.py",
+            "backend/src/catalog/catalog_models.py",
+            "backend/src/catalog/catalog_service.py",
+            "backend/src/catalog/router.py",
+            "frontend/src/api/client.ts",
+            "frontend/src/components/ModelExplorer/ArchitectureTree.tsx",
+            "frontend/src/components/ModelExplorer/TensorInspector.tsx",
+            "frontend/src/components/CausalIntervention/ActivationViewer.tsx",
+            "frontend/src/components/WeightTransforms/PatchComposer.tsx",
+            "frontend/src/components/AgentOrchestrator/AgentLiveStream.tsx",
+            "frontend/src/components/AgentOrchestrator/LineageGraph.tsx",
+            "frontend/src/components/Benchmarks/EvaluationMatrix.tsx",
+            "frontend/src/components/Catalog/CatalogBrowser.tsx",
+            "frontend/src/App.tsx",
+            "tests/test_catalog.py",
+            "package.json"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 82738,
+          "warnings": []
+        }
+      },
+      {
+        "key": "0:fix_c786eb66f284c422/root",
+        "taskType": "FINALIZER_APPLY_FIXES",
+        "name": "Repair Targeted finalizer repairs: Targeted finalizer repairs",
+        "sprint": null,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:39:03.509Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 11426,
+          "usage": {
+            "promptTokenCount": 88867,
+            "candidatesTokenCount": 387,
+            "totalTokenCount": 90085,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 88867
+              }
+            ],
+            "thoughtsTokenCount": 831,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "0:fix_c786eb66f284c422",
+        "taskType": "FINALIZER_APPLY_FIXES",
+        "name": "Repair Targeted finalizer repairs",
+        "sprint": null,
+        "state": "running",
+        "updatedAt": "2026-11-04T00:39:05.513Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Targeted finalizer repairs",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 46,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py",
+            "backend/src/transforms/manifest_validator.py",
+            "backend/src/transforms/rollback_manager.py",
+            "backend/src/transforms/transform_engine.py",
+            "backend/src/transforms/router.py",
+            "tests/test_transforms.py",
+            "backend/src/orchestrator/db_models.py",
+            "backend/src/orchestrator/budget_manager.py",
+            "backend/src/orchestrator/lineage_tracker.py",
+            "backend/src/benchmarks/leakage_guard.py",
+            "backend/src/benchmarks/control_evaluator.py",
+            "backend/src/benchmarks/benchmark_runner.py",
+            "backend/src/benchmarks/router.py",
+            "backend/src/orchestrator/agent_protocol.py",
+            "backend/src/orchestrator/router.py",
+            "tests/test_benchmarks_and_orchestrator.py",
+            "tests/test_qa_agent_budget_and_controls.py",
+            "backend/src/catalog/catalog_models.py",
+            "backend/src/catalog/catalog_service.py",
+            "backend/src/catalog/router.py",
+            "frontend/src/api/client.ts",
+            "frontend/src/components/ModelExplorer/ArchitectureTree.tsx",
+            "frontend/src/components/ModelExplorer/TensorInspector.tsx",
+            "frontend/src/components/CausalIntervention/ActivationViewer.tsx",
+            "frontend/src/components/WeightTransforms/PatchComposer.tsx",
+            "frontend/src/components/AgentOrchestrator/AgentLiveStream.tsx",
+            "frontend/src/components/AgentOrchestrator/LineageGraph.tsx",
+            "frontend/src/components/Benchmarks/EvaluationMatrix.tsx",
+            "frontend/src/components/Catalog/CatalogBrowser.tsx",
+            "frontend/src/App.tsx",
+            "tests/test_catalog.py",
+            "package.json"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 82738,
+          "warnings": []
+        }
+      },
+      {
+        "key": "0:integrity_a372293925f443c6/root",
+        "taskType": "FINALIZER_VERIFY_INTEGRITY",
+        "name": "Verify Complete system: Complete system",
+        "sprint": null,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:39:34.014Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 23726,
+          "usage": {
+            "promptTokenCount": 89628,
+            "candidatesTokenCount": 166,
+            "totalTokenCount": 92779,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 89628
+              }
+            ],
+            "thoughtsTokenCount": 2985,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "0:integrity_a372293925f443c6",
+        "taskType": "FINALIZER_VERIFY_INTEGRITY",
+        "name": "Verify Complete system",
+        "sprint": null,
+        "state": "running",
+        "updatedAt": "2026-11-04T00:39:36.997Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Complete system",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 46,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py",
+            "backend/src/transforms/manifest_validator.py",
+            "backend/src/transforms/rollback_manager.py",
+            "backend/src/transforms/transform_engine.py",
+            "backend/src/transforms/router.py",
+            "tests/test_transforms.py",
+            "backend/src/orchestrator/db_models.py",
+            "backend/src/orchestrator/budget_manager.py",
+            "backend/src/orchestrator/lineage_tracker.py",
+            "backend/src/benchmarks/leakage_guard.py",
+            "backend/src/benchmarks/control_evaluator.py",
+            "backend/src/benchmarks/benchmark_runner.py",
+            "backend/src/benchmarks/router.py",
+            "backend/src/orchestrator/agent_protocol.py",
+            "backend/src/orchestrator/router.py",
+            "tests/test_benchmarks_and_orchestrator.py",
+            "tests/test_qa_agent_budget_and_controls.py",
+            "backend/src/catalog/catalog_models.py",
+            "backend/src/catalog/catalog_service.py",
+            "backend/src/catalog/router.py",
+            "frontend/src/api/client.ts",
+            "frontend/src/components/ModelExplorer/ArchitectureTree.tsx",
+            "frontend/src/components/ModelExplorer/TensorInspector.tsx",
+            "frontend/src/components/CausalIntervention/ActivationViewer.tsx",
+            "frontend/src/components/WeightTransforms/PatchComposer.tsx",
+            "frontend/src/components/AgentOrchestrator/AgentLiveStream.tsx",
+            "frontend/src/components/AgentOrchestrator/LineageGraph.tsx",
+            "frontend/src/components/Benchmarks/EvaluationMatrix.tsx",
+            "frontend/src/components/Catalog/CatalogBrowser.tsx",
+            "frontend/src/App.tsx",
+            "tests/test_catalog.py",
+            "package.json"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 82862,
+          "warnings": []
+        }
+      },
+      {
+        "key": "0:pwf_4_25",
+        "taskType": "FINALIZE_AND_VALIDATE_CODEBASE",
+        "name": "Finalize & Validate Codebase",
+        "sprint": null,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:39:42.783Z"
+      },
+      {
+        "key": "0:pwf_5/root",
+        "taskType": "GENERATE_DOCUMENTATION",
+        "name": "Generate Final Documentation: Generate Final Documentation",
+        "sprint": null,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:40:23.468Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 34278,
+          "usage": {
+            "promptTokenCount": 87803,
+            "candidatesTokenCount": 3538,
+            "totalTokenCount": 91840,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 87803
+              }
+            ],
+            "thoughtsTokenCount": 499,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "0:pwf_5",
+        "taskType": "GENERATE_DOCUMENTATION",
+        "name": "Generate Final Documentation",
+        "sprint": null,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:40:28.790Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Generate Final Documentation",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 46,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py",
+            "backend/src/transforms/manifest_validator.py",
+            "backend/src/transforms/rollback_manager.py",
+            "backend/src/transforms/transform_engine.py",
+            "backend/src/transforms/router.py",
+            "tests/test_transforms.py",
+            "backend/src/orchestrator/db_models.py",
+            "backend/src/orchestrator/budget_manager.py",
+            "backend/src/orchestrator/lineage_tracker.py",
+            "backend/src/benchmarks/leakage_guard.py",
+            "backend/src/benchmarks/control_evaluator.py",
+            "backend/src/benchmarks/benchmark_runner.py",
+            "backend/src/benchmarks/router.py",
+            "backend/src/orchestrator/agent_protocol.py",
+            "backend/src/orchestrator/router.py",
+            "tests/test_benchmarks_and_orchestrator.py",
+            "tests/test_qa_agent_budget_and_controls.py",
+            "backend/src/catalog/catalog_models.py",
+            "backend/src/catalog/catalog_service.py",
+            "backend/src/catalog/router.py",
+            "frontend/src/api/client.ts",
+            "frontend/src/components/ModelExplorer/ArchitectureTree.tsx",
+            "frontend/src/components/ModelExplorer/TensorInspector.tsx",
+            "frontend/src/components/CausalIntervention/ActivationViewer.tsx",
+            "frontend/src/components/WeightTransforms/PatchComposer.tsx",
+            "frontend/src/components/AgentOrchestrator/AgentLiveStream.tsx",
+            "frontend/src/components/AgentOrchestrator/LineageGraph.tsx",
+            "frontend/src/components/Benchmarks/EvaluationMatrix.tsx",
+            "frontend/src/components/Catalog/CatalogBrowser.tsx",
+            "frontend/src/App.tsx",
+            "tests/test_catalog.py",
+            "package.json"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 82862,
+          "warnings": []
+        }
+      },
+      {
+        "key": "0:pwf_6/root",
+        "taskType": "GENERATE_ARCHITECTURE_DOCUMENTATION",
+        "name": "Generate Architecture Documentation: Generate Architecture Documentation",
+        "sprint": null,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:41:13.000Z",
+        "modelId": "gemini-3.8-flash",
+        "attempt": 1,
+        "telemetry": {
+          "modelId": "gemini-3.8-flash",
+          "attempt": 1,
+          "durationMs": 35311,
+          "usage": {
+            "promptTokenCount": 85041,
+            "candidatesTokenCount": 3155,
+            "totalTokenCount": 90076,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 85041
+              }
+            ],
+            "thoughtsTokenCount": 1880,
+            "serviceTier": "standard"
+          },
+          "finishReason": "STOP"
+        }
+      },
+      {
+        "key": "0:pwf_6",
+        "taskType": "GENERATE_ARCHITECTURE_DOCUMENTATION",
+        "name": "Generate Architecture Documentation",
+        "sprint": null,
+        "state": "completed",
+        "updatedAt": "2026-11-04T00:41:21.570Z",
+        "adaptive": {
+          "unit": "root",
+          "label": "Generate Architecture Documentation",
+          "completed": 1,
+          "divisions": 0,
+          "state": "checkpoint"
+        },
+        "context": {
+          "mode": "full",
+          "contractRevision": "80956d8d78e190b5",
+          "totalFiles": 46,
+          "includedFiles": [
+            "backend/src/hardware/schemas.py",
+            "backend/src/hardware/memory_guard.py",
+            "backend/src/hardware/tensor_loader.py",
+            "backend/src/hardware/format_converter.py",
+            "backend/src/inspection/model_loader.py",
+            "backend/src/inspection/summary_generator.py",
+            "backend/src/inspection/tensor_analyzer.py",
+            "backend/src/inspection/router.py",
+            "backend/src/main.py",
+            "tests/test_inspection_and_hardware.py",
+            "backend/src/activations/hook_manager.py",
+            "backend/src/activations/tracer.py",
+            "backend/src/activations/causal_patcher.py",
+            "backend/src/activations/router.py",
+            "tests/test_activations.py",
+            "backend/src/transforms/manifest_validator.py",
+            "backend/src/transforms/rollback_manager.py",
+            "backend/src/transforms/transform_engine.py",
+            "backend/src/transforms/router.py",
+            "tests/test_transforms.py",
+            "backend/src/orchestrator/db_models.py",
+            "backend/src/orchestrator/budget_manager.py",
+            "backend/src/orchestrator/lineage_tracker.py",
+            "backend/src/benchmarks/leakage_guard.py",
+            "backend/src/benchmarks/control_evaluator.py",
+            "backend/src/benchmarks/benchmark_runner.py",
+            "backend/src/benchmarks/router.py",
+            "backend/src/orchestrator/agent_protocol.py",
+            "backend/src/orchestrator/router.py",
+            "tests/test_benchmarks_and_orchestrator.py",
+            "tests/test_qa_agent_budget_and_controls.py",
+            "backend/src/catalog/catalog_models.py",
+            "backend/src/catalog/catalog_service.py",
+            "backend/src/catalog/router.py",
+            "frontend/src/api/client.ts",
+            "frontend/src/components/ModelExplorer/ArchitectureTree.tsx",
+            "frontend/src/components/ModelExplorer/TensorInspector.tsx",
+            "frontend/src/components/CausalIntervention/ActivationViewer.tsx",
+            "frontend/src/components/WeightTransforms/PatchComposer.tsx",
+            "frontend/src/components/AgentOrchestrator/AgentLiveStream.tsx",
+            "frontend/src/components/AgentOrchestrator/LineageGraph.tsx",
+            "frontend/src/components/Benchmarks/EvaluationMatrix.tsx",
+            "frontend/src/components/Catalog/CatalogBrowser.tsx",
+            "frontend/src/App.tsx",
+            "tests/test_catalog.py",
+            "package.json"
+          ],
+          "omittedFiles": [],
+          "retrievedChunks": 0,
+          "estimatedTokens": 82862,
+          "warnings": []
+        }
+      }
+    ],
+    "completed": 53,
+    "updatedAt": "2026-11-04T00:41:21.570Z"
+  }
+}

@@ -1,0 +1,367 @@
+{
+  "codebase_overview": "WeightForge is an experimentally rigorous, local-first weight-space programming platform architected as an asynchronous modular FastAPI server coupled with a reactive TypeScript React 19 workbench. Built for constrained hardware environments such as 8GB VRAM and 16GB host RAM, the platform allows researchers and autonomous agents to explore, trace, intervene, and edit neural network parameter tensors directly in memory. The system enforces strict bitwise immutability guarantees using SHA-256 cryptographic checkpoints, automated rollbacks, and anti-contamination benchmarking gates featuring comparative controls (unmodified baseline, random perturbations, magnitude-matched noise, and no-op baselines). The architecture is partitioned into eight primary subsystems: Hardware Resource & Format Adapter, Universal Model Inspection Engine, Activation Hook & Causal Intervention Subsystem, Declarative Weight Transformation Engine, Scientific Benchmark Harness, Autonomous Agent Protocol & DAG Orchestrator, Transformation Catalog Service, and the Sandboxed Research Workbench UI.",
+  "component_breakdown": [
+    {
+      "component_name": "Hardware Resource & Format Adapter",
+      "description": "Manages device offloading between host RAM and CUDA/MPS/CPU devices, enforces VRAM and RAM thresholds, provides lazy memory-mapped tensor slice loading for Safetensors and PyTorch checkpoints, and handles format conversions to GGUF and Ollama formats with precision parity checks.",
+      "files": [
+        {
+          "path": "backend/src/hardware/memory_guard.py",
+          "content_summary": "Monitors VRAM/RAM consumption, evicts inactive layer tensors under memory pressure, and handles fallback to CPU."
+        },
+        {
+          "path": "backend/src/hardware/tensor_loader.py",
+          "content_summary": "Zero-copy Safetensors and PyTorch weight loader utilizing mmap, directory validation, active tensor override caches, and SHA-256 tensor digest calculation."
+        },
+        {
+          "path": "backend/src/hardware/format_converter.py",
+          "content_summary": "Exports candidate models to GGUF or Ollama runtimes while validating numerical difference against tolerance bounds."
+        },
+        {
+          "path": "backend/src/hardware/schemas.py",
+          "content_summary": "Pydantic v2 domain schemas defining telemetry structures, export requests, layer manifests, and spectral summaries."
+        }
+      ],
+      "interfaces": [
+        {
+          "type": "API Endpoint",
+          "definition": "GET /api/v1/system/resources -> SystemResourceResponse"
+        },
+        {
+          "type": "API Endpoint",
+          "definition": "POST /api/v1/models/export -> ExportResult"
+        },
+        {
+          "type": "Python Async Interface",
+          "definition": "allocate_tensor_slice(layer_name: str, device: str) -> torch.Tensor"
+        },
+        {
+          "type": "Python Async Interface",
+          "definition": "export_checkpoint(model_id: str, format_spec: ExportSpec) -> ExportResult"
+        }
+      ]
+    },
+    {
+      "component_name": "Universal Model Inspection Engine",
+      "description": "Performs zero-copy or mmap parameter enumeration to discover model architecture without full memory allocation. Computes tensor sparsity, L1/L2 norms, outlier frequencies, and truncated singular value decomposition (SVD) profiles bounded for LLM context windows.",
+      "files": [
+        {
+          "path": "backend/src/inspection/model_loader.py",
+          "content_summary": "UniversalModelInspector orchestrating checkpoint scanning, parameter enumeration, and manifest synthesis."
+        },
+        {
+          "path": "backend/src/inspection/tensor_analyzer.py",
+          "content_summary": "Computes structural metrics including Frobenius norms, sparsity ratios, and SVD eigenspectra for specified layers."
+        },
+        {
+          "path": "backend/src/inspection/summary_generator.py",
+          "content_summary": "Token-bounded formatter transforming spectral statistics into concise representations for reasoning agents."
+        },
+        {
+          "path": "backend/src/inspection/router.py",
+          "content_summary": "FastAPI routes for model discovery (/models/inspect) and tensor parameter spectral inspection (/models/inspect/tensor)."
+        }
+      ],
+      "interfaces": [
+        {
+          "type": "API Endpoint",
+          "definition": "POST /api/v1/models/inspect -> ModelArchitectureManifest"
+        },
+        {
+          "type": "API Endpoint",
+          "definition": "POST /api/v1/models/inspect/tensor -> TensorSpectralSummary"
+        },
+        {
+          "type": "Python Async Interface",
+          "definition": "inspect_architecture(checkpoint_path: str, model_id: Optional[str]) -> ModelArchitectureManifest"
+        },
+        {
+          "type": "Python Async Interface",
+          "definition": "analyze_tensor(model_id: str, tensor_name: str, max_svd: int) -> TensorSpectralSummary"
+        }
+      ]
+    },
+    {
+      "component_name": "Activation Hook & Causal Intervention Subsystem",
+      "description": "Provides non-invasive PyTorch forward hook lifecycle management for recording residual stream states, executing causal activation patching, applying directional steering, and measuring behavioral variance across counterfactual prompts.",
+      "files": [
+        {
+          "path": "backend/src/activations/hook_manager.py",
+          "content_summary": "Lifecycle container and hook manager registering forward pre/post hooks and managing safe eviction."
+        },
+        {
+          "path": "backend/src/activations/tracer.py",
+          "content_summary": "Executes forward passes with attached hooks, extracts activation statistics, and contains reference model stubs."
+        },
+        {
+          "path": "backend/src/activations/causal_patcher.py",
+          "content_summary": "Executes activation patching, zero-out ablations, and steering interventions, evaluating Kullback-Leibler divergence."
+        },
+        {
+          "path": "backend/src/activations/router.py",
+          "content_summary": "FastAPI routes exposing activation tracing (/activations/trace) and causal interventions (/activations/intervene)."
+        }
+      ],
+      "interfaces": [
+        {
+          "type": "API Endpoint",
+          "definition": "POST /api/v1/activations/trace -> TraceResult"
+        },
+        {
+          "type": "API Endpoint",
+          "definition": "POST /api/v1/activations/intervene -> CausalEffectReport"
+        },
+        {
+          "type": "Python Async Interface",
+          "definition": "trace_residual_stream(model_id: str, prompt: str, layers: list[str]) -> TraceResult"
+        },
+        {
+          "type": "Python Async Interface",
+          "definition": "patch_and_evaluate(spec: CausalInterventionSpec) -> CausalEffectReport"
+        }
+      ]
+    },
+    {
+      "component_name": "Declarative Weight Transformation Engine",
+      "description": "Performs direct in-memory parameter tensor interventions including sparse coordinate edits, low-rank factor updates (U @ V), and scalar scalings. Enforces L2 perturbation budgets, validates transform taxonomy, and guarantees bit-for-bit SHA-256 rollback to baseline.",
+      "files": [
+        {
+          "path": "backend/src/transforms/transform_engine.py",
+          "content_summary": "Applies mathematical deltas to tensor parameters, validates rank/shape dimensions, and tracks SHA-256 digests."
+        },
+        {
+          "path": "backend/src/transforms/rollback_manager.py",
+          "content_summary": "Maintains pre-patch tensor backups, asynchronous layer mutex locks, and executes verified SHA-256 restorations."
+        },
+        {
+          "path": "backend/src/transforms/manifest_validator.py",
+          "content_summary": "Pydantic schema definitions, budget validation, and automated taxonomy categorization (Direct WSP, Hybrid WSP, Conventional)."
+        },
+        {
+          "path": "backend/src/transforms/router.py",
+          "content_summary": "FastAPI routes handling patch application (/transforms/apply) and bitwise rollback (/transforms/rollback)."
+        }
+      ],
+      "interfaces": [
+        {
+          "type": "API Endpoint",
+          "definition": "POST /api/v1/transforms/apply -> PatchApplicationResult"
+        },
+        {
+          "type": "API Endpoint",
+          "definition": "POST /api/v1/transforms/rollback -> VerificationReport"
+        },
+        {
+          "type": "Python Async Interface",
+          "definition": "apply_patch(manifest: PatchManifest) -> PatchApplicationResult"
+        },
+        {
+          "type": "Python Async Interface",
+          "definition": "rollback_to_baseline(model_id: str, patch_id: str) -> VerificationReport"
+        }
+      ]
+    },
+    {
+      "component_name": "Scientific Benchmark & Control Harness",
+      "description": "Executes rigorous diagnostic evaluations of candidate modifications while guarding against test leakage. Compares results against four mandatory baseline controls (unmodified baseline, Gaussian noise, magnitude-matched noise, and no-op controls) and tracks dataset exposure counts.",
+      "files": [
+        {
+          "path": "backend/src/benchmarks/benchmark_runner.py",
+          "content_summary": "Coordinates model evaluation against synthetic or diagnostic tasks, computes delta gains, and flags regressions."
+        },
+        {
+          "path": "backend/src/benchmarks/leakage_guard.py",
+          "content_summary": "Recursively purges ground-truth labels from agent payloads and maintains persistent exposure counts in SQLite."
+        },
+        {
+          "path": "backend/src/benchmarks/control_evaluator.py",
+          "content_summary": "Synthesizes Gaussian perturbations and magnitude-matched noise matching candidate delta L2 norms."
+        },
+        {
+          "path": "backend/src/benchmarks/router.py",
+          "content_summary": "FastAPI route exposing benchmark execution (/benchmarks/run) with automatic payload sanitization."
+        }
+      ],
+      "interfaces": [
+        {
+          "type": "API Endpoint",
+          "definition": "POST /api/v1/benchmarks/run -> BenchmarkEvaluationResult"
+        },
+        {
+          "type": "Python Async Interface",
+          "definition": "evaluate_candidate(req: BenchmarkRunRequest) -> BenchmarkEvaluationResult"
+        },
+        {
+          "type": "Python Interface",
+          "definition": "sanitize_agent_payload(data: Any) -> Any"
+        }
+      ]
+    },
+    {
+      "component_name": "Autonomous Agent Protocol & Experiment DAG Orchestrator",
+      "description": "Hosts the structured tool-calling interface for reasoning agents, manages token and invocation budgets per session, enforces sandboxed execution limits, and logs DAG experiment provenance into an asynchronous SQLite database.",
+      "files": [
+        {
+          "path": "backend/src/orchestrator/agent_protocol.py",
+          "content_summary": "Translates structured agent tool calls into subsystem executions, deducts compute/token budgets, and writes lineage records."
+        },
+        {
+          "path": "backend/src/orchestrator/budget_manager.py",
+          "content_summary": "Calculates payload token costs and rejects tool execution when session limits are exceeded."
+        },
+        {
+          "path": "backend/src/orchestrator/lineage_tracker.py",
+          "content_summary": "Asynchronous SQLite persistence layer for session initialization, DAG step logging, and history retrieval."
+        },
+        {
+          "path": "backend/src/orchestrator/db_models.py",
+          "content_summary": "SQLAlchemy 2.0 async ORM declarations for agent sessions, lineage steps, and benchmark exposure records."
+        },
+        {
+          "path": "backend/src/orchestrator/router.py",
+          "content_summary": "FastAPI routes for agent session initialization (/agent/session), tool dispatch (/agent/tool_call), and lineage retrieval."
+        }
+      ],
+      "interfaces": [
+        {
+          "type": "API Endpoint",
+          "definition": "POST /api/v1/agent/session -> CreateSessionResponse"
+        },
+        {
+          "type": "API Endpoint",
+          "definition": "POST /api/v1/agent/tool_call -> ToolCallResponse"
+        },
+        {
+          "type": "API Endpoint",
+          "definition": "GET /api/v1/experiments/{session_id}/lineage -> ExperimentLineageResponse"
+        },
+        {
+          "type": "Python Async Interface",
+          "definition": "handle_tool_call(req: ToolCallRequest) -> ToolCallResponse"
+        }
+      ]
+    },
+    {
+      "component_name": "Transformation Catalog & Lineage Service",
+      "description": "Indexes regression-verified parameter transformations that pass all comparative controls. Persists mathematical definitions, affected tensors, reproduction seeds, and benchmark matrices into a searchable registry.",
+      "files": [
+        {
+          "path": "backend/src/catalog/catalog_service.py",
+          "content_summary": "Validates candidate benchmark lineage, rejects unverified or regressive patches, and stores catalog entries."
+        },
+        {
+          "path": "backend/src/catalog/catalog_models.py",
+          "content_summary": "SQLAlchemy ORM model and Pydantic schemas for registered catalog entries, search queries, and responses."
+        },
+        {
+          "path": "backend/src/catalog/router.py",
+          "content_summary": "FastAPI routes for searching catalog entries (/catalog/entries), registering verified patches (/catalog/register), and fetching details."
+        }
+      ],
+      "interfaces": [
+        {
+          "type": "API Endpoint",
+          "definition": "GET /api/v1/catalog/entries -> CatalogEntriesResponse"
+        },
+        {
+          "type": "API Endpoint",
+          "definition": "POST /api/v1/catalog/register -> CatalogRegistrationResponse"
+        },
+        {
+          "type": "API Endpoint",
+          "definition": "GET /api/v1/catalog/entries/{catalog_id} -> CatalogRecord"
+        },
+        {
+          "type": "Python Async Interface",
+          "definition": "register_patch(candidate: CatalogRegistrationRequest) -> CatalogRecord"
+        }
+      ]
+    },
+    {
+      "component_name": "Sandboxed Research Workbench UI",
+      "description": "A reactive researcher dashboard developed in React 19 and Tailwind CSS. Provides model architecture tree navigation, tensor spectral inspections, live causal intervention controls, interactive weight patch composition, agent tool streaming, DAG lineage graphs, and a catalog browser.",
+      "files": [
+        {
+          "path": "frontend/src/App.tsx",
+          "content_summary": "Main workbench container managing global state, telemetry polling, view tabs, and active session context."
+        },
+        {
+          "path": "frontend/src/api/client.ts",
+          "content_summary": "Type-safe HTTP API client abstracting backend REST endpoints with authentication and error handling."
+        },
+        {
+          "path": "frontend/src/components/ModelExplorer/ArchitectureTree.tsx",
+          "content_summary": "Interactive tree view for filtering, searching, and inspecting model parameter layers and shapes."
+        },
+        {
+          "path": "frontend/src/components/ModelExplorer/TensorInspector.tsx",
+          "content_summary": "Displays tensor distributions, SVD singular value charts, and token-bounded LLM representations."
+        },
+        {
+          "path": "frontend/src/components/CausalIntervention/ActivationViewer.tsx",
+          "content_summary": "Interface for running causal activation patching, zero ablations, steering scale adjustments, and observing logit shifts."
+        },
+        {
+          "path": "frontend/src/components/WeightTransforms/PatchComposer.tsx",
+          "content_summary": "Interactive form to author sparse, low-rank, or scalar weight edits and trigger SHA-256 verified rollbacks."
+        },
+        {
+          "path": "frontend/src/components/AgentOrchestrator/AgentLiveStream.tsx",
+          "content_summary": "Autonomous agent research console with real-time tool execution transcripts and budget meters."
+        },
+        {
+          "path": "frontend/src/components/AgentOrchestrator/LineageGraph.tsx",
+          "content_summary": "Visual DAG timeline showing sequential hypothesis stages and direct catalog registration buttons."
+        },
+        {
+          "path": "frontend/src/components/Benchmarks/EvaluationMatrix.tsx",
+          "content_summary": "Matrix display contrasting candidate scores against unmodified, random, and magnitude-matched controls."
+        },
+        {
+          "path": "frontend/src/components/Catalog/CatalogBrowser.tsx",
+          "content_summary": "Searchable catalog of verified weight patches with modal inspection of mathematical definitions and regression matrices."
+        }
+      ],
+      "interfaces": [
+        {
+          "type": "Frontend API Client",
+          "definition": "apiClient: Object exposing all backend endpoints with typed Promise responses"
+        },
+        {
+          "type": "React Component",
+          "definition": "App: React.FC with modular subviews for Explorer, Activations, Transforms, Agent, Benchmarks, and Catalog"
+        }
+      ]
+    }
+  ],
+  "todo_list": [
+    {
+      "item": "Implement Role-Based Access Control (RBAC) and OAuth2/JWT user management to replace static bearer token authentication",
+      "priority": "high"
+    },
+    {
+      "item": "Add quantization-aware weight patching support for in-place modifications on 4-bit and 8-bit quantized models (AWQ, GPTQ, GGUF)",
+      "priority": "high"
+    },
+    {
+      "item": "Incorporate WebSocket streaming endpoints for real-time agent tool execution output and activation residual stream capture",
+      "priority": "medium"
+    },
+    {
+      "item": "Integrate multi-GPU distributed tensor sharding and layer pipelining for models exceeding 10B parameters",
+      "priority": "medium"
+    },
+    {
+      "item": "Integrate external diagnostic benchmark suites directly from HuggingFace Hub and custom JSONL dataset loaders",
+      "priority": "medium"
+    },
+    {
+      "item": "Develop automated coordinate search heuristics to assist agents in discovering causal sparse edit locations",
+      "priority": "low"
+    },
+    {
+      "item": "Implement automated VRAM defragmentation routines during batch causal ablation sweeps",
+      "priority": "low"
+    }
+  ]
+}
