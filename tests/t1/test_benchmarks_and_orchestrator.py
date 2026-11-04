@@ -5,18 +5,12 @@ from fastapi.testclient import TestClient
 from backend.src.main import app
 from backend.src.hardware.tensor_loader import get_tensor_loader
 from backend.src.orchestrator.budget_manager import BudgetExceededError, get_budget_manager
-from backend.src.orchestrator.db_models import init_db
 from backend.src.benchmarks.leakage_guard import get_leakage_guard
 from backend.src.benchmarks.control_evaluator import get_control_evaluator
 from backend.src.orchestrator.lineage_tracker import get_lineage_tracker
 
 client = TestClient(app)
 AUTH_HEADERS = {"Authorization": "Bearer valid-secret-key"}
-
-
-@pytest.fixture(autouse=True)
-async def setup_db():
-    await init_db()
 
 
 @pytest.fixture
@@ -156,9 +150,22 @@ def test_agent_budget_exhaustion(registered_model):
 
 def test_benchmark_endpoint_controls_and_leakage(registered_model):
     model_id = registered_model
+    patch = client.post(
+        "/api/v1/transforms/apply",
+        json={
+            "model_id": model_id,
+            "target_layer": "layer1.weight",
+            "transform_type": "DIRECT_WSP",
+            "operation": "sparse_edit",
+            "indices": [[0, 0]],
+            "values": [0.1],
+        },
+        headers=AUTH_HEADERS,
+    )
+    assert patch.status_code == 200, patch.text
     bench_req = {
         "model_id": model_id,
-        "patch_id": "patch-nonexistent-defaults-to-base",
+        "patch_id": patch.json()["patch_id"],
         "benchmark_suite": "causal-diagnostic",
         "split": "val",
     }

@@ -1,4 +1,5 @@
 from typing import List
+from backend.src.core.singletons import singleton
 
 
 class CompactSummaryGenerator:
@@ -29,8 +30,6 @@ class CompactSummaryGenerator:
         return summary
 
 
+@singleton
 def get_summary_generator() -> CompactSummaryGenerator:
-    global _default_generator
-    if "_default_generator" not in globals():
-        _default_generator = CompactSummaryGenerator()
-    return _default_generator
+    return CompactSummaryGenerator()

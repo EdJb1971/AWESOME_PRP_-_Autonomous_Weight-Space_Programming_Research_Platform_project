@@ -12,6 +12,7 @@ from backend.src.transforms.manifest_validator import (
     compute_delta_l2_norm,
 )
 from backend.src.transforms.rollback_manager import get_rollback_manager
+from backend.src.core.singletons import singleton
 
 logger = logging.getLogger(__name__)
 
@@ -125,11 +126,6 @@ class WeightTransformEngine:
             )
 
 
-_default_engine: Optional[WeightTransformEngine] = None
-
-
+@singleton
 def get_weight_transform_engine() -> WeightTransformEngine:
-    global _default_engine
-    if _default_engine is None:
-        _default_engine = WeightTransformEngine()
-    return _default_engine
+    return WeightTransformEngine()

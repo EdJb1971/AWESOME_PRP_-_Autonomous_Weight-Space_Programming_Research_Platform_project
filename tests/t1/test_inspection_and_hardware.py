@@ -28,7 +28,7 @@ def dummy_safetensors_file(tmp_path):
 
 def test_auth_enforcement_missing_header():
     response = client.get("/api/v1/system/resources")
-    assert response.status_code in (401, 403)
+    assert response.status_code == 401
 
 
 def test_auth_enforcement_invalid_header():
@@ -42,7 +42,7 @@ def test_path_traversal_model_inspect_rejected():
         json={"checkpoint_path": "/etc/passwd"},
         headers=AUTH_HEADERS,
     )
-    assert response.status_code in (400, 404, 422)
+    assert response.status_code == 400
 
 
 def test_export_path_traversal_prevented():
@@ -51,7 +51,7 @@ def test_export_path_traversal_prevented():
         json={"model_id": "../../malicious", "target_format": "gguf"},
         headers=AUTH_HEADERS,
     )
-    assert response.status_code in (400, 422)
+    assert response.status_code == 422
 
 
 def test_system_resources_endpoint():
@@ -138,7 +138,7 @@ async def test_memory_guard_allocation_eviction():
 async def test_memory_guard_contract_adapter(dummy_safetensors_file):
     loader = TensorLoader()
     loader.register_model_checkpoint("test_mod", str(dummy_safetensors_file))
-    guard = HardwareMemoryGuard(preferred_device="cpu")
-    # Test contract interface signature allocate_tensor_slice(layer_name, device)
+    guard = HardwareMemoryGuard(preferred_device="cpu", tensor_loader=loader)
+    # Contract signature allocate_tensor_slice(layer_name, device), resolved via the injected loader
     allocated = await guard.allocate_tensor_slice("layer1.weight", "cpu")
     assert allocated.shape == torch.Size([16, 8])

@@ -1,6 +1,7 @@
 import json
 from typing import Any, Dict, Optional
 from backend.src.orchestrator.db_models import SessionRecord
+from backend.src.core.singletons import singleton
 
 
 class BudgetExceededError(Exception):
@@ -50,11 +51,6 @@ class BudgetManager:
         }
 
 
-_default_budget_manager: Optional[BudgetManager] = None
-
-
+@singleton
 def get_budget_manager() -> BudgetManager:
-    global _default_budget_manager
-    if _default_budget_manager is None:
-        _default_budget_manager = BudgetManager()
-    return _default_budget_manager
+    return BudgetManager()

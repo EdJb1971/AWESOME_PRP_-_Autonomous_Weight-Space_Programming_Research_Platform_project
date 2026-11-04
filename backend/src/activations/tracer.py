@@ -6,6 +6,7 @@ import torch.nn as nn
 from pydantic import BaseModel, Field
 from backend.src.activations.hook_manager import get_hook_manager
 from backend.src.hardware.memory_guard import get_memory_guard
+from backend.src.core.singletons import singleton
 
 
 class LayerActivationStats(BaseModel):
@@ -48,14 +49,9 @@ class ModelRegistry:
         return self._tokenizers.get(model_id)
 
 
-_default_model_registry: Optional[ModelRegistry] = None
-
-
+@singleton
 def get_model_registry() -> ModelRegistry:
-    global _default_model_registry
-    if _default_model_registry is None:
-        _default_model_registry = ModelRegistry()
-    return _default_model_registry
+    return ModelRegistry()
 
 
 def _get_model_device(model: nn.Module) -> torch.device:
@@ -172,11 +168,6 @@ class ResidualStreamTracer:
             self.hook_manager.remove_session_hooks(session_id)
 
 
-_default_tracer: Optional[ResidualStreamTracer] = None
-
-
+@singleton
 def get_residual_stream_tracer() -> ResidualStreamTracer:
-    global _default_tracer
-    if _default_tracer is None:
-        _default_tracer = ResidualStreamTracer()
-    return _default_tracer
+    return ResidualStreamTracer()

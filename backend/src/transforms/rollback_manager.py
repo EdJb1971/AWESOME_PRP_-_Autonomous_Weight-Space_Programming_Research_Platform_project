@@ -6,6 +6,7 @@ from typing import Dict, Optional, Tuple
 import torch
 from backend.src.hardware.tensor_loader import get_tensor_loader
 from backend.src.transforms.manifest_validator import VerificationReport
+from backend.src.core.singletons import singleton
 
 logger = logging.getLogger(__name__)
 
@@ -110,11 +111,6 @@ class RollbackManager:
             )
 
 
-_default_rollback_manager: Optional[RollbackManager] = None
-
-
+@singleton
 def get_rollback_manager() -> RollbackManager:
-    global _default_rollback_manager
-    if _default_rollback_manager is None:
-        _default_rollback_manager = RollbackManager()
-    return _default_rollback_manager
+    return RollbackManager()

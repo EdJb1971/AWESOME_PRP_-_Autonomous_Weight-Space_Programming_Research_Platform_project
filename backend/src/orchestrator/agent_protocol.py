@@ -19,6 +19,7 @@ from backend.src.orchestrator.lineage_tracker import get_lineage_tracker
 from backend.src.transforms.manifest_validator import PatchManifest
 from backend.src.transforms.rollback_manager import get_rollback_manager
 from backend.src.transforms.transform_engine import get_weight_transform_engine
+from backend.src.core.singletons import singleton
 
 
 class CreateSessionRequest(BaseModel):
@@ -200,11 +201,6 @@ class AgentProtocolOrchestrator:
             raise exc
 
 
-_default_protocol: Optional[AgentProtocolOrchestrator] = None
-
-
+@singleton
 def get_agent_protocol() -> AgentProtocolOrchestrator:
-    global _default_protocol
-    if _default_protocol is None:
-        _default_protocol = AgentProtocolOrchestrator()
-    return _default_protocol
+    return AgentProtocolOrchestrator()

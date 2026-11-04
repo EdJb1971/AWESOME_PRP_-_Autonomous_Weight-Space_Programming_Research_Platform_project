@@ -9,6 +9,7 @@ from backend.src.benchmarks.control_evaluator import (
 from backend.src.benchmarks.leakage_guard import get_leakage_guard
 from backend.src.hardware.tensor_loader import get_tensor_loader
 from backend.src.transforms.rollback_manager import get_rollback_manager
+from backend.src.core.singletons import singleton
 
 
 class BenchmarkRunRequest(BaseModel):
@@ -86,11 +87,6 @@ class BenchmarkRunner:
         )
 
 
-_default_runner: Optional[BenchmarkRunner] = None
-
-
+@singleton
 def get_benchmark_runner() -> BenchmarkRunner:
-    global _default_runner
-    if _default_runner is None:
-        _default_runner = BenchmarkRunner()
-    return _default_runner
+    return BenchmarkRunner()

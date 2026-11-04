@@ -14,10 +14,11 @@ from backend.src.catalog.catalog_models import (
 from backend.src.orchestrator.db_models import (
     LineageStepRecord,
     SessionRecord,
-    async_session_factory,
+    new_session,
     init_db,
 )
 from backend.src.transforms.rollback_manager import get_rollback_manager
+from backend.src.core.singletons import singleton
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +48,7 @@ class CatalogService(ICatalogRegistry):
         self, candidate: CatalogRegistrationRequest
     ) -> CatalogRecord:
         await self.ensure_db()
-        async with async_session_factory() as db:
+        async with new_session() as db:
             existing_query = select(CatalogEntryRecord).where(
                 CatalogEntryRecord.patch_id == candidate.patch_id
             )
@@ -188,7 +189,7 @@ class CatalogService(ICatalogRegistry):
         limit: int = 20,
     ) -> CatalogEntriesResponse:
         await self.ensure_db()
-        async with async_session_factory() as db:
+        async with new_session() as db:
             stmt = select(CatalogEntryRecord)
             filters = []
 
@@ -231,7 +232,7 @@ class CatalogService(ICatalogRegistry):
 
     async def get_entry_by_id(self, catalog_id: str) -> Optional[CatalogRecord]:
         await self.ensure_db()
-        async with async_session_factory() as db:
+        async with new_session() as db:
             stmt = select(CatalogEntryRecord).where(CatalogEntryRecord.catalog_id == catalog_id)
             res = await db.execute(stmt)
             r = res.scalar_one_or_none()
@@ -256,11 +257,6 @@ class CatalogService(ICatalogRegistry):
             )
 
 
-_default_catalog_service: Optional[CatalogService] = None
-
-
+@singleton
 def get_catalog_service() -> CatalogService:
-    global _default_catalog_service
-    if _default_catalog_service is None:
-        _default_catalog_service = CatalogService()
-    return _default_catalog_service
+    return CatalogService()

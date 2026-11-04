@@ -4,7 +4,9 @@ from typing import Dict, Optional, Union
 import psutil
 import torch
 from backend.src.config import get_settings
+from backend.src.core.singletons import singleton
 from backend.src.hardware.schemas import SystemResourceResponse
+from backend.src.hardware.tensor_loader import TensorLoader, get_tensor_loader
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +26,9 @@ class HardwareMemoryGuard(IHardwareMemoryGuard):
         max_vram_mb: float = 7680.0,
         max_ram_mb: float = 15360.0,
         preferred_device: Optional[str] = None,
+        tensor_loader: Optional[TensorLoader] = None,
     ):
+        self._tensor_loader = tensor_loader
         self.max_vram_mb = max_vram_mb
         self.max_ram_mb = max_ram_mb
         self._active_device = self._detect_device(preferred_device)
@@ -99,8 +103,7 @@ class HardwareMemoryGuard(IHardwareMemoryGuard):
             if layer_name in self._allocated_slices:
                 actual_tensor = self._allocated_slices[layer_name]
             else:
-                from backend.src.hardware.tensor_loader import get_tensor_loader
-                loader = get_tensor_loader()
+                loader = self._tensor_loader or get_tensor_loader()
                 found = False
                 for m_id, locs in loader._registered_models.items():
                     if layer_name in locs:
@@ -130,13 +133,11 @@ class HardwareMemoryGuard(IHardwareMemoryGuard):
         return moved_tensor
 
 
+@singleton
 def get_memory_guard() -> HardwareMemoryGuard:
-    global _default_guard
-    if "_default_guard" not in globals():
-        settings = get_settings()
-        _default_guard = HardwareMemoryGuard(
-            max_vram_mb=settings.max_vram_mb,
-            max_ram_mb=settings.max_ram_mb,
-            preferred_device=settings.device,
-        )
-    return _default_guard
+    settings = get_settings()
+    return HardwareMemoryGuard(
+        max_vram_mb=settings.max_vram_mb,
+        max_ram_mb=settings.max_ram_mb,
+        preferred_device=settings.device,
+    )

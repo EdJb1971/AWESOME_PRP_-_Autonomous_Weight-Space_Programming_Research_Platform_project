@@ -1,53 +1,23 @@
 import hashlib
 import json
 from pathlib import Path
-import tempfile
 from typing import Dict, List, Optional
 import torch
 from safetensors import safe_open
 from backend.src.config import get_settings
+from backend.src.core.paths import safe_path
 from backend.src.hardware.schemas import LayerInfo, ModelArchitectureManifest
+from backend.src.core.singletons import singleton
 
 
 def get_allowed_storage_roots() -> List[Path]:
     settings = get_settings()
-    # CWD and the temp dir stay allowed until Slice 0.2 moves tests onto configured roots.
-    roots = [
-        settings.models_dir.resolve(),
-        Path.cwd().resolve(),
-        Path(tempfile.gettempdir()).resolve(),
-    ]
-    roots.extend(Path(d).resolve() for d in settings.allowed_model_dirs)
-    return roots
+    return [settings.models_dir, *settings.allowed_model_dirs]
 
 
 def validate_checkpoint_path(checkpoint_path: str) -> Path:
-    if not checkpoint_path or not checkpoint_path.strip():
-        raise ValueError("checkpoint_path cannot be empty")
-
-    if "\x00" in checkpoint_path:
-        raise ValueError("Invalid checkpoint path format")
-
-    raw_path = Path(checkpoint_path)
-    resolved_path = (Path.cwd() / raw_path).resolve() if not raw_path.is_absolute() else raw_path.resolve()
-
-    allowed_roots = get_allowed_storage_roots()
-    is_allowed = False
-    for root in allowed_roots:
-        try:
-            resolved_path.relative_to(root)
-            is_allowed = True
-            break
-        except ValueError:
-            continue
-
-    if not is_allowed:
-        raise ValueError(f"Access denied: checkpoint path '{checkpoint_path}' is outside permitted workspace directories.")
-
-    if not resolved_path.exists():
-        raise FileNotFoundError(f"Checkpoint path not found: {resolved_path}")
-
-    return resolved_path
+    """Relative paths are resolved against the data dir's ``models/`` folder."""
+    return safe_path(checkpoint_path, get_allowed_storage_roots(), base=get_settings().models_dir)
 
 
 class TensorLoader:
@@ -75,7 +45,8 @@ class TensorLoader:
                         idx_data = json.load(f)
                     weight_map = idx_data.get("weight_map", {})
                     for t_name, shard_file in weight_map.items():
-                        shard_path = valid_path / shard_file
+                        # Shard names come from a file on disk: keep them inside the model directory.
+                        shard_path = safe_path(shard_file, [valid_path], base=valid_path, must_exist=False)
                         tensor_locations[t_name] = shard_path
 
         for fpath in file_list:
@@ -186,8 +157,6 @@ class TensorLoader:
         return hashlib.sha256(raw_bytes).hexdigest()
 
 
+@singleton
 def get_tensor_loader() -> TensorLoader:
-    global _default_loader
-    if "_default_loader" not in globals():
-        _default_loader = TensorLoader()
-    return _default_loader
+    return TensorLoader()

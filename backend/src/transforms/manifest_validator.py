@@ -70,16 +70,26 @@ class VerificationReport(BaseModel):
     restored_at: str = Field(..., description="ISO timestamp of rollback verification")
 
 
+DIRECT_WSP_MAX_FRACTION = 0.05
+
+
 def categorize_transformation(manifest: PatchManifest, target_tensor_shape: List[int]) -> TransformCategory:
-    """Validates or refines transform category based on operation footprint and parameters."""
+    """Server-side transform taxonomy.
+
+    - ``sparse_edit`` is DIRECT_WSP when it touches at most 5% of the tensor's elements,
+      with a minimum allowance of one element, so a single-coordinate edit is always
+      direct regardless of tensor size. Denser sparse edits are HYBRID_WSP. Only unique
+      coordinates count.
+    - ``low_rank_update`` is HYBRID_WSP; ``scalar_scale`` is CONVENTIONAL.
+    """
     total_elements = 1
     for dim in target_tensor_shape:
         total_elements *= dim
 
     if manifest.operation == TransformOperation.SPARSE_EDIT:
-        num_edited = len(manifest.indices) if manifest.indices else 0
-        sparsity_pct = (num_edited / total_elements) if total_elements > 0 else 1.0
-        if sparsity_pct < 0.05:
+        num_edited = len({tuple(idx) for idx in manifest.indices}) if manifest.indices else 0
+        allowance = max(1, int(total_elements * DIRECT_WSP_MAX_FRACTION))
+        if num_edited <= allowance:
             return TransformCategory.DIRECT_WSP
         return TransformCategory.HYBRID_WSP
     elif manifest.operation == TransformOperation.LOW_RANK_UPDATE:

@@ -13,6 +13,7 @@ from backend.src.activations.tracer import (
     SimpleTransformerStub,
 )
 from backend.src.hardware.memory_guard import get_memory_guard
+from backend.src.core.singletons import singleton
 
 
 class CausalInterventionSpec(BaseModel):
@@ -156,11 +157,6 @@ class CausalInterventionEngine:
             self.hook_manager.remove_session_hooks(intervention_id)
 
 
-_default_intervention_engine: Optional[CausalInterventionEngine] = None
-
-
+@singleton
 def get_causal_intervention_engine() -> CausalInterventionEngine:
-    global _default_intervention_engine
-    if _default_intervention_engine is None:
-        _default_intervention_engine = CausalInterventionEngine()
-    return _default_intervention_engine
+    return CausalInterventionEngine()

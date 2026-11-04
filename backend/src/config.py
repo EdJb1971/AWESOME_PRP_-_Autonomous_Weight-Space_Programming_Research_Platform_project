@@ -4,12 +4,13 @@ Every tunable value is read here, from environment variables prefixed with
 ``WEIGHTFORGE_`` (or a ``.env`` file). No other module reads ``os.environ``.
 All files the backend writes (database, exports, caches) live under ``data_dir``.
 """
-from functools import lru_cache
 from pathlib import Path
 from typing import List, Optional
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from backend.src.core.singletons import singleton
 
 
 def _default_data_dir() -> Path:
@@ -65,6 +66,6 @@ class Settings(BaseSettings):
             directory.mkdir(parents=True, exist_ok=True)
 
 
-@lru_cache
+@singleton
 def get_settings() -> Settings:
     return Settings()

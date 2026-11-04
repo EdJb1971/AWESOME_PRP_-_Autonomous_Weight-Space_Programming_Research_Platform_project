@@ -3,6 +3,7 @@ from typing import Any, Callable, Dict, List, Optional
 import torch
 import torch.nn as nn
 from backend.src.hardware.memory_guard import get_memory_guard
+from backend.src.core.singletons import singleton
 
 logger = logging.getLogger(__name__)
 
@@ -108,11 +109,6 @@ class ActivationHookManager:
         return len(handles)
 
 
-_default_hook_manager: Optional[ActivationHookManager] = None
-
-
+@singleton
 def get_hook_manager() -> ActivationHookManager:
-    global _default_hook_manager
-    if _default_hook_manager is None:
-        _default_hook_manager = ActivationHookManager()
-    return _default_hook_manager
+    return ActivationHookManager()

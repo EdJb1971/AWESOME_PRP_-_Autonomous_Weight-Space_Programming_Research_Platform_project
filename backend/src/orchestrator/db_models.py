@@ -1,9 +1,11 @@
 import datetime
 from typing import Any, Dict
 from sqlalchemy import Boolean, Column, DateTime, Float, Integer, String, Text, JSON
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import declarative_base
+from sqlalchemy.pool import NullPool
 from backend.src.config import get_settings
+from backend.src.core.singletons import singleton
 
 Base = declarative_base()
 
@@ -54,10 +56,24 @@ def get_db_url() -> str:
     return settings.resolved_database_url()
 
 
-engine = create_async_engine(get_db_url(), echo=False, future=True)
-async_session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+@singleton
+def get_engine() -> AsyncEngine:
+    url = get_db_url()
+    # SQLite connections are cheap; not pooling them avoids sharing aiosqlite
+    # connections across event loops (TestClient and pytest-asyncio each run their own).
+    pool = {"poolclass": NullPool} if url.startswith("sqlite") else {}
+    return create_async_engine(url, echo=False, **pool)
+
+
+@singleton
+def get_session_factory() -> async_sessionmaker[AsyncSession]:
+    return async_sessionmaker(get_engine(), class_=AsyncSession, expire_on_commit=False)
+
+
+def new_session() -> AsyncSession:
+    return get_session_factory()()
 
 
 async def init_db() -> None:
-    async with engine.begin() as conn:
+    async with get_engine().begin() as conn:
         await conn.run_sync(Base.metadata.create_all)

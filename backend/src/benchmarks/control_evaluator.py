@@ -2,6 +2,7 @@ import math
 from typing import Callable, Dict, Optional
 import torch
 from pydantic import BaseModel, Field
+from backend.src.core.singletons import singleton
 
 
 class BenchmarkControls(BaseModel):
@@ -80,11 +81,6 @@ class ComparativeControlEvaluator:
         )
 
 
-_default_control_evaluator: Optional[ComparativeControlEvaluator] = None
-
-
+@singleton
 def get_control_evaluator() -> ComparativeControlEvaluator:
-    global _default_control_evaluator
-    if _default_control_evaluator is None:
-        _default_control_evaluator = ComparativeControlEvaluator()
-    return _default_control_evaluator
+    return ComparativeControlEvaluator()

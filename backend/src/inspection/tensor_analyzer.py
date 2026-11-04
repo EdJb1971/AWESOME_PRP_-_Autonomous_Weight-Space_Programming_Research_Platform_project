@@ -3,6 +3,7 @@ from backend.src.hardware.memory_guard import get_memory_guard
 from backend.src.hardware.schemas import TensorSpectralSummary
 from backend.src.hardware.tensor_loader import get_tensor_loader
 from backend.src.inspection.summary_generator import get_summary_generator
+from backend.src.core.singletons import singleton
 
 
 class UniversalTensorAnalyzer:
@@ -71,8 +72,6 @@ class UniversalTensorAnalyzer:
         )
 
 
+@singleton
 def get_tensor_analyzer() -> UniversalTensorAnalyzer:
-    global _default_analyzer
-    if "_default_analyzer" not in globals():
-        _default_analyzer = UniversalTensorAnalyzer()
-    return _default_analyzer
+    return UniversalTensorAnalyzer()

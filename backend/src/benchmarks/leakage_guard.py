@@ -1,9 +1,10 @@
 import datetime
 from typing import Any, Dict, List, Optional
 from sqlalchemy import select
+from backend.src.core.singletons import singleton
 from backend.src.orchestrator.db_models import (
     BenchmarkExposureRecord,
-    async_session_factory,
+    new_session,
     init_db,
 )
 
@@ -40,7 +41,7 @@ class BenchmarkLeakageGuard:
     ) -> int:
         key = f"{model_id}:{benchmark_suite}:{split}"
         await self.ensure_db()
-        async with async_session_factory() as db:
+        async with new_session() as db:
             res = await db.execute(
                 select(BenchmarkExposureRecord).where(
                     BenchmarkExposureRecord.model_id == model_id,
@@ -87,11 +88,6 @@ class BenchmarkLeakageGuard:
         return data
 
 
-_default_guard: Optional[BenchmarkLeakageGuard] = None
-
-
+@singleton
 def get_leakage_guard() -> BenchmarkLeakageGuard:
-    global _default_guard
-    if _default_guard is None:
-        _default_guard = BenchmarkLeakageGuard()
-    return _default_guard
+    return BenchmarkLeakageGuard()

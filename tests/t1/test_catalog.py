@@ -1,21 +1,12 @@
 import pytest
 from fastapi.testclient import TestClient
 from backend.src.main import app
-from backend.src.catalog.router import router as catalog_router
-from backend.src.orchestrator.db_models import init_db
 from backend.src.orchestrator.lineage_tracker import get_lineage_tracker
 from backend.src.catalog.catalog_service import get_catalog_service
 from backend.src.catalog.catalog_models import CatalogRegistrationRequest
 
-if not any(getattr(r, 'path', '').startswith('/api/v1/catalog') for r in app.routes):
-    app.include_router(catalog_router)
-
 client = TestClient(app)
 AUTH_HEADERS = {'Authorization': 'Bearer valid-secret-key'}
-
-@pytest.fixture(autouse=True)
-async def setup_db():
-    await init_db()
 
 @pytest.mark.asyncio
 async def test_catalog_registration_and_search():

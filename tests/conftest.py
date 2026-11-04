@@ -1,0 +1,82 @@
+"""Shared test harness.
+
+Every test runs against its own data directory and SQLite file, with all service
+singletons rebuilt, so tests are order-independent and re-runnable. Settings are
+injected as environment variables, which take precedence over any developer ``.env``.
+"""
+import json
+import os
+import platform
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+# Never let Hugging Face libraries reach the network from tests.
+os.environ["HF_HUB_OFFLINE"] = "1"
+os.environ["TRANSFORMERS_OFFLINE"] = "1"
+
+import pytest
+import torch
+
+from backend.src.core.singletons import reset_singletons
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+EMPIRICAL_REPORT_DIR = REPO_ROOT / "reports" / "empirical"
+
+
+@pytest.fixture(autouse=True)
+def isolated_backend(tmp_path, monkeypatch):
+    data_dir = tmp_path / "wf-data"
+    monkeypatch.setenv("WEIGHTFORGE_DATA_DIR", str(data_dir))
+    monkeypatch.setenv("WEIGHTFORGE_DATABASE_URL", f"sqlite+aiosqlite:///{(data_dir / 'test.db').as_posix()}")
+    monkeypatch.setenv("WEIGHTFORGE_ALLOWED_MODEL_DIRS", json.dumps([str(tmp_path)]))
+    monkeypatch.setenv("WEIGHTFORGE_AUTH_TOKEN", "valid-secret-key")
+    monkeypatch.setenv("WEIGHTFORGE_DEVICE", "cpu")
+    reset_singletons()
+    yield data_dir
+    reset_singletons()
+
+
+@dataclass
+class TinyModel:
+    path: Path
+    num_parameters: int
+
+
+@pytest.fixture
+def tiny_gpt2(tmp_path) -> TinyModel:
+    """A seeded 2-layer GPT-2 built from a local config (no downloads), saved as safetensors."""
+    from transformers import GPT2Config, GPT2LMHeadModel
+
+    torch.manual_seed(0)
+    config = GPT2Config(n_layer=2, n_head=2, n_embd=64, n_positions=64, vocab_size=128)
+    model = GPT2LMHeadModel(config).eval()
+    out = tmp_path / "tiny-gpt2"
+    model.save_pretrained(out)
+    return TinyModel(path=out, num_parameters=sum(p.numel() for p in model.parameters()))
+
+
+@pytest.fixture
+def empirical_report(request):
+    """T2 tests record measurements here instead of asserting hard thresholds."""
+
+    def write(measurements: dict, *, tolerance_band: dict | None = None, seeds: list | None = None) -> Path:
+        EMPIRICAL_REPORT_DIR.mkdir(parents=True, exist_ok=True)
+        name = re.sub(r"[^A-Za-z0-9_.-]+", "_", request.node.nodeid)
+        report = {
+            "test": request.node.nodeid,
+            "measurements": measurements,
+            "tolerance_band": tolerance_band,
+            "seeds": seeds,
+            "environment": {
+                "python": platform.python_version(),
+                "platform": platform.platform(),
+                "torch": torch.__version__,
+                "cuda_available": torch.cuda.is_available(),
+            },
+        }
+        path = EMPIRICAL_REPORT_DIR / f"{name}.json"
+        path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+        return path
+
+    return write

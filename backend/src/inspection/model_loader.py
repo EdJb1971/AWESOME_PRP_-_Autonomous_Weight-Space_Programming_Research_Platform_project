@@ -3,6 +3,7 @@ from typing import Optional
 from backend.src.hardware.memory_guard import get_memory_guard
 from backend.src.hardware.schemas import ModelArchitectureManifest
 from backend.src.hardware.tensor_loader import get_tensor_loader, validate_checkpoint_path
+from backend.src.core.singletons import singleton
 
 
 class UniversalModelInspector:
@@ -22,8 +23,6 @@ class UniversalModelInspector:
         return manifest
 
 
+@singleton
 def get_model_inspector() -> UniversalModelInspector:
-    global _default_inspector
-    if "_default_inspector" not in globals():
-        _default_inspector = UniversalModelInspector()
-    return _default_inspector
+    return UniversalModelInspector()

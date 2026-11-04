@@ -41,7 +41,7 @@ def test_trace_activations_invalid_layer():
         "target_layers": ["non_existent_layer_name"],
     }
     response = client.post("/api/v1/activations/trace", json=payload, headers=AUTH_HEADERS)
-    assert response.status_code in (400, 404)
+    assert response.status_code == 404
 
 
 def test_auth_rejection_invalid_token():
@@ -111,7 +111,7 @@ def test_causal_intervene_patch_missing_source():
         "intervention_type": "patch",
     }
     response = client.post("/api/v1/activations/intervene", json=payload, headers=AUTH_HEADERS)
-    assert response.status_code in (400, 422)
+    assert response.status_code == 400
 
 
 @pytest.mark.asyncio

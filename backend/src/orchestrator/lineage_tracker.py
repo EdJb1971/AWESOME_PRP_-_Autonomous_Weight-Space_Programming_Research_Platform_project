@@ -2,10 +2,11 @@ import datetime
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from backend.src.core.singletons import singleton
 from backend.src.orchestrator.db_models import (
     LineageStepRecord,
     SessionRecord,
-    async_session_factory,
+    new_session,
     init_db,
 )
 
@@ -44,7 +45,7 @@ class LineageTracker:
         max_token_budget: int = 16000,
     ) -> SessionRecord:
         await self.ensure_db()
-        async with async_session_factory() as db:
+        async with new_session() as db:
             session = SessionRecord(
                 session_id=session_id,
                 hypothesis=hypothesis,
@@ -62,7 +63,7 @@ class LineageTracker:
 
     async def get_session(self, session_id: str) -> Optional[SessionRecord]:
         await self.ensure_db()
-        async with async_session_factory() as db:
+        async with new_session() as db:
             result = await db.execute(select(SessionRecord).where(SessionRecord.session_id == session_id))
             return result.scalar_one_or_none()
 
@@ -81,7 +82,7 @@ class LineageTracker:
         tokens_consumed: Optional[int] = None,
     ) -> LineageStepRecord:
         await self.ensure_db()
-        async with async_session_factory() as db:
+        async with new_session() as db:
             step = LineageStepRecord(
                 step_id=step_id,
                 session_id=session_id,
@@ -117,7 +118,7 @@ class LineageTracker:
 
     async def get_experiment_lineage(self, session_id: str) -> Optional[ExperimentLineageResponse]:
         await self.ensure_db()
-        async with async_session_factory() as db:
+        async with new_session() as db:
             sess_res = await db.execute(select(SessionRecord).where(SessionRecord.session_id == session_id))
             sess = sess_res.scalar_one_or_none()
             if not sess:
@@ -148,11 +149,6 @@ class LineageTracker:
             )
 
 
-_default_tracker: Optional[LineageTracker] = None
-
-
+@singleton
 def get_lineage_tracker() -> LineageTracker:
-    global _default_tracker
-    if _default_tracker is None:
-        _default_tracker = LineageTracker()
-    return _default_tracker
+    return LineageTracker()

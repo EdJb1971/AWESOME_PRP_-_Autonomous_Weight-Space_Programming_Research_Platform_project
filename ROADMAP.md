@@ -136,7 +136,7 @@ Goal: a clean checkout installs, runs and tests in one command each, and every e
 - **Deferred:** the import package is still `backend.src.*`, a generic top-level name once installed. Rename it to `weightforge` (one mechanical import rewrite) at the start of Phase 1, before the new `runtime/` package lands.
 - **Fixes:** missing requirements, implicit namespace packages, DB/exports written to CWD, D22.
 
-### - [ ] 0.2 Honest test harness (M)
+### - [x] 0.2 Honest test harness (M) ✅ 2026-11-04
 - **Scope**
   - Add `conftest.py` that sets `asyncio_mode=auto` and gives each test its own temp `DATABASE_URL`, set *before* the app imports. The DB engine moves to a lazy factory.
   - Add a fixture that resets every singleton per test. Better: replace the singletons with an `AppState` container on `app.state`, injected through `Depends`.

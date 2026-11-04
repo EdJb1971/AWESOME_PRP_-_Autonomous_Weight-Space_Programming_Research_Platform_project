@@ -4,8 +4,10 @@ import re
 from typing import Optional
 import torch
 from backend.src.config import get_settings
+from backend.src.core.paths import safe_path
 from backend.src.hardware.schemas import ExportResult, ExportSpec
 from backend.src.hardware.tensor_loader import get_tensor_loader
+from backend.src.core.singletons import singleton
 
 SAFE_MODEL_ID_REGEX = re.compile(r"^[a-zA-Z0-9_\-]+$")
 
@@ -36,11 +38,7 @@ class ModelFormatAdapter:
         if target_format not in ["gguf", "ollama"]:
             raise ValueError(f"Unsupported format '{target_format}'. Allowed: ['gguf', 'ollama']")
 
-        dest_dir = (self.export_dir / model_id).resolve()
-        try:
-            dest_dir.relative_to(self.export_dir.resolve())
-        except ValueError:
-            raise ValueError(f"Path traversal detected in model_id: '{model_id}'")
+        dest_dir = safe_path(model_id, [self.export_dir], base=self.export_dir, must_exist=False)
 
         dest_dir.mkdir(parents=True, exist_ok=True)
         max_delta = 0.0
@@ -101,8 +99,6 @@ class ModelFormatAdapter:
         )
 
 
+@singleton
 def get_format_adapter() -> ModelFormatAdapter:
-    global _default_adapter
-    if "_default_adapter" not in globals():
-        _default_adapter = ModelFormatAdapter()
-    return _default_adapter
+    return ModelFormatAdapter()
