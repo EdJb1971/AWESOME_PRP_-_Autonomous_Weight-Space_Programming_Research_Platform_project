@@ -396,6 +396,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models/{model_id}/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Edited Checkpoint */
+        post: operations["save_edited_checkpoint_api_v1_models__model_id__save_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/models/{model_id}/structure": {
         parameters: {
             query?: never;
@@ -1788,6 +1805,70 @@ export interface components {
              * @description Identifier of patch to roll back
              */
             patch_id: string;
+        };
+        /** SaveCheckpointRequest */
+        SaveCheckpointRequest: {
+            /**
+             * Mode
+             * @default merged
+             * @enum {string}
+             */
+            mode: "merged" | "delta";
+            /**
+             * Output Path
+             * @description Directory under data_dir/models/saved; relative paths resolve there
+             */
+            output_path: string;
+            /**
+             * Overwrite
+             * @description Explicitly replace an existing output, retaining its previous directory
+             * @default false
+             */
+            overwrite: boolean;
+        };
+        /** SavedCheckpoint */
+        SavedCheckpoint: {
+            /** Base Fingerprint */
+            base_fingerprint: string;
+            /**
+             * Content Digest
+             * @description Source whole-model digest; independently verified from merged serialized parameters
+             */
+            content_digest: string;
+            /**
+             * Files
+             * @description Artifact filename to SHA-256, excluding the manifest itself
+             */
+            files: {
+                [key: string]: string;
+            };
+            /** Manifest Sha256 */
+            manifest_sha256: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "merged" | "delta";
+            /** Model Id */
+            model_id: string;
+            /** Output Path */
+            output_path: string;
+            /** Previous Output Path */
+            previous_output_path: string | null;
+            /** Saved Parameters */
+            saved_parameters: string[];
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * State Id
+             * @description Source logical state, retained in weightforge.json; a merged reload is a new base
+             */
+            state_id: string;
+            /**
+             * Verification
+             * @enum {string}
+             */
+            verification: "merged_model_r1" | "parameter_postimages_r1";
         };
         /** SweepRequest */
         SweepRequest: {
@@ -4607,6 +4688,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VerificationReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    save_edited_checkpoint_api_v1_models__model_id__save_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveCheckpointRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedCheckpoint"];
                 };
             };
             /** @description Bad Request */

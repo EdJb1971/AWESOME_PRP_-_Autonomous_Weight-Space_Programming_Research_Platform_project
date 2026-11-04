@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient, type FactorArtifact, type PatchApplicationResult, type PatchManifest } from "../../api/client";
 import { PatchStack } from "./PatchStack";
+import { CheckpointSave } from "./CheckpointSave";
 
 interface Props {
   modelId: string;
@@ -71,6 +72,7 @@ export function PatchComposer({ modelId, selectedTensor, onPatchApplied }: Props
   return <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 h-full overflow-y-auto custom-scrollbar space-y-4">
     <p role="note" className="text-xs text-amber-200">Edits change the selected model's actual weights. Preview measures the final cast values without committing. Inference-model journals save automatically; individual revert preserves disjoint edits.</p>
     <PatchStack modelId={modelId} />
+    <CheckpointSave modelId={modelId} />
     <section aria-label="Weight edit composer" className="space-y-4 text-xs">
       <h3 className="font-semibold text-sm">Declarative Weight Transformation Composer</h3>
       <p className="font-mono break-all">Parameter: {selectedTensor || "Select a parameter in Model Explorer"}</p>

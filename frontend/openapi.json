@@ -2924,6 +2924,130 @@
         "title": "RollbackRequest",
         "type": "object"
       },
+      "SaveCheckpointRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "default": "merged",
+            "enum": [
+              "merged",
+              "delta"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "output_path": {
+            "description": "Directory under data_dir/models/saved; relative paths resolve there",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Output Path",
+            "type": "string"
+          },
+          "overwrite": {
+            "default": false,
+            "description": "Explicitly replace an existing output, retaining its previous directory",
+            "title": "Overwrite",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "output_path"
+        ],
+        "title": "SaveCheckpointRequest",
+        "type": "object"
+      },
+      "SavedCheckpoint": {
+        "properties": {
+          "base_fingerprint": {
+            "title": "Base Fingerprint",
+            "type": "string"
+          },
+          "content_digest": {
+            "description": "Source whole-model digest; independently verified from merged serialized parameters",
+            "title": "Content Digest",
+            "type": "string"
+          },
+          "files": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Artifact filename to SHA-256, excluding the manifest itself",
+            "title": "Files",
+            "type": "object"
+          },
+          "manifest_sha256": {
+            "title": "Manifest Sha256",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "merged",
+              "delta"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "output_path": {
+            "title": "Output Path",
+            "type": "string"
+          },
+          "previous_output_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Output Path"
+          },
+          "saved_parameters": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Saved Parameters",
+            "type": "array"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "state_id": {
+            "description": "Source logical state, retained in weightforge.json; a merged reload is a new base",
+            "title": "State Id",
+            "type": "string"
+          },
+          "verification": {
+            "enum": [
+              "merged_model_r1",
+              "parameter_postimages_r1"
+            ],
+            "title": "Verification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "output_path",
+          "mode",
+          "base_fingerprint",
+          "state_id",
+          "content_digest",
+          "saved_parameters",
+          "files",
+          "manifest_sha256",
+          "size_bytes",
+          "previous_output_path",
+          "verification"
+        ],
+        "title": "SavedCheckpoint",
+        "type": "object"
+      },
       "SweepRequest": {
         "additionalProperties": false,
         "properties": {
@@ -7114,6 +7238,143 @@
           }
         ],
         "summary": "Reset Model",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
+    "/api/v1/models/{model_id}/save": {
+      "post": {
+        "operationId": "save_edited_checkpoint_api_v1_models__model_id__save_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCheckpointRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedCheckpoint"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Edited Checkpoint",
         "tags": [
           "Model runtime"
         ]

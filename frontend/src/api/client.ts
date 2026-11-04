@@ -11,6 +11,7 @@ import type { components, paths } from "./schema";
 type Schemas = components["schemas"];
 export type LoadModelRequest = Schemas["LoadModelRequest"];
 export type ModelInfo = Schemas["ModelInfo"];
+export type SaveCheckpointRequest = Schemas["SaveCheckpointRequest"];
 export type ModelStructure = Schemas["ModelStructure"];
 export type ModuleTraceRequest = Schemas["ModuleTraceRequest"];
 export type RealTraceRequest = Schemas["RealTraceRequest"];
@@ -115,6 +116,7 @@ async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Re
 }
 
 export const apiClient = {
+  saveCheckpoint: (modelId: string, body: SaveCheckpointRequest) => unwrap(http.POST("/api/v1/models/{model_id}/save", { params: { path: { model_id: modelId } }, body })),
   uploadFactors: (modelId: string, targetLayer: string, file: File) => unwrap(http.POST("/api/v1/transforms/factors", {
     params: { query: { model_id: modelId, target_layer: targetLayer } },
     headers: { "Content-Type": "application/octet-stream" },

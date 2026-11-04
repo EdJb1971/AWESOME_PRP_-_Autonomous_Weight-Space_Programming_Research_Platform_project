@@ -51,6 +51,8 @@ class ModelInfo(BaseModel):
             "real_interventions",
             "steering_vectors",
             "patching_sweeps",
+            "checkpoint_save",
+            "delta_save",
         ]
     )
 

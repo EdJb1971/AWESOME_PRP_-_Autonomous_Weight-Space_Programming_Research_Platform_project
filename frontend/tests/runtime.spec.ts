@@ -153,6 +153,44 @@ test("preview reports budget violations and uploaded factors edit and revert rea
   await panel.getByRole("button", { name: "Unload gpt2" }).click();
 });
 
+test("save merged and delta snapshots then reload the exact edited checkpoint", async ({ page }, testInfo) => {
+  await page.addInitScript(() => sessionStorage.setItem("weightforge.authToken", "test-only-token-00000000000000000000000000000000"));
+  await page.goto("/explorer");
+  const panel = page.getByRole("region", { name: "Model runtime" });
+  await panel.getByRole("textbox", { name: "Checkpoint path or Hub ID" }).fill("browser-tiny");
+  await panel.getByRole("button", { name: "Load model", exact: true }).click();
+  await page.getByRole("button", { name: /^lm_head.weight/ }).click();
+  await page.getByRole("link", { name: "Weight Transforms" }).click();
+  const editedResponse = page.waitForResponse((response) => response.url().endsWith("/transforms/apply") && response.status() === 200);
+  await page.getByRole("button", { name: "Apply In-Memory Patch" }).click();
+  const edited = await (await editedResponse).json();
+  await page.getByText("Save edited checkpoint", { exact: true }).click();
+  const save = page.getByRole("region", { name: "Checkpoint save" });
+  await save.getByRole("textbox", { name: "Checkpoint output folder" }).fill("browser-merged");
+  const savedResponse = page.waitForResponse((response) => response.url().endsWith("/save"));
+  await save.getByRole("button", { name: "Save verified snapshot" }).click();
+  const response = await savedResponse;
+  expect(response.status()).toBe(200);
+  const saved = await response.json();
+  expect(saved.content_digest).toBe(edited.content_digest);
+  await expect(save.getByRole("status")).toContainText("Verified merged checkpoint saved.");
+  await save.screenshot({ path: testInfo.outputPath("saved-checkpoint.png") });
+  await save.getByRole("combobox", { name: "Checkpoint save format" }).selectOption("delta");
+  await save.getByRole("textbox", { name: "Checkpoint output folder" }).fill("browser-delta");
+  await save.getByRole("button", { name: "Save verified snapshot" }).click();
+  await expect(save.getByRole("status")).toContainText("Verified parameter overlay saved.");
+  await page.getByRole("link", { name: "Model Explorer" }).click();
+  await panel.getByRole("button", { name: "Unload gpt2" }).click();
+  await expect(panel.getByText("No real models loaded.")).toBeVisible();
+  await panel.getByRole("textbox", { name: "Checkpoint path or Hub ID" }).fill(saved.output_path);
+  const reloadedResponse = page.waitForResponse((result) => result.url().endsWith("/models/load"));
+  await panel.getByRole("button", { name: "Load model", exact: true }).click();
+  const reloaded = await reloadedResponse;
+  expect(reloaded.status()).toBe(200);
+  expect((await reloaded.json()).content_digest).toBe(edited.content_digest);
+  await panel.getByRole("button", { name: "Unload gpt2" }).click();
+});
+
 test("unsafe load paths show a useful failure", async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem("weightforge.authToken", "test-only-token-00000000000000000000000000000000"));
   await page.goto("/explorer");

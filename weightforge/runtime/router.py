@@ -18,6 +18,7 @@ from weightforge.activations.real_tracer import (
 )
 from weightforge.core.auth import require_token
 from weightforge.core.errors import ERROR_RESPONSES
+from weightforge.runtime.checkpoint_saves import SaveCheckpointRequest, SavedCheckpoint, save_checkpoint
 from weightforge.runtime.models import get_model_runtime
 from weightforge.runtime.schemas import LoadModelRequest, ModelInfo, UnloadResult
 from weightforge.runtime.structure import (
@@ -67,6 +68,11 @@ def model_info(model_id: str):
 def unload_model(model_id: str):
     get_model_runtime().unload(model_id)
     return UnloadResult(model_id=model_id)
+
+
+@router.post("/{model_id}/save", response_model=SavedCheckpoint)
+def save_edited_checkpoint(model_id: str, request: SaveCheckpointRequest):
+    return save_checkpoint(model_id, request)
 
 
 @router.get("/{model_id}/structure", response_model=ModelStructure)

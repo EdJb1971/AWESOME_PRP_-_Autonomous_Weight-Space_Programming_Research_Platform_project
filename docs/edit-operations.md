@@ -1,5 +1,7 @@
 # Realised edits, budgets and preview (Slice 2.3)
 
+> Slice 2.4 adds verified merged and delta-only checkpoint output. See [Checkpoint saving](checkpoint-saving.md).
+
 `POST /api/v1/transforms/apply` computes edits on CPU in fp32, casts once to the parameter dtype, and measures the difference between the final cast values and the current parameter in fp64. Budget checks now use this **realised delta**, including fp16/bf16 rounding. The prior intended-delta budget behavior has been replaced.
 
 ## Operations
