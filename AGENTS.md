@@ -23,7 +23,7 @@ npm install --prefix frontend
 
 .venv\Scripts\weightforge dev             # API :8000 (auto-reload) + UI http://127.0.0.1:5280
 .venv\Scripts\weightforge serve           # API only
-.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 405 passed, 4 skipped
+.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 452 passed, 6 skipped
 .venv\Scripts\python -m pytest -m empirical   # T2 demonstrations -> reports/empirical/*.json
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
@@ -57,7 +57,7 @@ Hard rules from the roadmap:
 - **T1 tests gate merges and must be deterministic** (toy or tiny models, no network). Pretrained-model behaviour is **T2**: it's recorded, never asserted as a hard gate.
 - **Exact status codes in tests.** Never `in (400, 404, 422)`.
 
-## 4. Codebase conventions (after Slice 1.5)
+## 4. Codebase conventions (after Slice 2.1)
 
 **Backend** (`weightforge/`; renamed from `backend.src` in Slice 1.1)
 - **Configuration:** only via `weightforge.config.get_settings()` (`WEIGHTFORGE_*` env vars or `.env`). No `os.environ` anywhere else.
@@ -82,16 +82,18 @@ Hard rules from the roadmap:
 - Tabs are routes in `App.tsx` (`/explorer`, `/activations`, `/transforms`, `/agent`, `/benchmarks`, `/catalog`).
 - Strict TypeScript, with no unused locals or parameters. Use `import type` for types (`verbatimModuleSyntax`).
 
+**Patch state (2.1):** mutations write stored CPU-realised values under model/parameter/journal locks. Use the stack manager, never mutate the ledger directly. Fast verification checks named touched parameters; full verification scans all live parameters. API startup enables deterministic Torch algorithms; direct Python edit callers must enable them. Payloads live under data_dir/patch-blobs; the journal is still in memory.
+
 ## 5. Unavailable or limited (do not build on these as working features)
 
 | Capability | Current behavior | Implemented in |
 |---|---|---|
-| Real-model tracing/interventions | Real token traces/lens/cache and causal interventions/sweeps run from Model Explorer. Stacked weight undo/persistence and real benchmark controls remain Phase 2–3. The separate opt-in toy lab remains labeled `toy_demo`. | 1.1–1.5 |
+| Real-model tracing/interventions | Real token traces/lens/cache and causal interventions/sweeps run from Model Explorer. Durable patch restore and real benchmark controls remain Phase 2–3. The separate opt-in toy lab remains labeled `toy_demo`. | 1.1–1.5 |
 | Benchmarks | 501 at service and API/tool boundaries; synthetic scoring and controls deleted | 3.x |
 | GGUF/Ollama export | 501; placeholder writers and fake parity results deleted | 8.x |
 | Agent | Manual JSON tool dispatcher, no LLM. Budget side effects/races remain open. | 6.x |
-| Rollback | Checkpoint parameter baseline restore with live read-back verification (`live_parameter`); resets earlier edits on that parameter. Stacked undo/persistence remain open. | 2.1–2.2 |
-| UI model loading | Empty checkpoint state; the fake model/layer list is gone. Real loading/module-vs-parameter wiring remains open. | 1.3 |
+| Rollback | Ordered stored-value journal; individual revert, disjoint middle undo, fast/full verify and explicit baseline recovery. Durable journal restore remains 2.2. Read docs/patch-stacks.md before changing state logic. | 2.1 done; 2.2 next |
+| UI model loading | Real loading, module/parameter ownership, tracing, interventions and patch-stack controls are wired. | 1.3 |
 | Catalog | New registration 501; stored metadata is `legacy_unverified`, with no replay guarantee | 3.x–4.x |
 
 Original audit details remain in ARCHITECTURE.md; the changes log records these 0.6 boundaries.

@@ -2,7 +2,7 @@
 
 A local-first workbench under development for inspecting and editing neural-network weights, with a planned supervised research loop.
 
-**Status: Phase 1 model inspection and intervention foundation implemented (Slice 1.5).** The API and workbench run, contracts are generated, and correctness checks run on Windows and Linux. This is not yet an end-to-end weight-space research platform. [ROADMAP.md](ROADMAP.md) tracks implementation; [ARCHITECTURE.md](ARCHITECTURE.md) records the original audit and subsequent changes. Contributors should read [AGENTS.md](AGENTS.md).
+**Status: Patch stacks and individual revert implemented (Slice 2.1).** The API and workbench run, contracts are generated, and correctness checks run on Windows and Linux. This is not yet an end-to-end weight-space research platform. [ROADMAP.md](ROADMAP.md) tracks implementation; [ARCHITECTURE.md](ARCHITECTURE.md) records the original audit and subsequent changes. Contributors should read [AGENTS.md](AGENTS.md).
 
 ## What works today
 
@@ -11,7 +11,7 @@ A local-first workbench under development for inspecting and editing neural-netw
 | Checkpoint inspection | The API enumerates safetensors shapes/dtypes and computes actual parameter counts, norms, sparsity, outliers and singular values. Reads are restricted to configured model roots. Sharded safetensors are supported; pickle inspection requires an explicit weights-only opt-in. |
 | Real model runtime | Loads real GPT-2, Llama and Qwen2 modules with their local tokenizer, validates canonical hook mappings, and reports base/state/content identity. Optional explicit Hub downloads go into the data directory. See [runtime details](docs/runtime.md). |
 | Tensor edits | Sparse coordinate edits, explicit low-rank factors and scalar scaling modify the loaded model’s actual parameters, with locking and live read-back hashes. Inspection sees the same values. Header-only IDs remain parameter containers without inference. |
-| Baseline restoration | Restores the original baseline for a parameter. This is not stacked undo. The response reports `verification_scope=live_parameter` after reading the written parameter back. Runtime results carry logical state and whole-model content digests. See [live-weight details](docs/live-weights.md). |
+| Patch stacks and recovery | Individual revert preserves other active edits; disjoint middle edits can be removed. Stored fp32/fp16/bf16 values replay exactly (R1), with fast/full verification and explicit whole-model baseline recovery. Active journals are session-local. See [patch-stack details](docs/patch-stacks.md). |
 | Real activation tracing | Canonical pre/post hooks, batched token-level norms, final-normalized logit lens and optional hash-verified safetensors snapshots. Same live module as edits. See [trace details](docs/real-tracing.md). |
 | Real activation interventions | Zero/reference mean/resample ablation, aligned donor patching, provided/stored/difference-of-means steering, separate scaling, actual target metrics/full-vocab KL and measured sweep grids. [Details](docs/real-interventions.md). |
 | Activation demo | Explicit `model_id="toy"` runs a seeded residual MLP with no attention or training. Hashes of whitespace tokens provide toy inputs. Results are actual measurements of this toy network, labeled `execution_kind=toy_demo`; they are not pretrained-model research results. |
@@ -28,7 +28,7 @@ A local-first workbench under development for inspecting and editing neural-netw
 - **Catalog registration:** returns **501** until real evaluations and reproducible artifacts exist in Phases 3–4. Old synthetic benchmark records cannot authorize new registrations.
 - **Autonomous research:** planned in Phase 6, after the runtime, editing and evaluation foundations.
 
-The remaining correctness limits matter: patch state is lost on restart; delta budgets do not yet report post-cast rounding; rollback can erase earlier edits; runtime loading has conservative RAM/VRAM admission, but the memory guard does not enforce a general inference-memory ceiling; and dispatcher budget exhaustion can occur after a mutation. Token counters are character-based estimates, not measured LLM usage. These are tracked in the roadmap. Do not treat the current system as providing verified model repair, reproducibility guarantees or secure autonomous execution.
+The remaining correctness limits matter: patch state is lost on restart; delta budgets do not yet report post-cast rounding; durable journal restore is still pending; runtime loading has conservative RAM/VRAM admission, but the memory guard does not enforce a general inference-memory ceiling; and dispatcher budget exhaustion can occur after a mutation. Token counters are character-based estimates, not measured LLM usage. These are tracked in the roadmap. The current R1 stored-value replay guarantee does not establish successful model repair, cross-device bit-identical inference or secure autonomous execution.
 
 ## Install
 
@@ -73,7 +73,9 @@ Interactive reference: `http://127.0.0.1:8000/docs` (Authorize with the startup 
 | `POST /api/v1/models/inspect` | Register/enumerate a checkpoint and return its model ID and parameter table |
 | `POST /api/v1/models/inspect/tensor` | Inspect a registered parameter's actual tensor statistics |
 | `POST /api/v1/transforms/apply` | Edit the selected live model parameter (or a parameter-only inspection container) |
-| `POST /api/v1/transforms/rollback` | Restore the checkpoint parameter baseline and verify its live read-back hash |
+| `POST /api/v1/transforms/rollback` | Revert only the requested patch, preserving other disjoint edits |
+| `GET /api/v1/models/{model_id}/patches`, `POST .../patches/{patch_id}/revert`, `POST .../patches/replay` | List/revert/replay the active stored-value journal |
+| `POST /api/v1/models/{model_id}/verify`, `POST .../reset` | Fast/full state verification and explicit baseline reset/recovery |
 | `POST /api/v1/activations/trace` | Explicit toy module-output measurements only |
 | `POST /api/v1/activations/intervene` | Toy ablation, equal-length donor replacement or scalar multiplication (`steer` is the legacy name; this is not directional steering) |
 | `POST /api/v1/agent/session` / `agent/tool_call` | Manual budgeted tool dispatch |

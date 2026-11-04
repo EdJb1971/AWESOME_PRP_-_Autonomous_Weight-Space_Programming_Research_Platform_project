@@ -1,5 +1,7 @@
 # Live weights (Slice 1.2)
 
+> Slice 2.1 supersedes the original rollback behavior described below. Current individual revert, stored-value replay, verification and recovery semantics are documented in [Patch stacks](patch-stacks.md).
+
 For a loaded runtime ID, tensor inspection and patching now use exactly the parameters in
 `handle.module`. `TensorLoader` has no `_active_overrides` dictionary. Writes use `copy_` under
 `torch.no_grad()` with a shared per-parameter lock; tied aliases share the same lock and storage.

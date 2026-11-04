@@ -114,6 +114,10 @@ async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Re
 }
 
 export const apiClient = {
+  patchStack: (modelId: string) => unwrap(http.GET("/api/v1/models/{model_id}/patches", { params: { path: { model_id: modelId } } })),
+  revertPatch: (modelId: string, patchId: string) => unwrap(http.POST("/api/v1/models/{model_id}/patches/{patch_id}/revert", { params: { path: { model_id: modelId, patch_id: patchId } } })),
+  verifyModel: (modelId: string, mode: "fast" | "full") => unwrap(http.POST("/api/v1/models/{model_id}/verify", { params: { path: { model_id: modelId } }, body: { mode } })),
+  resetModel: (modelId: string, recoverCorruption: boolean) => unwrap(http.POST("/api/v1/models/{model_id}/reset", { params: { path: { model_id: modelId } }, body: { recover_corruption: recoverCorruption } })),
   intervene: (modelId: string, body: InterventionRequest) => unwrap(http.POST("/api/v1/models/{model_id}/interventions", { params: { path: { model_id: modelId } }, body })),
   sweepInterventions: (modelId: string, body: SweepRequest) => unwrap(http.POST("/api/v1/models/{model_id}/interventions/sweep", { params: { path: { model_id: modelId } }, body })),
   createVector: (modelId: string, body: VectorRequest) => unwrap(http.POST("/api/v1/models/{model_id}/vectors", { params: { path: { model_id: modelId } }, body })),

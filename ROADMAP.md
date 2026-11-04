@@ -8,13 +8,13 @@
 
 ## Where we are
 
-> **Last updated:** 2026-11-05 · **Phase:** 2 (Phase 1 complete; starting trustworthy patch stacks)
+> **Last updated:** 2026-11-05 · **Phase:** 2 (trustworthy patch stacks implemented)
 >
-> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps
+> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify
 >
-> **Next:** **2.1 Patch stack & real rollback.** Per-parameter undo/reset, realised-value replay payloads, incremental state/content verification and explicit verify endpoints.
+> **Next:** **2.2 Patch persistence & replay.** Durable journals and state records, restart restore, and full base/payload/state verification.
 >
-> **State of the build:** local T1 405 passed / 4 Windows symlink skips; 8 real-API browser tests; lint/format, core typing, contracts, tooling, build and dependency audits green. Phase 1 now has one real model for inspection/editing/tracing/interventions, verified snapshots/directions and measured effect grids. [Hosted correctness](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/runs/41840240965) passed Windows/Linux, browser/contracts and audits. Six local T2 demonstrations ran with no declared-band violations; hosted previews explicitly record absent pretrained caches. [Phase 1 draft review](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/pull/1) covers the five slice commits over the honest-foundation branch. Main remains unchanged.
+> **State of the build:** Slice 2.1 adds ordered per-model patch journals, individual/disjoint-middle undo, stored-value R1 replay, incremental state/content records, corruption diagnostics and explicit baseline recovery. Local T1 452 passed / 6 explicit Windows symlink or CUDA skips; all 8 browser tests, contracts, build, lint/format, core typing and tooling checks pass. [hosted correctness checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/pull/2/checks) are tracked on the [draft review](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/pull/2) branch. Phase 1 draft review remains [PR #1](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/pull/1). Main remains unchanged.
 >
 > Update this block at the end of every slice. Conventions and gotchas: [AGENTS.md](AGENTS.md).
 
@@ -314,7 +314,7 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
 
 ## Phase 2: Trustworthy weight editing (→ M2, part 2)
 
-### - [ ] 2.1 Patch stack & real rollback (M)
+### - [x] 2.1 Patch stack & real rollback (M) ✅ 2026-11-05
 - **Scope**
   - Each parameter has an **ordered stack** of applied patches. Operations:
     - `apply` pushes onto the stack.
@@ -333,6 +333,8 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
   - The same manifests applied on CPU and (where available) CUDA give an identical `content_digest`.
   - Reverting a non-commuting middle patch is refused.
 - **Fixes:** D4, D5, D7, §3.6 (1–4).
+
+> **As built (2.1):** Ordered journals use canonical physical parameter targets; touched pre/post values live in bounded content-addressed safetensors, with hash-addressed operation provenance. CPU fp32 deterministic computation casts once; replay writes saved fp32/fp16/bf16 values and verifies the full model (R1). Individual/disjoint-middle revert, non-commuting refusal, atomic write/ledger failure rollback, fast/full verification and checkpoint-checked reset/recovery are wired into the API and workbench. Explicit canonical client UUIDs remain accepted for compatibility; duplicate application is refused. Fast verification checks parameters touched since load/reset, while full verification detects arbitrary live corruption and names parameters. Journal durability remains 2.2; realised budgets remain 2.3. CPU replay is tested; CUDA replay explicitly skips when unavailable. The existing 20-prompt pretrained reference demonstration was rerun: logits and greedy generation both match exactly, with unchanged base/content digest (R2, this machine). [Details](docs/patch-stacks.md), [hosted correctness checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/pull/2/checks), [draft review](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/pull/2).
 
 ### - [ ] 2.2 Patch persistence & replay (M)
 - **Scope**

@@ -20,14 +20,18 @@ class TransformOperation(str, Enum):
 
 class PatchManifest(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
-    patch_id: str | None = Field(None, description="Unique patch identifier")
+    patch_id: str = Field(
+        default_factory=lambda: str(uuid.uuid4()),
+        pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+        description="Server-generated UUID; an existing UUID may identify a retry/replay",
+    )
     model_id: str = Field(..., pattern=r"^[a-zA-Z0-9_\-]+$", description="Model identifier")
-    patch_name: str | None = Field("patch", description="Descriptive name of the patch")
-    target_layer: str = Field(..., description="Target parameter tensor name")
+    patch_name: str | None = Field("patch", max_length=256, description="Descriptive name of the patch")
+    target_layer: str = Field(..., min_length=1, max_length=1024, description="Target parameter tensor name")
     transform_type: TransformCategory = Field(..., description="Methodological categorization")
     operation: TransformOperation = Field(..., description="Mathematical transform operation")
-    indices: list[list[int]] | None = Field(None, description="Coordinate indices for sparse edits")
-    values: list[float] | None = Field(None, description="Scalar delta values for sparse edits")
+    indices: list[list[int]] | None = Field(None, max_length=65536, description="Coordinate indices for sparse edits")
+    values: list[float] | None = Field(None, max_length=65536, description="Scalar delta values for sparse edits")
     rank: int | None = Field(None, description="Rank r for low-rank updates (U @ V)")
     u_matrix: list[list[float]] | None = Field(None, description="Left low-rank factor U")
     v_matrix: list[list[float]] | None = Field(None, description="Right low-rank factor V")
@@ -36,9 +40,6 @@ class PatchManifest(BaseModel):
 
     @model_validator(mode="after")
     def validate_manifest(self) -> "PatchManifest":
-        if not self.patch_id:
-            self.patch_id = f"patch-{uuid.uuid4().hex[:8]}"
-
         if self.operation == TransformOperation.SPARSE_EDIT:
             if not self.indices or not self.values:
                 raise ValueError("sparse_edit operation requires non-empty 'indices' and 'values'")
@@ -68,16 +69,15 @@ class PatchApplicationResult(BaseModel):
 
 
 class VerificationReport(BaseModel):
-    verification_scope: Literal["live_parameter"] = "live_parameter"
-    state_id: str | None = Field(None, description="Logical model state after baseline restoration")
-    content_digest: str | None = Field(None, description="Actual whole-model digest after restoration, when loaded")
-    restores_original_baseline: Literal[True] = True
-    success: bool = Field(
-        ..., description="Live parameter hash matches its checkpoint baseline; this is not stacked undo"
-    )
+    checked_parameters: list[str] = Field(default_factory=list)
+    verification_scope: Literal["full_model", "fast"] = "fast"
+    state_id: str | None = Field(None, description="Current logical model state")
+    content_digest: str | None = Field(None, description="Recorded model digest, verified to the declared scope")
+    restores_original_baseline: bool = False
+    success: bool = Field(..., description="Live values match the recorded state after revert/reset/verification")
     model_id: str = Field(..., description="Model identifier")
-    verified_hash: str = Field(..., description="SHA-256 of the live parameter read back after baseline restoration")
-    restored_at: str = Field(..., description="ISO timestamp of baseline restoration")
+    verified_hash: str = Field(..., description="Live parameter SHA-256, or model digest for model-wide verification")
+    restored_at: str = Field(..., description="ISO timestamp of verification (legacy field name)")
 
 
 DIRECT_WSP_MAX_FRACTION = 0.05

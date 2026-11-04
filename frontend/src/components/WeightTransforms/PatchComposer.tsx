@@ -1,7 +1,8 @@
+import { PatchStack } from "./PatchStack";
 import React, { useState } from "react";
-import { apiClient, type PatchManifest, type PatchApplicationResult, type VerificationReport } from "../../api/client";
+import { apiClient, type PatchManifest, type PatchApplicationResult } from "../../api/client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Sliders, Zap, Undo2, CheckCircle2, ShieldCheck, AlertCircle } from "lucide-react";
+import { Sliders, Zap, CheckCircle2, AlertCircle } from "lucide-react";
 
 interface PatchComposerProps {
   modelId: string;
@@ -32,17 +33,16 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
   const [maxDeltaL2, setMaxDeltaL2] = useState("1.0");
 
   const [appliedPatch, setAppliedPatch] = useState<PatchApplicationResult | null>(null);
-  const [rollbackReport, setRollbackReport] = useState<VerificationReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const refresh = async () => { await Promise.all([
     queryClient.invalidateQueries({ queryKey: ["models"] }),
+    queryClient.invalidateQueries({ queryKey: ["patches", modelId] }),
     queryClient.invalidateQueries({ queryKey: ["structure", modelId] }),
     queryClient.invalidateQueries({ queryKey: ["tensor", modelId] }),
   ]); };
   const apply = useMutation({ mutationFn: apiClient.applyPatch, onSuccess: refresh });
-  const rollback = useMutation({ mutationFn: (patchId: string) => apiClient.rollbackPatch(modelId, patchId), onSuccess: refresh });
 
   const handleApply = async () => {
     if (!selectedTensor) {
@@ -51,7 +51,6 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
     }
     setLoading(true);
     setError(null);
-    setRollbackReport(null);
 
     try {
       const payload: PatchManifest = {
@@ -80,24 +79,10 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
     }
   };
 
-  const handleRollback = async () => {
-    if (!appliedPatch) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const report = await rollback.mutateAsync(appliedPatch.patch_id);
-      setRollbackReport(report);
-      setAppliedPatch(null);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Rollback verification failed");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col h-full overflow-y-auto custom-scrollbar">
-      <p role="note" className="text-xs text-amber-200 mb-3">Edits change the selected model’s actual parameters. Baseline restoration verifies the live parameter but resets earlier edits on that parameter. Stacked undo and persistence ship in 2.1–2.2. Low-rank factors can be supplied through the API; their workbench editor is planned in 2.3.</p>
+      <p role="note" className="text-xs text-amber-200 mb-3">Edits change the selected model’s actual parameters. Individual revert preserves other edits when their coordinates are disjoint. Persistent journals ship in 2.2. Low-rank factors can be supplied through the API; their workbench editor is planned in 2.3.</p>
+      <PatchStack key={modelId} modelId={modelId} />
       <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-3">
         <div className="flex items-center gap-2">
           <Sliders className="w-5 h-5 text-indigo-400" />
@@ -202,15 +187,6 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
           />
         </div>
         <div className="flex items-center gap-2">
-          {appliedPatch && (
-            <button
-              onClick={handleRollback}
-              disabled={loading}
-              className="px-3 py-1.5 bg-amber-950/60 border border-amber-800 hover:bg-amber-900/60 text-amber-200 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors"
-            >
-              <Undo2 className="w-3.5 h-3.5" /> Rollback to Baseline
-            </button>
-          )}
           <button
             onClick={handleApply}
             disabled={loading || !selectedTensor}
@@ -255,12 +231,6 @@ export const PatchComposer: React.FC<PatchComposerProps> = ({
         </div>
       )}
 
-      {rollbackReport && (
-        <div className="p-3 bg-emerald-950/40 border border-emerald-800 rounded-lg text-xs font-mono text-emerald-300 flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>Checkpoint baseline restored and live parameter verified. Stacked undo is not implemented.</span>
-        </div>
-      )}
       {appliedPatch?.state_id && <details className="text-xs font-mono break-all"><summary>Edited model identity</summary><p>State ID: {appliedPatch.state_id}</p><p>Content digest: {appliedPatch.content_digest}</p></details>}
     </div>
   );

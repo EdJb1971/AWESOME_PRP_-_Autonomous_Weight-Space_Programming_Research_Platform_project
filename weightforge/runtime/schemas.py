@@ -21,6 +21,8 @@ class LoadModelRequest(BaseModel):
 
 
 class ModelInfo(BaseModel):
+    integrity: Literal["verified", "corrupted"] = "verified"
+    integrity_error: str | None = None
     model_id: str
     model_type: str
     checkpoint_path: str

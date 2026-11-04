@@ -1528,6 +1528,26 @@
             "title": "Hook Points",
             "type": "object"
           },
+          "integrity": {
+            "default": "verified",
+            "enum": [
+              "verified",
+              "corrupted"
+            ],
+            "title": "Integrity",
+            "type": "string"
+          },
+          "integrity_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Integrity Error"
+          },
           "model_id": {
             "title": "Model Id",
             "type": "string"
@@ -1908,6 +1928,7 @@
                   },
                   "type": "array"
                 },
+                "maxItems": 65536,
                 "type": "array"
               },
               {
@@ -1941,20 +1962,15 @@
             "description": "Mathematical transform operation"
           },
           "patch_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Unique patch identifier",
-            "title": "Patch Id"
+            "description": "Server-generated UUID; an existing UUID may identify a retry/replay",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "title": "Patch Id",
+            "type": "string"
           },
           "patch_name": {
             "anyOf": [
               {
+                "maxLength": 256,
                 "type": "string"
               },
               {
@@ -1991,6 +2007,8 @@
           },
           "target_layer": {
             "description": "Target parameter tensor name",
+            "maxLength": 1024,
+            "minLength": 1,
             "title": "Target Layer",
             "type": "string"
           },
@@ -2040,6 +2058,7 @@
                 "items": {
                   "type": "number"
                 },
+                "maxItems": 65536,
                 "type": "array"
               },
               {
@@ -2057,6 +2076,184 @@
           "operation"
         ],
         "title": "PatchManifest",
+        "type": "object"
+      },
+      "PatchRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "after_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "After Hash",
+            "type": "string"
+          },
+          "base_fingerprint": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Base Fingerprint",
+            "type": "string"
+          },
+          "before_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Before Hash",
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "DIRECT_WSP",
+              "HYBRID_WSP",
+              "CONVENTIONAL"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "dtype": {
+            "enum": [
+              "torch.float32",
+              "torch.float16",
+              "torch.bfloat16"
+            ],
+            "title": "Dtype",
+            "type": "string"
+          },
+          "operation": {
+            "enum": [
+              "sparse_edit",
+              "scalar_scale",
+              "low_rank_update"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "patch_id": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "title": "Patch Id",
+            "type": "string"
+          },
+          "patch_name": {
+            "maxLength": 256,
+            "title": "Patch Name",
+            "type": "string"
+          },
+          "payload_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Payload Digest",
+            "type": "string"
+          },
+          "provenance": {
+            "additionalProperties": true,
+            "title": "Provenance",
+            "type": "object"
+          },
+          "shape": {
+            "items": {
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 8,
+            "title": "Shape",
+            "type": "array"
+          },
+          "storage": {
+            "enum": [
+              "sparse",
+              "dense"
+            ],
+            "title": "Storage",
+            "type": "string"
+          },
+          "target_layer": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Target Layer",
+            "type": "string"
+          },
+          "touched_elements": {
+            "minimum": 1.0,
+            "title": "Touched Elements",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "patch_id",
+          "base_fingerprint",
+          "target_layer",
+          "patch_name",
+          "operation",
+          "category",
+          "shape",
+          "dtype",
+          "payload_digest",
+          "touched_elements",
+          "storage",
+          "before_hash",
+          "after_hash"
+        ],
+        "title": "PatchRecord",
+        "type": "object"
+      },
+      "PatchStack": {
+        "properties": {
+          "content_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Digest"
+          },
+          "integrity": {
+            "enum": [
+              "verified",
+              "corrupted",
+              "parameter_container"
+            ],
+            "title": "Integrity",
+            "type": "string"
+          },
+          "integrity_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Integrity Error"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "patches": {
+            "items": {
+              "$ref": "#/components/schemas/PatchRecord"
+            },
+            "title": "Patches",
+            "type": "array"
+          },
+          "state_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Id"
+          }
+        },
+        "required": [
+          "model_id",
+          "state_id",
+          "content_digest",
+          "integrity",
+          "patches"
+        ],
+        "title": "PatchStack",
         "type": "object"
       },
       "ProbabilityChange": {
@@ -2239,6 +2436,17 @@
           "cache_points"
         ],
         "title": "RealTraceResult",
+        "type": "object"
+      },
+      "ResetRequest": {
+        "properties": {
+          "recover_corruption": {
+            "default": false,
+            "title": "Recover Corruption",
+            "type": "boolean"
+          }
+        },
+        "title": "ResetRequest",
         "type": "object"
       },
       "RollbackRequest": {
@@ -3251,6 +3459,13 @@
       },
       "VerificationReport": {
         "properties": {
+          "checked_parameters": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Checked Parameters",
+            "type": "array"
+          },
           "content_digest": {
             "anyOf": [
               {
@@ -3260,7 +3475,7 @@
                 "type": "null"
               }
             ],
-            "description": "Actual whole-model digest after restoration, when loaded",
+            "description": "Recorded model digest, verified to the declared scope",
             "title": "Content Digest"
           },
           "model_id": {
@@ -3269,13 +3484,12 @@
             "type": "string"
           },
           "restored_at": {
-            "description": "ISO timestamp of baseline restoration",
+            "description": "ISO timestamp of verification (legacy field name)",
             "title": "Restored At",
             "type": "string"
           },
           "restores_original_baseline": {
-            "const": true,
-            "default": true,
+            "default": false,
             "title": "Restores Original Baseline",
             "type": "boolean"
           },
@@ -3288,22 +3502,25 @@
                 "type": "null"
               }
             ],
-            "description": "Logical model state after baseline restoration",
+            "description": "Current logical model state",
             "title": "State Id"
           },
           "success": {
-            "description": "Live parameter hash matches its checkpoint baseline; this is not stacked undo",
+            "description": "Live values match the recorded state after revert/reset/verification",
             "title": "Success",
             "type": "boolean"
           },
           "verification_scope": {
-            "const": "live_parameter",
-            "default": "live_parameter",
+            "default": "fast",
+            "enum": [
+              "full_model",
+              "fast"
+            ],
             "title": "Verification Scope",
             "type": "string"
           },
           "verified_hash": {
-            "description": "SHA-256 of the live parameter read back after baseline restoration",
+            "description": "Live parameter SHA-256, or model digest for model-wide verification",
             "title": "Verified Hash",
             "type": "string"
           }
@@ -3315,6 +3532,21 @@
           "restored_at"
         ],
         "title": "VerificationReport",
+        "type": "object"
+      },
+      "VerifyRequest": {
+        "properties": {
+          "mode": {
+            "default": "full",
+            "enum": [
+              "fast",
+              "full"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "title": "VerifyRequest",
         "type": "object"
       }
     },
@@ -5620,6 +5852,543 @@
         ]
       }
     },
+    "/api/v1/models/{model_id}/patches": {
+      "get": {
+        "operationId": "patch_stack_api_v1_models__model_id__patches_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatchStack"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Patch Stack",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
+    "/api/v1/models/{model_id}/patches/replay": {
+      "post": {
+        "operationId": "replay_patch_api_v1_models__model_id__patches_replay_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchRecord"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Replay Patch",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
+    "/api/v1/models/{model_id}/patches/{patch_id}/revert": {
+      "post": {
+        "operationId": "revert_patch_api_v1_models__model_id__patches__patch_id__revert_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "patch_id",
+            "required": true,
+            "schema": {
+              "title": "Patch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Revert Patch",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
+    "/api/v1/models/{model_id}/reset": {
+      "post": {
+        "operationId": "reset_model_api_v1_models__model_id__reset_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reset Model",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
     "/api/v1/models/{model_id}/structure": {
       "get": {
         "operationId": "get_structure_api_v1_models__model_id__structure_get",
@@ -6425,6 +7194,143 @@
           }
         ],
         "summary": "Read Vector",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
+    "/api/v1/models/{model_id}/verify": {
+      "post": {
+        "operationId": "verify_model_api_v1_models__model_id__verify_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Verify Model",
         "tags": [
           "Model runtime"
         ]

@@ -21,23 +21,12 @@ from weightforge.hardware.schemas import LayerInfo
 from weightforge.hardware.tensor_loader import get_tensor_loader, validate_checkpoint_path
 from weightforge.runtime.adapters import ArchitectureAdapter, get_adapter
 from weightforge.runtime.checkpoints import checkpoint_files, read_json, safetensor_metadata, verify_shard_index
+from weightforge.runtime.digests import combine_leaves, logical_state_id, model_leaves, parameter_digest
 from weightforge.runtime.schemas import LoadModelRequest, ModelInfo
 
 
 def content_digest(module: torch.nn.Module) -> str:
-    """Hash dtype, shape and bytes per parameter, then combine sorted named leaves.
-
-    Includes tied parameter names. Raw uint8 views also support bf16 without NumPy conversion.
-    Every load hashes actual materialized values, even when the metadata cache matches.
-    """
-    digest = hashlib.sha256()
-    for name, parameter in sorted(module.named_parameters(remove_duplicate=False)):
-        tensor = parameter.detach().cpu().contiguous()
-        leaf = hashlib.sha256()
-        leaf.update(json.dumps([str(tensor.dtype), list(tensor.shape)], separators=(",", ":")).encode())
-        leaf.update(tensor.reshape(-1).view(torch.uint8).numpy().tobytes())
-        digest.update(json.dumps(name).encode() + b"\0" + leaf.digest())
-    return digest.hexdigest()
+    return combine_leaves(model_leaves(module))
 
 
 @dataclass
@@ -55,28 +44,77 @@ class ModelHandle:
     applied_manifests: list[dict] = field(default_factory=list)
     expected_digest: str = ""
 
+    parameter_hashes: dict[str, str] = field(default_factory=dict)
+    state_records: dict[str, str] = field(default_factory=dict)
+
     def __post_init__(self):
+        self.parameter_hashes = model_leaves(self.module)
+        if combine_leaves(self.parameter_hashes) != self.base_fingerprint:
+            raise StateIntegrityError("Initial model differs from its base fingerprint")
         self.expected_digest = self.base_fingerprint
+        self.state_records[self.state_id] = self.base_fingerprint
 
-    def verify_state(self) -> str:
-        actual = content_digest(self.module)
-        if actual != self.expected_digest:
-            raise StateIntegrityError("Live model contents differ from its recorded logical state")
-        return actual
+    def verify_state(self, mode="full", names=None) -> str:
+        with self.lock:
+            if mode == "full":
+                actual = model_leaves(self.module)
+            else:
+                actual = {name: parameter_digest(self.module.get_parameter(name)) for name in (names or [])}
+            corrupt = sorted(name for name, digest in actual.items() if self.parameter_hashes.get(name) != digest)
+            if mode == "full":
+                corrupt += sorted(set(self.parameter_hashes) - set(actual))
+            if corrupt:
+                raise StateIntegrityError("Corrupted live parameter(s): " + ", ".join(corrupt[:32]))
+            root = combine_leaves(self.parameter_hashes)
+            if self.state_records.get(self.state_id) != root or root != self.expected_digest:
+                raise StateIntegrityError("Logical state/content record is inconsistent")
+            return root
 
-    def record_patch(self, manifest: dict) -> None:
-        self.applied_manifests.append(manifest)
-        self.refresh_state_id()
+    def commit_state(self, manifests: list[dict], expected_values: dict[str, torch.Tensor]):
+        leaves = dict(self.parameter_hashes)
+        parameters = dict(self.module.named_parameters(remove_duplicate=False))
+        for name, value in expected_values.items():
+            expected = parameter_digest(value)
+            actual = parameter_digest(parameters[name])
+            if actual != expected:
+                raise StateIntegrityError(f"Live write differs from stored values: {name}")
+            for alias, parameter in parameters.items():
+                if parameter is parameters[name]:
+                    leaves[alias] = expected
+        root = combine_leaves(leaves)
+        state_id = logical_state_id(self.base_fingerprint, manifests)
+        if state_id in self.state_records and self.state_records[state_id] != root:
+            raise StateIntegrityError("Previously recorded logical state has different contents")
+        self.parameter_hashes = leaves
+        self.applied_manifests = manifests
+        self.state_id, self.expected_digest = state_id, root
+        self.state_records[state_id] = root
+        self.verify_state("fast", list(expected_values))
 
-    def refresh_state_id(self) -> None:
-        self.state_id = hashlib.sha256(
-            json.dumps([self.base_fingerprint, self.applied_manifests], sort_keys=True, separators=(",", ":")).encode()
-        ).hexdigest()
-        self.expected_digest = content_digest(self.module)
+    def ledger_snapshot(self):
+        return (
+            dict(self.parameter_hashes),
+            list(self.applied_manifests),
+            self.state_id,
+            self.expected_digest,
+            dict(self.state_records),
+        )
 
-    def info(self) -> ModelInfo:
+    def restore_ledger(self, snapshot):
+        self.parameter_hashes, self.applied_manifests, self.state_id, self.expected_digest, self.state_records = (
+            snapshot
+        )
+
+    def info(self, *, diagnostic=False) -> ModelInfo:
         points = self.adapter.hook_points(self.config)
         with self.lock:
+            error = None
+            try:
+                digest = self.verify_state()
+            except StateIntegrityError as exc:
+                if not diagnostic:
+                    raise
+                error, digest = str(exc), content_digest(self.module)
             parameter = next(self.module.parameters())
             return ModelInfo(
                 model_id=self.model_id,
@@ -92,7 +130,9 @@ class ModelHandle:
                 ],
                 base_fingerprint=self.base_fingerprint,
                 state_id=self.state_id,
-                content_digest=self.verify_state(),
+                content_digest=digest,
+                integrity="corrupted" if error else "verified",
+                integrity_error=error,
                 hook_points={name: point.module_path for name, point in points.items()},
                 hook_kinds={name: point.kind for name, point in points.items()},
             )
@@ -182,7 +222,7 @@ class ModelRuntime:
 
     def list(self) -> list[ModelInfo]:
         with self._lock:
-            return [handle.info() for handle in self._handles.values()]
+            return [handle.info(diagnostic=True) for handle in self._handles.values()]
 
     def unload(self, model_id: str) -> None:
         with self._lock:

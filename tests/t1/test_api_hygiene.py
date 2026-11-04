@@ -133,7 +133,7 @@ def test_domain_error_status_table_is_identical_across_routers(monkeypatch, rout
             "/api/v1/transforms/apply",
             {
                 "model_id": "missing",
-                "patch_id": "p",
+                "patch_id": "00000000-0000-0000-0000-000000000001",
                 "target_layer": "w",
                 "operation": "scalar_scale",
                 "scale_factor": 2,

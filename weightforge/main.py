@@ -19,6 +19,9 @@ from weightforge.transforms.router import router as transforms_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    import torch
+
+    torch.use_deterministic_algorithms(True)
     handler = configure_logging()
     # Local startup console only; never place credentials in structured request logs.
     try:

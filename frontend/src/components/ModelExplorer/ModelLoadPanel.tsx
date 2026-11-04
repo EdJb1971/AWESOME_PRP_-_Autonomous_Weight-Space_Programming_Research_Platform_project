@@ -38,12 +38,13 @@ export function ModelLoadPanel({ selectedId, onSelect, onUnload }: { selectedId:
       <div className="flex justify-between gap-3"><strong>{model.model_type} · {model.num_parameters.toLocaleString()} parameters · {model.device} · {model.dtype}</strong>
         <button disabled={unload.isPending} onClick={() => unload.mutate(model.model_id)} className="text-rose-300 disabled:opacity-50" aria-label={`Unload ${model.model_type}`}>Unload</button></div>
       <p className="break-all text-slate-400">{model.checkpoint_path}</p>
-      <details><summary className="cursor-pointer">Verified load identity and hook points</summary>
+      {model.integrity_error && <p role="alert" className="text-rose-300">{model.integrity_error} Select Weight Transforms for baseline recovery.</p>}
+      <details><summary className="cursor-pointer">{model.integrity === "corrupted" ? "Corrupted model identity" : "Verified load identity and hook points"}</summary>
         <dl className="font-mono break-all space-y-1 py-2"><dt>Model ID</dt><dd>{model.model_id}</dd><dt>Base fingerprint / content digest</dt><dd>{model.content_digest}</dd><dt>Logical state ID</dt><dd>{model.state_id}</dd></dl>
         <p>{Object.keys(model.hook_points).length} canonical hook points validated against the loaded module.</p>
       </details>
       <button className="rounded bg-indigo-700 px-3 py-1 disabled:opacity-50" disabled={selectedId === model.model_id} onClick={() => onSelect(model)}>{selectedId === model.model_id ? "Selected for inspection and edits" : "Select for inspection and edits"}</button>
-      <p className="text-amber-200">Edits change this live model. Baseline restoration resets earlier edits on that parameter; stacked undo is planned in 2.1. Select an inference module to trace its canonical hook.</p>
+      <p className="text-amber-200">Edits change this live model. Manage individual edits, verification and baseline recovery in Weight Transforms. Select an inference module to trace its canonical hook.</p>
     </article>)}</div>
   </section>;
 }

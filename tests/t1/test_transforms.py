@@ -79,7 +79,7 @@ def test_apply_sparse_patch_and_rollback(setup_test_model):
     rb_response = client.post("/api/v1/transforms/rollback", json=rb_payload, headers=AUTH_HEADERS)
     assert rb_response.status_code == 200, rb_response.text
     rb_data = rb_response.json()
-    assert rb_data["verification_scope"] == "live_parameter"
+    assert rb_data["verification_scope"] == "fast"
     assert rb_data["restores_original_baseline"] is True
     assert rb_data["success"] is True
     assert rb_data["verified_hash"] == orig_hash
@@ -165,7 +165,7 @@ async def test_failed_budget_does_not_leak_backup(isolated_model):
     engine = get_weight_transform_engine()
     rollback_mgr = get_rollback_manager()
     manifest = PatchManifest(
-        patch_id="patch-exceed-test",
+        patch_id="00000000-0000-4000-8000-000000000001",
         model_id=isolated_model,
         patch_name="budget_overflow",
         target_layer="layer.weight",
@@ -178,21 +178,21 @@ async def test_failed_budget_does_not_leak_backup(isolated_model):
     with pytest.raises(ValueError, match="exceeds budget limit"):
         await engine.apply_patch(manifest)
 
-    assert not rollback_mgr.has_patch("patch-exceed-test")
+    assert not rollback_mgr.has_patch("00000000-0000-4000-8000-000000000001")
 
 
 @pytest.mark.asyncio
 async def test_low_rank_dimension_validation(isolated_model):
     engine = get_weight_transform_engine()
     manifest = PatchManifest(
-        patch_id="patch-rank-mismatch",
+        patch_id="00000000-0000-4000-8000-000000000002",
         model_id=isolated_model,
         patch_name="lora_mismatch",
         target_layer="layer.weight",
         transform_type=TransformCategory.HYBRID_WSP,
         operation=TransformOperation.LOW_RANK_UPDATE,
         rank=2,
-        u_matrix=[[1.0, 2.0]],
+        u_matrix=[[1.0, 2.0], [3.0, 4.0]],
         v_matrix=[[1.0, 0.0]],
     )
     with pytest.raises(ValueError, match="Inner dimension mismatch"):

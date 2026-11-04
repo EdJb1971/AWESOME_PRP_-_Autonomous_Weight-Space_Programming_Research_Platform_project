@@ -144,20 +144,21 @@ class TensorLoader:
         return self.register_model_checkpoint(model_id, str(path))
 
     def forget_model(self, model_id: str) -> None:
-        names = list(self._registered_models.get(model_id, {}))
-        self._registered_models.pop(model_id, None)
-        self._checkpoint_keys.pop(model_id, None)
-        self._source_roots.pop(model_id, None)
-        self._modules.pop(model_id, None)
-        self._runtime_handles.pop(model_id, None)
-        self._base_hashes.pop(model_id, None)
-        self._locks = {key: value for key, value in self._locks.items() if key[0] != model_id}
-        from weightforge.transforms.rollback_manager import get_rollback_manager
+        with self._registry_lock:
+            names = list(self._registered_models.get(model_id, {}))
+            self._registered_models.pop(model_id, None)
+            self._checkpoint_keys.pop(model_id, None)
+            self._source_roots.pop(model_id, None)
+            self._modules.pop(model_id, None)
+            self._runtime_handles.pop(model_id, None)
+            self._base_hashes.pop(model_id, None)
+            self._locks = {key: value for key, value in self._locks.items() if key[0] != model_id}
+            from weightforge.transforms.rollback_manager import get_rollback_manager
 
-        get_rollback_manager().forget_model(model_id)
-        from weightforge.hardware.memory_guard import get_memory_guard
+            get_rollback_manager().forget_model(model_id)
+            from weightforge.hardware.memory_guard import get_memory_guard
 
-        get_memory_guard().forget_tensors(names)
+            get_memory_guard().forget_tensors(names)
 
     def runtime_handle(self, model_id: str):
         return self._runtime_handles.get(model_id)

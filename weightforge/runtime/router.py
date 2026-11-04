@@ -27,6 +27,9 @@ from weightforge.runtime.structure import (
     model_structure,
     trace_module,
 )
+from weightforge.transforms.manifest_validator import VerificationReport
+from weightforge.transforms.rollback_manager import get_rollback_manager
+from weightforge.transforms.stack_schemas import PatchRecord, PatchStack, ResetRequest, VerifyRequest
 
 router = APIRouter(
     prefix="/api/v1/models", tags=["Model runtime"], dependencies=[Depends(require_token)], responses=ERROR_RESPONSES
@@ -95,3 +98,30 @@ def read_vector(model_id: str, vector_id: str):
     with handle.lock:
         handle.verify_state()
         return load_direction(handle, vector_id)[0]
+
+
+@router.get("/{model_id}/patches", response_model=PatchStack)
+def patch_stack(model_id: str):
+    return get_rollback_manager().stack(model_id)
+
+
+@router.post("/{model_id}/patches/{patch_id}/revert", response_model=VerificationReport)
+def revert_patch(model_id: str, patch_id: str):
+    return get_rollback_manager().revert(model_id, patch_id)
+
+
+@router.post("/{model_id}/patches/replay", response_model=VerificationReport)
+def replay_patch(model_id: str, record: PatchRecord):
+    return get_rollback_manager().replay(model_id, record)
+
+
+@router.post("/{model_id}/verify", response_model=VerificationReport)
+def verify_model(model_id: str, request: VerifyRequest):
+    handle = get_model_runtime().get(model_id)
+    with handle.lock:
+        return get_rollback_manager().report(model_id, mode=request.mode)
+
+
+@router.post("/{model_id}/reset", response_model=VerificationReport)
+def reset_model(model_id: str, request: ResetRequest):
+    return get_rollback_manager().reset(model_id, request.recover_corruption)

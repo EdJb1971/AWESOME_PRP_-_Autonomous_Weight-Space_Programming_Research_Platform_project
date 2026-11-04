@@ -1,150 +1,297 @@
+"""In-memory ordered patch journals backed by hash-checked value blobs (durability is Slice 2.2)."""
+
 import datetime
 import hashlib
-import logging
+import json
 import threading
 
 import torch
 from starlette.concurrency import run_in_threadpool
 
-from weightforge.core.errors import Conflict, Invalid, NotFound
+from weightforge.config import get_settings
+from weightforge.core.errors import Conflict, Invalid, NotFound, StateIntegrityError
 from weightforge.core.singletons import singleton
+from weightforge.hardware.memory_guard import get_memory_guard
 from weightforge.hardware.tensor_loader import get_tensor_loader
+from weightforge.runtime.digests import combine_leaves, parameter_digest
 from weightforge.transforms.manifest_validator import VerificationReport
-
-logger = logging.getLogger(__name__)
+from weightforge.transforms.payloads import blob_root, load_payload, store_payload
+from weightforge.transforms.stack_schemas import PatchRecord, PatchStack
 
 
 class RollbackManager:
-    """Thread-safe coordinator for bitwise SHA-256 checkpoints and atomic rollbacks."""
-
     def __init__(self):
-        # model_id -> target_layer -> baseline_hash
-        self._baseline_hashes: dict[str, dict[str, str]] = {}
-        # model_id -> target_layer -> baseline_tensor (CPU clone)
-        self._baseline_tensors: dict[str, dict[str, torch.Tensor]] = {}
-        # patch_id -> (model_id, target_layer, backup_tensor_before_patch, prior_hash)
-        self._patch_backups: dict[str, tuple[str, str, torch.Tensor, str]] = {}
+        self._records: dict[str, list[PatchRecord]] = {}
+        self._expected: dict[tuple[str, str], str] = {}
+        self._used_ids: set[str] = set()
+        self._identities: dict[str, dict] = {}
         self._records_lock = threading.RLock()
 
-    def compute_sha256(self, tensor: torch.Tensor) -> str:
-        cpu_t = tensor.detach().cpu().contiguous()
-        raw_bytes = cpu_t.reshape(-1).view(torch.uint8).numpy().tobytes()
-        return hashlib.sha256(raw_bytes).hexdigest()
+    def compute_sha256(self, tensor):
+        value = tensor.detach().cpu().contiguous()
+        return hashlib.sha256(value.reshape(-1).view(torch.uint8).numpy().tobytes()).hexdigest()
 
-    def register_baseline_if_absent(self, model_id: str, target_layer: str, current_tensor: torch.Tensor) -> str:
-        if model_id not in self._baseline_hashes:
-            self._baseline_hashes[model_id] = {}
-            self._baseline_tensors[model_id] = {}
-
-        if target_layer not in self._baseline_hashes[model_id]:
-            baseline = get_tensor_loader().load_baseline_tensor(model_id, target_layer)
-            b_hash = self.compute_sha256(baseline)
-            self._baseline_hashes[model_id][target_layer] = b_hash
-            self._baseline_tensors[model_id][target_layer] = baseline
-            logger.info("Registered baseline for %s/%s: %s", model_id, target_layer, b_hash)
-            return b_hash
-        return self._baseline_hashes[model_id][target_layer]
-
-    def save_patch_backup(
-        self,
-        patch_id: str,
-        model_id: str,
-        target_layer: str,
-        tensor_before_patch: torch.Tensor,
-    ) -> str:
-        b_hash = self.register_baseline_if_absent(model_id, target_layer, tensor_before_patch)
-        prior_hash = self.compute_sha256(tensor_before_patch)
-        backup = tensor_before_patch.detach().cpu().clone()
+    def forget_model(self, model_id):
         with self._records_lock:
-            if patch_id in self._patch_backups:
-                raise Conflict("Patch ID is already active; use a new patch ID")
-            self._patch_backups[patch_id] = (model_id, target_layer, backup, prior_hash)
-        return b_hash
+            self._records.pop(model_id, None)
+            self._expected = {key: value for key, value in self._expected.items() if key[0] != model_id}
 
-    def has_patch(self, patch_id: str) -> bool:
+    def has_patch(self, patch_id):
         with self._records_lock:
-            return patch_id in self._patch_backups
+            return any(record.patch_id == patch_id for records in self._records.values() for record in records)
 
-    def forget_model(self, model_id: str) -> None:
-        self._baseline_hashes.pop(model_id, None)
-        self._baseline_tensors.pop(model_id, None)
-        with self._records_lock:
-            self._patch_backups = {key: value for key, value in self._patch_backups.items() if value[0] != model_id}
-
-    async def rollback_to_baseline(self, model_id: str, patch_id: str) -> VerificationReport:
-        return await run_in_threadpool(self._rollback_sync, model_id, patch_id)
-
-    def _rollback_sync(self, model_id: str, patch_id: str) -> VerificationReport:
-        with self._records_lock:
-            if patch_id not in self._patch_backups:
-                raise NotFound(f"Patch ID '{patch_id}' not found in active rollback state")
-            target_model, target_layer, backup_tensor, prior_hash = self._patch_backups[patch_id]
-        if target_model != model_id:
-            raise Invalid(f"Patch '{patch_id}' belongs to model '{target_model}', not '{model_id}'")
-
+    def _verify(self, model_id, name, current):
         loader = get_tensor_loader()
-        with loader.model_lock(model_id), loader.parameter_lock(model_id, target_layer):
-            if not self.has_patch(patch_id):
-                raise NotFound("Patch was already restored or its model was unloaded")
-            return self._restore_baseline(model_id, patch_id, target_layer, backup_tensor, prior_hash)
+        handle = loader.runtime_handle(model_id)
+        if handle is not None:
+            handle.verify_state("fast", [name])
+        expected = self._expected.get((model_id, name))
+        if expected is not None and expected != self.compute_sha256(current):
+            raise StateIntegrityError(f"Corrupted live parameter: {name}")
 
-    def _restore_baseline(self, model_id, patch_id, target_layer, backup_tensor, prior_hash):
+    def _publish(self, model_id, name, current, candidate, records):
         loader = get_tensor_loader()
-        with loader.model_lock(model_id), loader.parameter_lock(model_id, target_layer):
-            handle = loader.runtime_handle(model_id)
+        handle = loader.runtime_handle(model_id)
+        expected_hash = self.compute_sha256(candidate)
+        snapshot = handle.ledger_snapshot() if handle else None
+        try:
+            loader.write_parameter(model_id, name, candidate)
+            observed = loader.load_tensor_slice(model_id, name)
+            if self.compute_sha256(observed) != expected_hash:
+                raise StateIntegrityError(f"Live write differs from stored values: {name}")
+            get_memory_guard().cache_cpu_tensor(name, candidate)
             if handle is not None:
-                handle.verify_state()
-            # Restore baseline or pre-patch tensor
-            if model_id in self._baseline_tensors and target_layer in self._baseline_tensors[model_id]:
-                canonical_baseline = self._baseline_tensors[model_id][target_layer]
-                expected_hash = self._baseline_hashes[model_id][target_layer]
-            else:
-                canonical_baseline = backup_tensor
-                expected_hash = prior_hash
+                handle.commit_state([record.state_manifest() for record in records], {name: candidate})
+        except BaseException:
+            # Restore directly even if the writer itself failed or partially wrote. Metadata is unpublished.
+            with torch.no_grad():
+                parameter = loader.parameter(model_id, name)
+                parameter.copy_(current.to(parameter))
+            if handle:
+                handle.restore_ledger(snapshot)
+            get_memory_guard().forget_tensors([name])
+            raise
+        self._records[model_id] = records
+        self._expected[model_id, name] = expected_hash
 
-            restored_tensor = canonical_baseline.detach().cpu().clone()
-            if self.compute_sha256(restored_tensor) != expected_hash:
-                raise Conflict("Stored checkpoint baseline failed its integrity check")
-            loader.write_parameter(model_id, target_layer, restored_tensor)
-
-            # Keep HardwareMemoryGuard synchronized with the restored tensor slice
-            from weightforge.hardware.memory_guard import get_memory_guard
-
-            guard = get_memory_guard()
-            guard.cache_cpu_tensor(target_layer, restored_tensor)
-
-            restored_hash = self.compute_sha256(loader.load_tensor_slice(model_id, target_layer))
-            if restored_hash != expected_hash:
-                raise RuntimeError(
-                    f"Bitwise rollback integrity verification failed! Expected: {expected_hash}, Actual: {restored_hash}"
-                )
-
-            with self._records_lock:
-                del self._patch_backups[patch_id]
-            state_id = None
-            digest = None
+    def apply_values(self, manifest, candidate, indices, category):
+        loader = get_tensor_loader()
+        model_id = manifest.model_id
+        name = loader.canonical_name(model_id, manifest.target_layer)
+        with (
+            loader.model_lock(model_id),
+            loader._registry_lock,
+            loader.parameter_lock(model_id, name),
+            self._records_lock,
+        ):
+            records = list(self._records.get(model_id, []))
+            if manifest.patch_id in self._used_ids:
+                raise Conflict("Patch UUID has already been used")
+            if len(records) >= get_settings().max_active_patches:
+                raise Conflict("Model active-patch budget is exhausted")
+            current = loader.load_tensor_slice(model_id, name)
+            self._verify(model_id, name, current)
+            baseline = loader.load_baseline_tensor(model_id, name)
+            before = current.reshape(-1)[indices].clone() if indices is not None else current
+            after = candidate.reshape(-1)[indices].clone() if indices is not None else candidate
+            digest = store_payload(before, after, indices)
             handle = loader.runtime_handle(model_id)
-            if handle is not None:
-                from weightforge.runtime.models import content_digest
+            base = handle.base_fingerprint if handle else self.compute_sha256(baseline)
+            provenance = manifest.model_dump(mode="json")
+            provenance.pop("model_id", None)
+            provenance.pop("patch_id", None)
+            # Full operation parameters retained in a bounded JSON sidecar, not multiplied into stack responses.
+            data = json.dumps(provenance, sort_keys=True, separators=(",", ":")).encode()
+            request_hash = hashlib.sha256(data).hexdigest()
+            root = blob_root()
+            from weightforge.core.paths import safe_path
 
-                canonical = loader.canonical_name(model_id, target_layer)
-                handle.applied_manifests = [
-                    m
-                    for m in handle.applied_manifests
-                    if loader.canonical_name(model_id, m["target_layer"]) != canonical
-                ]
-                handle.refresh_state_id()
-                state_id = handle.state_id
-                digest = content_digest(handle.module)
-            iso_now = datetime.datetime.now(datetime.UTC).isoformat()
-            return VerificationReport(
-                success=True,
-                model_id=model_id,
-                verified_hash=restored_hash,
-                restored_at=iso_now,
-                state_id=state_id,
-                content_digest=digest,
+            path = safe_path(f"{request_hash}.json", [root], base=root, must_exist=False)
+            if path.exists() and hashlib.sha256(path.read_bytes()).hexdigest() != request_hash:
+                raise StateIntegrityError("Stored patch provenance is corrupt")
+            if not path.exists():
+                path.write_bytes(data)
+            record = PatchRecord(
+                patch_id=manifest.patch_id,
+                base_fingerprint=base,
+                target_layer=name,
+                patch_name=manifest.patch_name or "patch",
+                operation=manifest.operation.value,
+                category=category,
+                shape=list(current.shape),
+                dtype=str(current.dtype),
+                payload_digest=digest,
+                touched_elements=before.numel(),
+                storage="sparse" if indices is not None else "dense",
+                before_hash=self.compute_sha256(current),
+                after_hash=self.compute_sha256(candidate),
+                provenance={
+                    "request_digest": request_hash,
+                    "rank": manifest.rank,
+                    "scale_factor": manifest.scale_factor,
+                },
             )
+            self._publish(model_id, name, current, candidate, [*records, record])
+            self._used_ids.add(record.patch_id)
+            self._identities[record.patch_id] = record.state_manifest()
+            return record, self.compute_sha256(baseline)
+
+    async def rollback_to_baseline(self, model_id, patch_id):
+        """Compatibility name; now reverts only the requested patch, never wipes a stack."""
+        return await run_in_threadpool(self.revert, model_id, patch_id)
+
+    def revert(self, model_id, patch_id):
+        loader = get_tensor_loader()
+        with loader.model_lock(model_id), loader._registry_lock, self._records_lock:
+            records = list(self._records.get(model_id, []))
+            index = next((i for i, record in enumerate(records) if record.patch_id == patch_id), None)
+            if index is None:
+                if self.has_patch(patch_id):
+                    raise Invalid("Patch belongs to a different model")
+                raise NotFound("Patch is not active for this model")
+            record = records[index]
+            name = record.target_layer
+            with loader.parameter_lock(model_id, name):
+                current = loader.load_tensor_slice(model_id, name)
+                self._verify(model_id, name, current)
+                values = load_payload(record)
+                for later in records[index + 1 :]:
+                    if later.target_layer != name:
+                        continue
+                    if record.storage != "sparse" or later.storage != "sparse":
+                        raise Conflict("Non-commuting middle patch: revert overlapping patches from the top down")
+                    other = load_payload(later)["indices"]
+                    if torch.isin(values["indices"], other).any():
+                        raise Conflict("Non-commuting middle patch: edited coordinates overlap")
+                candidate = current.clone()
+                selected = candidate.reshape(-1)[values["indices"]] if record.storage == "sparse" else candidate
+                if not torch.equal(
+                    selected.reshape(-1).view(torch.uint8), values["after"].reshape(-1).view(torch.uint8)
+                ):
+                    raise StateIntegrityError(f"Live patch postimage differs: {name}")
+                if record.storage == "sparse":
+                    candidate.reshape(-1)[values["indices"]] = values["before"]
+                else:
+                    candidate.copy_(values["before"])
+                records.pop(index)
+                self._publish(model_id, name, current, candidate, records)
+                return self.report(model_id, name)
+
+    def replay(self, model_id, record):
+        loader = get_tensor_loader()
+        name = loader.canonical_name(model_id, record.target_layer)
+        with (
+            loader.model_lock(model_id),
+            loader._registry_lock,
+            loader.parameter_lock(model_id, name),
+            self._records_lock,
+        ):
+            records = list(self._records.get(model_id, []))
+            known = self._identities.get(record.patch_id)
+            if known is not None and known != record.state_manifest():
+                raise Conflict("Patch UUID identifies a different stored manifest")
+            if any(item.patch_id == record.patch_id for item in records):
+                raise Conflict("Patch UUID is already active")
+            if len(records) >= get_settings().max_active_patches:
+                raise Conflict("Model active-patch budget is exhausted")
+            current = loader.load_tensor_slice(model_id, name)
+            self._verify(model_id, name, current)
+            handle = loader.runtime_handle(model_id)
+            if handle is None or record.base_fingerprint != handle.base_fingerprint:
+                raise StateIntegrityError("Replay requires the recorded base model")
+            if record.target_layer != name or record.shape != list(current.shape) or record.dtype != str(current.dtype):
+                raise StateIntegrityError("Replay parameter metadata differs from the live model")
+            handle.verify_state()
+            values = load_payload(record)
+            candidate = current.clone()
+            selected = candidate.reshape(-1)[values["indices"]] if record.storage == "sparse" else candidate
+            if not torch.equal(selected.reshape(-1).view(torch.uint8), values["before"].reshape(-1).view(torch.uint8)):
+                raise StateIntegrityError("Replay preimage does not match the current state")
+            if record.storage == "sparse":
+                candidate.reshape(-1)[values["indices"]] = values["after"]
+            else:
+                candidate.copy_(values["after"])
+            self._publish(model_id, name, current, candidate, [*records, record])
+            self._used_ids.add(record.patch_id)
+            self._identities[record.patch_id] = record.state_manifest()
+            return self.report(model_id, name, mode="full")
+
+    def report(self, model_id, name=None, mode="fast"):
+        loader = get_tensor_loader()
+        handle = loader.runtime_handle(model_id)
+        names = [name] if name else [target for owner, target in self._expected if owner == model_id]
+        if mode == "full" and handle:
+            names = list(handle.parameter_hashes)
+        digest = handle.verify_state(mode, names) if handle else None
+        return VerificationReport(
+            success=True,
+            model_id=model_id,
+            state_id=handle.state_id if handle else None,
+            content_digest=digest,
+            verified_hash=loader.compute_tensor_sha256(loader.load_tensor_slice(model_id, name))
+            if name
+            else digest or "",
+            verification_scope="full_model" if mode == "full" else "fast",
+            restores_original_baseline=not self._records.get(model_id),
+            restored_at=datetime.datetime.now(datetime.UTC).isoformat(),
+            checked_parameters=names,
+        )
+
+    def stack(self, model_id):
+        loader = get_tensor_loader()
+        with loader.model_lock(model_id), loader._registry_lock, self._records_lock:
+            handle = loader.runtime_handle(model_id)
+            if handle is None and model_id not in loader._registered_models:
+                raise NotFound("Model not found")
+            error = None
+            try:
+                digest = handle.verify_state() if handle else None
+            except StateIntegrityError as exc:
+                error, digest = str(exc), None
+            return PatchStack(
+                model_id=model_id,
+                state_id=handle.state_id if handle else None,
+                content_digest=digest,
+                integrity="corrupted" if error else "verified" if handle else "parameter_container",
+                integrity_error=error,
+                patches=self._records.get(model_id, []),
+            )
+
+    def reset(self, model_id, recover_corruption=False):
+        loader = get_tensor_loader()
+        handle = loader.runtime_handle(model_id)
+        if handle is None:
+            raise NotFound("Reset requires a loaded inference model")
+        with handle.lock, loader._registry_lock, self._records_lock:
+            if not recover_corruption:
+                handle.verify_state()
+            parameters = dict(handle.module.named_parameters())
+            baseline = {name: loader.load_baseline_tensor(model_id, name) for name in parameters}
+            aliases = dict(handle.module.named_parameters(remove_duplicate=False))
+            leaves = {
+                name: parameter_digest(baseline[next(key for key, value in parameters.items() if value is parameter)])
+                for name, parameter in aliases.items()
+            }
+            if combine_leaves(leaves) != handle.base_fingerprint:
+                raise StateIntegrityError("Checkpoint baseline differs from the registered base fingerprint")
+            previous = {name: loader.load_tensor_slice(model_id, name) for name in parameters}
+            snapshot = handle.ledger_snapshot()
+            try:
+                for name, tensor in baseline.items():
+                    loader.write_parameter(model_id, name, tensor)
+                handle.commit_state([], baseline)
+                handle.verify_state()
+            except BaseException:
+                with torch.no_grad():
+                    for name, tensor in previous.items():
+                        parameter = loader.parameter(model_id, name)
+                        parameter.copy_(tensor.to(parameter))
+                handle.restore_ledger(snapshot)
+                raise
+            self._records[model_id] = []
+            self._expected = {key: value for key, value in self._expected.items() if key[0] != model_id}
+            get_memory_guard().forget_tensors(list(parameters))
+            return self.report(model_id, mode="full")
 
 
 @singleton
