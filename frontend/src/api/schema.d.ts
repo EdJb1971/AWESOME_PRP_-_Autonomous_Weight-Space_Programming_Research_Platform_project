@@ -276,6 +276,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/regressions/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Regression */
+        post: operations["run_regression_api_v1_evaluations_regressions_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/regressions/{regression_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Regression */
+        get: operations["get_regression_api_v1_evaluations_regressions__regression_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/run": {
         parameters: {
             query?: never;
@@ -819,6 +853,16 @@ export interface components {
              */
             std: number;
         };
+        /** BaselineRegressionRequest */
+        BaselineRegressionRequest: {
+            measurement: components["schemas"]["EvaluationRequest"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            mode: "baseline_only";
+            suite: components["schemas"]["PreservationSuite"];
+        };
         /** BenchmarkRunRequest */
         BenchmarkRunRequest: {
             /**
@@ -851,6 +895,16 @@ export interface components {
             tokens_consumed: number;
             /** Tool Calls Remaining */
             tool_calls_remaining: number;
+        };
+        /** CandidateRegressionRequest */
+        CandidateRegressionRequest: {
+            comparison: components["schemas"]["ComparisonRequest"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            mode: "candidate";
+            suite: components["schemas"]["PreservationSuite"];
         };
         /** CatalogEntriesResponse */
         CatalogEntriesResponse: {
@@ -2392,6 +2446,22 @@ export interface components {
             /** State Id */
             state_id: string | null;
         };
+        /** PreservationSuite */
+        PreservationSuite: {
+            /** Checks */
+            checks: components["schemas"]["RegressionCheck"][];
+            /**
+             * Require Semantic Consistency
+             * @default false
+             */
+            require_semantic_consistency: boolean;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+        };
         /** ProbabilityChange */
         ProbabilityChange: {
             /** Baseline Probability */
@@ -2472,6 +2542,227 @@ export interface components {
             tokenizer_digest: string;
             /** Trace Id */
             trace_id: string;
+        };
+        /** RegressionCell */
+        RegressionCell: {
+            /** Adjusted Loss Ci */
+            adjusted_loss_ci?: number[] | null;
+            /** Baseline */
+            baseline?: number | null;
+            /** Baseline Reference Failures */
+            baseline_reference_failures?: number | null;
+            /** Baseline Repeat Exact */
+            baseline_repeat_exact: boolean;
+            /** Candidate */
+            candidate?: number | null;
+            /** Candidate Reference Failures */
+            candidate_reference_failures?: number | null;
+            /** Candidate Repeat Exact */
+            candidate_repeat_exact?: boolean | null;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "general_lm" | "unrelated" | "neighbourhood";
+            /**
+             * Challenges
+             * @default 0
+             */
+            challenges: number;
+            /** Check Index */
+            check_index: number;
+            /** Dataset Id */
+            dataset_id: string;
+            /** Expected Examples */
+            expected_examples: number;
+            /**
+             * Groups
+             * @default 0
+             */
+            groups: number;
+            /** Loss */
+            loss?: number | null;
+            /** Loss Ci95 */
+            loss_ci95?: number[] | null;
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "accuracy" | "mean_target_logprob" | "logit_difference" | "perplexity";
+            /** Mixed Reference Groups */
+            mixed_reference_groups?: number | null;
+            /** Name */
+            name: string;
+            /** Newly Failed References */
+            newly_failed_references?: number | null;
+            /** Reason */
+            reason: string;
+            /** Relations */
+            relations?: {
+                [key: string]: number;
+            };
+            /** Relative Loss */
+            relative_loss?: number | null;
+            /**
+             * Scored Examples
+             * @default 0
+             */
+            scored_examples: number;
+            /**
+             * Split
+             * @enum {string}
+             */
+            split: "dev" | "val";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "passed" | "failed" | "inconclusive" | "baseline_only";
+        };
+        /** RegressionCheck */
+        RegressionCheck: {
+            /**
+             * Basis
+             * @default confidence_bound
+             * @enum {string}
+             */
+            basis: "confidence_bound" | "observed";
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "general_lm" | "unrelated" | "neighbourhood";
+            /** Dataset Id */
+            dataset_id: string;
+            /** Max Absolute Loss */
+            max_absolute_loss: number;
+            /** Max Relative Loss */
+            max_relative_loss?: number | null;
+            /** Maximum Value */
+            maximum_value?: number | null;
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "accuracy" | "mean_target_logprob" | "logit_difference" | "perplexity";
+            /**
+             * Minimum Challenges
+             * @default 0
+             */
+            minimum_challenges: number;
+            /**
+             * Minimum Examples
+             * @default 1
+             */
+            minimum_examples: number;
+            /**
+             * Minimum Groups
+             * @default 6
+             */
+            minimum_groups: number;
+            /** Minimum Value */
+            minimum_value?: number | null;
+            /** Name */
+            name: string;
+            /** Required Relations */
+            required_relations?: ("direct" | "inverse" | "paraphrase" | "neighbourhood" | "multi_hop" | "other")[];
+            /**
+             * Split
+             * @default val
+             * @enum {string}
+             */
+            split: "dev" | "val" | "test";
+        };
+        /** RegressionEvidence */
+        RegressionEvidence: {
+            /** Check Index */
+            check_index: number;
+            /** Dataset Tasks Valid */
+            dataset_tasks_valid: boolean;
+            /** Evaluation Id */
+            evaluation_id: string;
+            /** Expected Examples */
+            expected_examples: number;
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "baseline" | "candidate" | "no_op" | "candidate_repeat";
+        };
+        /** RegressionReport */
+        RegressionReport: {
+            /** Base Fingerprint */
+            base_fingerprint: string;
+            /**
+             * Baseline Origin
+             * @enum {string}
+             */
+            baseline_origin: "original_checkpoint" | "current_state";
+            /**
+             * Catalog Eligible
+             * @default false
+             * @constant
+             */
+            catalog_eligible: false;
+            /** Comparison Id */
+            comparison_id: string | null;
+            counts: components["schemas"]["ExecutionCounts"];
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "passed" | "blocked" | "inconclusive" | "descriptive";
+            /** Evidence */
+            evidence: components["schemas"]["RegressionEvidence"][];
+            /** Limitation */
+            limitation: string;
+            /** Matrix */
+            matrix: components["schemas"]["RegressionCell"][];
+            /** Model Id */
+            model_id: string;
+            /** Patch Id */
+            patch_id: string | null;
+            /** Policy Digest */
+            policy_digest: string;
+            /** Preservation Family Size */
+            preservation_family_size: number;
+            /** Primary Evaluation Id */
+            primary_evaluation_id?: string | null;
+            /** Regression Id */
+            regression_id: string;
+            /** Request */
+            request: components["schemas"]["CandidateRegressionRequest"] | components["schemas"]["BaselineRegressionRequest"];
+            /** Request Digest */
+            request_digest: string;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /** Scientific Gate Passed */
+            scientific_gate_passed: boolean;
+            /**
+             * Semantic Consistency Status
+             * @default unavailable
+             * @constant
+             */
+            semantic_consistency_status: "unavailable";
+            /** Semantic Contradictions */
+            semantic_contradictions?: null;
+            /** Source Content Digest */
+            source_content_digest: string;
+            /** Source State Id */
+            source_state_id: string;
+            /** Source Unchanged */
+            source_unchanged: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "incomplete" | "failed";
+            /** Target Decision */
+            target_decision: ("supported" | "rejected" | "inconclusive" | "descriptive") | null;
         };
         /** ResetRequest */
         ResetRequest: {
@@ -4608,6 +4899,214 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComparisonResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    run_regression_api_v1_evaluations_regressions_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CandidateRegressionRequest"] | components["schemas"]["BaselineRegressionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegressionReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_regression_api_v1_evaluations_regressions__regression_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                regression_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegressionReport"];
                 };
             };
             /** @description Bad Request */

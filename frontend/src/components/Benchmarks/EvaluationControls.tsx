@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiClient } from "../../api/client";
 import type { EvaluationMetric, EvaluationRequest } from "../../api/client";
 import { ComparisonControls } from "./ComparisonControls";
+import { RegressionControls } from "./RegressionControls";
 
 const METRICS: EvaluationMetric[] = ["accuracy", "mean_target_logprob", "logit_difference", "perplexity"];
 const metricName = (value: string) => value.replaceAll("_", " ");
@@ -67,5 +68,6 @@ export function EvaluationControls({ datasetId }: { datasetId: string }) {
       </div>)}
     </div>}
     <ComparisonControls modelId={selectedModel} datasetId={datasetId} />
+    <RegressionControls modelId={selectedModel} datasetId={datasetId} />
   </section>;
 }

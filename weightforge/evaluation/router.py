@@ -6,6 +6,8 @@ from weightforge.core.errors import ERROR_RESPONSES
 from weightforge.evaluation.control_schemas import ComparisonRequest, ComparisonResult
 from weightforge.evaluation.controls import get_comparison_service
 from weightforge.evaluation.engine import get_evaluation_engine
+from weightforge.evaluation.regression_matrix import get_regression_service
+from weightforge.evaluation.regression_schemas import RegressionReport, RegressionRequest
 from weightforge.evaluation.schemas import EvaluationRequest, EvaluationResult
 
 router = APIRouter(
@@ -26,6 +28,16 @@ async def run_comparison(request: ComparisonRequest):
 @router.get("/comparisons/{comparison_id}", response_model=ComparisonResult)
 def get_comparison(comparison_id: str):
     return get_comparison_service().read(comparison_id)
+
+
+@router.post("/regressions/run", response_model=RegressionReport)
+async def run_regression(request: RegressionRequest):
+    return await run_in_threadpool(get_regression_service().run, request)
+
+
+@router.get("/regressions/{regression_id}", response_model=RegressionReport)
+def get_regression(regression_id: str):
+    return get_regression_service().read(regression_id)
 
 
 @router.get("/{evaluation_id}", response_model=EvaluationResult)

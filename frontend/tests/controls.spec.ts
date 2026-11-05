@@ -43,3 +43,68 @@ test("runs real matched controls and retains the user's active candidate", async
   expect(current.content_digest).toBe(edited.content_digest);
   expect(await (await request.get(`/api/v1/models/${model.model_id}/patches`, { headers: auth })).json()).toEqual(stackBefore);
 });
+
+test("flags and blocks an off-target regression when general LM degrades beyond threshold", async ({ page, request }) => {
+  const token = "test-only-token-" + "0".repeat(32);
+  const auth = { Authorization: `Bearer ${token}` };
+  const models = await request.get("/api/v1/models", { headers: auth });
+  for (const model of await models.json()) await request.delete(`/api/v1/models/${model.model_id}`, { headers: auth });
+  await page.addInitScript(value => sessionStorage.setItem("weightforge.authToken", value), token);
+  await page.goto("/explorer");
+  const loader = page.getByRole("region", { name: "Model runtime" });
+  await loader.getByLabel("Checkpoint path or Hub ID").fill("browser-tiny");
+  const loaded = page.waitForResponse(response => response.url().endsWith("/models/load") && response.request().method() === "POST");
+  await loader.getByRole("button", { name: "Load model", exact: true }).click();
+  const model = await (await loaded).json();
+  const applied = await request.post("/api/v1/transforms/apply", { headers: auth, data: {
+    model_id: model.model_id, target_layer: "lm_head.weight", operation: "sparse_edit",
+    indices: Array.from({ length: 8 }, (_, index) => [6, index]), values: [1, -1, 0, 0, 0, 0, 0, 0],
+  } });
+  expect(applied.status()).toBe(200);
+
+  async function importJsonl(name: string, rows: Record<string, unknown>[]) {
+    const res = await request.post(`/api/v1/datasets/import?name=${encodeURIComponent(name)}`, {
+      headers: { ...auth, "Content-Type": "application/x-ndjson" },
+      data: rows.map(row => JSON.stringify(row)).join("\n") + "\n",
+    });
+    expect(res.status()).toBe(200);
+    return (await res.json()).dataset.dataset_id as string;
+  }
+
+  await importJsonl("Regression LM", Array.from({ length: 6 }, (_, i) => ({ task: "lm", prompt: `${`word${i + 7} `.repeat(i + 1)}clean word${i + 7}`, group_id: `lm-${i}` })));
+  await importJsonl("Regression Neighbourhood", Array.from({ length: 6 }, (_, i) => ({ prompt: `${`word${i + 7} `.repeat(i + 1)}clean`, target: "target", contrast: "word7", group_id: `neigh-${i}`, relation: "neighbourhood" })));
+  await importJsonl("Regression Unrelated A", Array.from({ length: 6 }, (_, i) => ({ prompt: `${`word${8 + (i % 5)} `.repeat(i + 1)}clean`, target: "word8", contrast: "word9", group_id: `ua-${i}` })));
+  await importJsonl("Regression Unrelated B", Array.from({ length: 6 }, (_, i) => ({ prompt: `${`word${9 + (i % 4)} `.repeat(i + 1)}clean`, target: "word10", contrast: "word11", group_id: `ub-${i}` })));
+
+  await page.getByRole("link", { name: "Datasets & Evaluation" }).click();
+  await page.getByLabel("Dataset name").fill("Regression Target");
+  const targetRows = Array.from({ length: 6 }, (_, index) => ({ prompt: `${`word${index + 7} `.repeat(index)}clean`, target: "target", contrast: "word7", group_id: `t-${index}` }));
+  await page.getByLabel("JSONL file").setInputFiles({ name: "target.jsonl", mimeType: "application/x-ndjson", buffer: Buffer.from(targetRows.map(r => JSON.stringify(r)).join("\n")) });
+  await page.getByRole("button", { name: "Import dataset", exact: true }).click();
+
+  const regSection = page.getByRole("region", { name: "Off-target regression suite", exact: true });
+  await regSection.getByLabel("Check 1 dataset").selectOption({ label: "Regression LM" });
+  await regSection.getByLabel("Check 1 max loss").fill("0.01");
+  await regSection.getByLabel("Check 2 dataset").selectOption({ label: "Regression Neighbourhood" });
+  await regSection.getByLabel("Check 2 max loss").fill("1");
+  await regSection.getByLabel("Check 3 dataset").selectOption({ label: "Regression Unrelated A" });
+  await regSection.getByLabel("Check 3 max loss").fill("1");
+  await regSection.getByLabel("Check 4 dataset").selectOption({ label: "Regression Unrelated B" });
+  await regSection.getByLabel("Check 4 max loss").fill("1");
+
+  const regWait = page.waitForResponse(response => response.url().endsWith("/regressions/run") && response.request().method() === "POST");
+  await regSection.getByRole("button", { name: "Run regression suite", exact: true }).click();
+  const regRes = await regWait;
+  expect(regRes.status()).toBe(200);
+  const regJson = await regRes.json();
+  expect(regJson.target_decision).toBe("supported");
+  expect(regJson.decision).toBe("blocked");
+  expect(regJson.scientific_gate_passed).toBe(false);
+  expect(regJson.matrix[0].status).toBe("failed");
+  const regReport = regSection.getByRole("region", { name: "Regression report" });
+  await expect(regReport.getByRole("status")).toContainText("blocked");
+  const matrix = regReport.getByRole("table", { name: "Regression matrix" });
+  await expect(matrix).toContainText("failed");
+  await matrix.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/regression-report.png" });
+});

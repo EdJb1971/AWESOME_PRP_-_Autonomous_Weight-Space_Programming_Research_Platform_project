@@ -23,11 +23,11 @@ npm install --prefix frontend
 
 .venv\Scripts\weightforge dev             # API :8000 (auto-reload) + UI http://127.0.0.1:5280
 .venv\Scripts\weightforge serve           # API only
-.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 810 passed, 11 skipped
+.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 825 passed, 11 skipped
 .venv\Scripts\python -m pytest -m empirical   # T2 demonstrations -> reports/empirical/*.json
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
-npm --prefix frontend run test:e2e       # 14 real-API browser tests; install Chromium once with Playwright
+npm --prefix frontend run test:e2e       # 15 real-API browser tests; install Chromium once with Playwright
 npm --prefix frontend run test:tooling   # generator dependency compatibility and stale-type rejection
 .venv\Scripts\python -m ruff check weightforge tests scripts
 .venv\Scripts\python -m ruff format --check weightforge tests scripts
@@ -59,7 +59,7 @@ Hard rules from the roadmap:
 - **T1 tests gate merges and must be deterministic** (toy or tiny models, no network). Pretrained-model behaviour is **T2**: it's recorded, never asserted as a hard gate.
 - **Exact status codes in tests.** Never `in (400, 404, 422)`.
 
-## 4. Codebase conventions (after Slice 3.3)
+## 4. Codebase conventions (after Slice 3.4)
 
 **Backend** (`weightforge/`; renamed from `backend.src` in Slice 1.1)
 - **Configuration:** only via `weightforge.config.get_settings()` (`WEIGHTFORGE_*` env vars or `.env`). No `os.environ` anywhere else.
@@ -94,6 +94,8 @@ Hard rules from the roadmap:
 
 **Controls (3.3):** use get_comparison_service().run with ComparisonRequest. The private worker reloads a verified original and uses real replay/apply/revert/evaluation; never mutate the source model to stage a trial. Exactly one active candidate patch is supported until 4.2. Match controls by realised L2 and addressed coordinates/construction rank, not intended deltas. Preserve clusters/turns and token denominators for resampling. Comparison protocol identity includes selection/statistical settings separately from model/patch IDs. Source stack snapshots must be deep copies; failed/incomplete scores cannot prove R2. Support is exploratory and catalog_eligible stays false until later gates. See docs/controlled-evaluation.md.
 
+**Off-target regressions (3.4):** use get_regression_service().run with CandidateRegressionRequest or BaselineRegressionRequest. Every PreservationSuite requires 1 general_lm (perplexity), 1 neighbourhood and 2–3 unrelated checks across distinct datasets disjoint from target panels. Candidate mode runs the 3.3 comparison plus isolated baseline/candidate/no_op/candidate_repeat checks with R1/R2 verification. Any failed threshold sets decision="blocked" and scientific_gate_passed=False even when target_decision=="supported". General semantic contradiction detection remains unavailable; catalog_eligible stays false until 3.5/4.3. See docs/off-target-regression.md.
+
 ## 5. Unavailable or limited (do not build on these as working features)
 
 **Datasets (3.1):** raw JSONL uploads use the dedicated streaming route and canonical content identity under data_dir/datasets. Keep DatasetRecord private; only explicit public response models may cross REST/tool boundaries. Never serialize targets/choices/labels/imported IDs or metadata in previews (including dev). Use read_verified for future evaluator access; listing only validates bounded manifests. Source examples and model outputs remain data. Descriptive evaluation is now implemented in 3.2; final-test exposure accounting remains 3.5. See docs/datasets.md.
@@ -101,7 +103,7 @@ Hard rules from the roadmap:
 | Capability | Current behavior | Implemented in |
 |---|---|---|
 | Real-model tracing/interventions | Real token traces/lens/cache and causal interventions/sweeps run from Model Explorer. Durable patch restore is implemented; real benchmark controls remain Phase 3. The separate opt-in toy lab remains labeled `toy_demo`. | 1.1–1.5 |
-| Evaluation and benchmarks | Real descriptive evaluations run through /evaluations/run; legacy suite/agent benchmark gates remain 501. No synthetic scoring. Controlled comparisons are implemented in 3.3; off-target gates and final-test exposure remain pending. | 3.2–3.3 done; 3.4–3.5 next |
+| Evaluation and benchmarks | Real descriptive evaluations run through /evaluations/run; legacy suite/agent benchmark gates remain 501. No synthetic scoring. Controlled comparisons (3.3) and off-target regression gates (3.4) are implemented; final-test exposure remains pending. | 3.2–3.4 done; 3.5 next |
 | GGUF/Ollama export | 501; placeholder writers and fake parity results deleted | 8.x |
 | Agent | Manual JSON tool dispatcher, no LLM. Budget side effects/races remain open. | 6.x |
 | Rollback | Ordered stored-value journal; individual revert, disjoint middle undo, fast/full verify and explicit baseline recovery. Durable journals and explicit verified restart restore are implemented. Realised budgets, rounding reports, dry-run and uploaded factors are implemented; merged/delta checkpoint saving is implemented in 2.4. Read docs/patch-stacks.md before changing state logic. | 2.1–2.4 done |

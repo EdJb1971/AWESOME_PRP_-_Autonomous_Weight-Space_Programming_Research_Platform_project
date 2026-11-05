@@ -64,6 +64,29 @@
         "title": "ActivationPositions",
         "type": "object"
       },
+      "BaselineRegressionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "measurement": {
+            "$ref": "#/components/schemas/EvaluationRequest"
+          },
+          "mode": {
+            "const": "baseline_only",
+            "title": "Mode",
+            "type": "string"
+          },
+          "suite": {
+            "$ref": "#/components/schemas/PreservationSuite"
+          }
+        },
+        "required": [
+          "mode",
+          "measurement",
+          "suite"
+        ],
+        "title": "BaselineRegressionRequest",
+        "type": "object"
+      },
       "BenchmarkRunRequest": {
         "properties": {
           "benchmark_suite": {
@@ -116,6 +139,29 @@
           "tokens_consumed"
         ],
         "title": "BudgetSpentInfo",
+        "type": "object"
+      },
+      "CandidateRegressionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "comparison": {
+            "$ref": "#/components/schemas/ComparisonRequest"
+          },
+          "mode": {
+            "const": "candidate",
+            "default": "candidate",
+            "title": "Mode",
+            "type": "string"
+          },
+          "suite": {
+            "$ref": "#/components/schemas/PreservationSuite"
+          }
+        },
+        "required": [
+          "comparison",
+          "suite"
+        ],
+        "title": "CandidateRegressionRequest",
         "type": "object"
       },
       "CatalogEntriesResponse": {
@@ -3925,6 +3971,36 @@
         "title": "PatchStack",
         "type": "object"
       },
+      "PreservationSuite": {
+        "additionalProperties": false,
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/RegressionCheck"
+            },
+            "maxItems": 5,
+            "minItems": 4,
+            "title": "Checks",
+            "type": "array"
+          },
+          "require_semantic_consistency": {
+            "default": false,
+            "title": "Require Semantic Consistency",
+            "type": "boolean"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "checks"
+        ],
+        "title": "PreservationSuite",
+        "type": "object"
+      },
       "ProbabilityChange": {
         "properties": {
           "baseline_probability": {
@@ -4124,6 +4200,630 @@
           "cache_points"
         ],
         "title": "RealTraceResult",
+        "type": "object"
+      },
+      "RegressionCell": {
+        "additionalProperties": false,
+        "properties": {
+          "adjusted_loss_ci": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjusted Loss Ci"
+          },
+          "baseline": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline"
+          },
+          "baseline_reference_failures": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Baseline Reference Failures"
+          },
+          "baseline_repeat_exact": {
+            "title": "Baseline Repeat Exact",
+            "type": "boolean"
+          },
+          "candidate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate"
+          },
+          "candidate_reference_failures": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Reference Failures"
+          },
+          "candidate_repeat_exact": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Repeat Exact"
+          },
+          "category": {
+            "enum": [
+              "general_lm",
+              "unrelated",
+              "neighbourhood"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "challenges": {
+            "default": 0,
+            "title": "Challenges",
+            "type": "integer"
+          },
+          "check_index": {
+            "title": "Check Index",
+            "type": "integer"
+          },
+          "dataset_id": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "expected_examples": {
+            "title": "Expected Examples",
+            "type": "integer"
+          },
+          "groups": {
+            "default": 0,
+            "title": "Groups",
+            "type": "integer"
+          },
+          "loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss"
+          },
+          "loss_ci95": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Ci95"
+          },
+          "metric": {
+            "enum": [
+              "accuracy",
+              "mean_target_logprob",
+              "logit_difference",
+              "perplexity"
+            ],
+            "title": "Metric",
+            "type": "string"
+          },
+          "mixed_reference_groups": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mixed Reference Groups"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "newly_failed_references": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newly Failed References"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "relations": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Relations",
+            "type": "object"
+          },
+          "relative_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative Loss"
+          },
+          "scored_examples": {
+            "default": 0,
+            "title": "Scored Examples",
+            "type": "integer"
+          },
+          "split": {
+            "enum": [
+              "dev",
+              "val"
+            ],
+            "title": "Split",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "passed",
+              "failed",
+              "inconclusive",
+              "baseline_only"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "check_index",
+          "name",
+          "category",
+          "dataset_id",
+          "split",
+          "metric",
+          "status",
+          "reason",
+          "expected_examples",
+          "baseline_repeat_exact"
+        ],
+        "title": "RegressionCell",
+        "type": "object"
+      },
+      "RegressionCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "default": "confidence_bound",
+            "enum": [
+              "confidence_bound",
+              "observed"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "general_lm",
+              "unrelated",
+              "neighbourhood"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "dataset_id": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Dataset Id",
+            "type": "string"
+          },
+          "max_absolute_loss": {
+            "minimum": 0.0,
+            "title": "Max Absolute Loss",
+            "type": "number"
+          },
+          "max_relative_loss": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Relative Loss"
+          },
+          "maximum_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maximum Value"
+          },
+          "metric": {
+            "enum": [
+              "accuracy",
+              "mean_target_logprob",
+              "logit_difference",
+              "perplexity"
+            ],
+            "title": "Metric",
+            "type": "string"
+          },
+          "minimum_challenges": {
+            "default": 0,
+            "maximum": 4096.0,
+            "minimum": 0.0,
+            "title": "Minimum Challenges",
+            "type": "integer"
+          },
+          "minimum_examples": {
+            "default": 1,
+            "maximum": 4096.0,
+            "minimum": 1.0,
+            "title": "Minimum Examples",
+            "type": "integer"
+          },
+          "minimum_groups": {
+            "default": 6,
+            "maximum": 4096.0,
+            "minimum": 1.0,
+            "title": "Minimum Groups",
+            "type": "integer"
+          },
+          "minimum_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Value"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "required_relations": {
+            "items": {
+              "enum": [
+                "direct",
+                "inverse",
+                "paraphrase",
+                "neighbourhood",
+                "multi_hop",
+                "other"
+              ],
+              "type": "string"
+            },
+            "maxItems": 6,
+            "title": "Required Relations",
+            "type": "array"
+          },
+          "split": {
+            "default": "val",
+            "enum": [
+              "dev",
+              "val",
+              "test"
+            ],
+            "title": "Split",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "category",
+          "dataset_id",
+          "metric",
+          "max_absolute_loss"
+        ],
+        "title": "RegressionCheck",
+        "type": "object"
+      },
+      "RegressionEvidence": {
+        "additionalProperties": false,
+        "properties": {
+          "check_index": {
+            "title": "Check Index",
+            "type": "integer"
+          },
+          "dataset_tasks_valid": {
+            "title": "Dataset Tasks Valid",
+            "type": "boolean"
+          },
+          "evaluation_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Evaluation Id",
+            "type": "string"
+          },
+          "expected_examples": {
+            "title": "Expected Examples",
+            "type": "integer"
+          },
+          "phase": {
+            "enum": [
+              "baseline",
+              "candidate",
+              "no_op",
+              "candidate_repeat"
+            ],
+            "title": "Phase",
+            "type": "string"
+          }
+        },
+        "required": [
+          "check_index",
+          "phase",
+          "evaluation_id",
+          "expected_examples",
+          "dataset_tasks_valid"
+        ],
+        "title": "RegressionEvidence",
+        "type": "object"
+      },
+      "RegressionReport": {
+        "additionalProperties": false,
+        "properties": {
+          "base_fingerprint": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Base Fingerprint",
+            "type": "string"
+          },
+          "baseline_origin": {
+            "enum": [
+              "original_checkpoint",
+              "current_state"
+            ],
+            "title": "Baseline Origin",
+            "type": "string"
+          },
+          "catalog_eligible": {
+            "const": false,
+            "default": false,
+            "title": "Catalog Eligible",
+            "type": "boolean"
+          },
+          "comparison_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparison Id"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ExecutionCounts"
+          },
+          "decision": {
+            "enum": [
+              "passed",
+              "blocked",
+              "inconclusive",
+              "descriptive"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/RegressionEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "limitation": {
+            "title": "Limitation",
+            "type": "string"
+          },
+          "matrix": {
+            "items": {
+              "$ref": "#/components/schemas/RegressionCell"
+            },
+            "title": "Matrix",
+            "type": "array"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "patch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patch Id"
+          },
+          "policy_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Policy Digest",
+            "type": "string"
+          },
+          "preservation_family_size": {
+            "title": "Preservation Family Size",
+            "type": "integer"
+          },
+          "primary_evaluation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Evaluation Id"
+          },
+          "regression_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Regression Id",
+            "type": "string"
+          },
+          "request": {
+            "discriminator": {
+              "mapping": {
+                "baseline_only": "#/components/schemas/BaselineRegressionRequest",
+                "candidate": "#/components/schemas/CandidateRegressionRequest"
+              },
+              "propertyName": "mode"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CandidateRegressionRequest"
+              },
+              {
+                "$ref": "#/components/schemas/BaselineRegressionRequest"
+              }
+            ],
+            "title": "Request"
+          },
+          "request_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Request Digest",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "scientific_gate_passed": {
+            "title": "Scientific Gate Passed",
+            "type": "boolean"
+          },
+          "semantic_consistency_status": {
+            "const": "unavailable",
+            "default": "unavailable",
+            "title": "Semantic Consistency Status",
+            "type": "string"
+          },
+          "semantic_contradictions": {
+            "title": "Semantic Contradictions",
+            "type": "null"
+          },
+          "source_content_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Content Digest",
+            "type": "string"
+          },
+          "source_state_id": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source State Id",
+            "type": "string"
+          },
+          "source_unchanged": {
+            "title": "Source Unchanged",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "incomplete",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target_decision": {
+            "anyOf": [
+              {
+                "enum": [
+                  "supported",
+                  "rejected",
+                  "inconclusive",
+                  "descriptive"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Decision"
+          }
+        },
+        "required": [
+          "regression_id",
+          "request_digest",
+          "policy_digest",
+          "request",
+          "model_id",
+          "patch_id",
+          "base_fingerprint",
+          "source_state_id",
+          "source_content_digest",
+          "baseline_origin",
+          "source_unchanged",
+          "comparison_id",
+          "target_decision",
+          "status",
+          "decision",
+          "scientific_gate_passed",
+          "preservation_family_size",
+          "counts",
+          "evidence",
+          "matrix",
+          "limitation"
+        ],
+        "title": "RegressionReport",
         "type": "object"
       },
       "ResetRequest": {
@@ -7706,6 +8406,274 @@
           }
         ],
         "summary": "Get Comparison",
+        "tags": [
+          "Evaluation"
+        ]
+      }
+    },
+    "/api/v1/evaluations/regressions/run": {
+      "post": {
+        "operationId": "run_regression_api_v1_evaluations_regressions_run_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "baseline_only": "#/components/schemas/BaselineRegressionRequest",
+                    "candidate": "#/components/schemas/CandidateRegressionRequest"
+                  },
+                  "propertyName": "mode"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CandidateRegressionRequest"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BaselineRegressionRequest"
+                  }
+                ],
+                "title": "Request"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegressionReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Run Regression",
+        "tags": [
+          "Evaluation"
+        ]
+      }
+    },
+    "/api/v1/evaluations/regressions/{regression_id}": {
+      "get": {
+        "operationId": "get_regression_api_v1_evaluations_regressions__regression_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "regression_id",
+            "required": true,
+            "schema": {
+              "title": "Regression Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegressionReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Regression",
         "tags": [
           "Evaluation"
         ]

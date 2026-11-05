@@ -11,6 +11,11 @@ import type { components, paths } from "./schema";
 type Schemas = components["schemas"];
 export type EvaluationRequest = Schemas["EvaluationRequest"];
 export type ComparisonRequest = Schemas["ComparisonRequest"];
+export type CandidateRegressionRequest = Schemas["CandidateRegressionRequest"];
+export type BaselineRegressionRequest = Schemas["BaselineRegressionRequest"];
+export type RegressionRequest = CandidateRegressionRequest | BaselineRegressionRequest;
+export type RegressionCheck = Schemas["RegressionCheck"];
+export type RegressionReport = Schemas["RegressionReport"];
 export type EvaluationMetric = Schemas["MetricRequirement"]["metric"];
 export type LoadModelRequest = Schemas["LoadModelRequest"];
 export type ModelInfo = Schemas["ModelInfo"];
@@ -119,6 +124,8 @@ async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Re
 }
 
 export const apiClient = {
+  runRegression: (body: RegressionRequest) => unwrap(http.POST("/api/v1/evaluations/regressions/run", { body })),
+  getRegression: (regressionId: string) => unwrap(http.GET("/api/v1/evaluations/regressions/{regression_id}", { params: { path: { regression_id: regressionId } } })),
   runComparison: (body: ComparisonRequest) => unwrap(http.POST("/api/v1/evaluations/comparisons/run", { body })),
   runEvaluation: (body: EvaluationRequest) => unwrap(http.POST("/api/v1/evaluations/run", { body })),
   getEvaluation: (evaluationId: string) => unwrap(http.GET("/api/v1/evaluations/{evaluation_id}", { params: { path: { evaluation_id: evaluationId } } })),
