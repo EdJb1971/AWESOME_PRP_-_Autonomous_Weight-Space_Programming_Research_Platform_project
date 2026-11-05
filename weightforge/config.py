@@ -109,6 +109,10 @@ class Settings(BaseSettings):
     local_llm_model: str = Field(
         "local-model", min_length=1, max_length=128, description="Model name when using local_llm_url"
     )
+    llama_quantize_binary: Path | None = Field(
+        None, description="Optional path to llama-quantize binary for external GGUF quantization"
+    )
+    ollama_binary: Path | None = Field(None, description="Optional path to ollama CLI binary for running ollama create")
 
     @field_validator("auth_token")
     @classmethod

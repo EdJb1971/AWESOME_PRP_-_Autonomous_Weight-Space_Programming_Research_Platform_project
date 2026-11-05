@@ -36,8 +36,40 @@ class PinArtifactRequest(BaseModel):
 class ExportSpec(BaseModel):
     model_id: str = Field(..., pattern=r"^[a-zA-Z0-9_\-]+$", description="Model identifier")
     target_format: str = Field(..., description="Format to export: gguf or ollama")
-    quantization: str | None = Field(None, description="Optional quantization method, e.g., Q4_K_M")
+    quantization: str | None = Field(None, description="Optional quantization method, e.g., F32, F16, Q8_0, Q4_0")
     parity_tolerance: float = Field(1e-3, description="Maximum acceptable absolute numerical delta")
+    output_name: str | None = Field(
+        None, pattern=r"^[A-Za-z0-9][A-Za-z0-9._\-]{0,63}$", description="Safe output name under exports/"
+    )
+    prompts: list[str] = Field(default_factory=lambda: ["clean", "clean corrupt"], min_length=1, max_length=8)
+    run_ollama_create: bool = False
+
+
+class ExportParityReport(BaseModel):
+    prompts_tested: int
+    max_abs_logit_delta: float
+    mean_abs_logit_delta: float
+    top1_agreement: float
+    top5_agreement: float
+    reproducibility_level: str
+    tolerance: float
+    passed: bool
+
+
+class ExportResult(BaseModel):
+    export_id: str
+    model_id: str
+    state_id: str
+    content_digest: str
+    target_format: str
+    quantization: str
+    gguf_path: str
+    gguf_sha256: str
+    modelfile_path: str | None = None
+    modelfile_content: str | None = None
+    ollama_created: bool = False
+    parity: ExportParityReport
+    verified: bool
 
 
 class LayerInfo(BaseModel):

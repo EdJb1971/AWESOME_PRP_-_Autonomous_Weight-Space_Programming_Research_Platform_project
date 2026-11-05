@@ -8,15 +8,15 @@
 
 ## Where we are
 
-> **Last updated:** 2026-11-05 · **Phase:** 7 complete (next is Phase 8 Interop & export)
+> **Last updated:** 2026-11-05 · **Phase:** 8 complete (Milestone M5 complete; next is Phase 9 Frontier research features)
 >
-> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify · 2.2 Durable journals/restart restore · 2.3 Hardened edits/budgets/preview/uploads · 2.4 Verified checkpoint saving · 3.1 Dataset registry · 3.2 Evaluation engine · 3.3 Controls/statistics · 3.4 Off-target regression suite · 3.5 Contamination controls · 4.1 One service layer · 4.2 Typed experiment DAG · 4.3 Catalog v2: reproducible artifacts · 5.1 Shell & UX foundations · 5.2 Model explorer · 5.3 Activation lab · 5.4 Patch studio · 5.5 Evaluation dashboard · 5.6 Experiment graph & catalog · 6.1 Tool layer & MCP server · 6.2 Budgets & approvals, done right · 6.3 Built-in research agent · 6.4 Live streaming & control · 6.5 Agent evaluation harness · 7.1 Real memory manager · 7.2 Quantised models · 7.3 Performance
+> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify · 2.2 Durable journals/restart restore · 2.3 Hardened edits/budgets/preview/uploads · 2.4 Verified checkpoint saving · 3.1 Dataset registry · 3.2 Evaluation engine · 3.3 Controls/statistics · 3.4 Off-target regression suite · 3.5 Contamination controls · 4.1 One service layer · 4.2 Typed experiment DAG · 4.3 Catalog v2: reproducible artifacts · 5.1 Shell & UX foundations · 5.2 Model explorer · 5.3 Activation lab · 5.4 Patch studio · 5.5 Evaluation dashboard · 5.6 Experiment graph & catalog · 6.1 Tool layer & MCP server · 6.2 Budgets & approvals, done right · 6.3 Built-in research agent · 6.4 Live streaming & control · 6.5 Agent evaluation harness · 7.1 Real memory manager · 7.2 Quantised models · 7.3 Performance · 8.1 Real GGUF export · 8.2 Ollama export · 8.3 Notebook & scripting API
 >
-> **Next:** **8.1 Real GGUF export.** Export merged checkpoints to GGUF with `safe_path()` confinement and runtime logit/top-k parity verification.
+> **Next:** **9.1 Attribution patching.** Gradient-based approximation of activation patching over all layers and positions in one backward pass.
 >
-> **Research alignment (2026-11-05):** Generic objectives, analysis-only experiments, conversational/relational evaluation, external-checkpoint comparison and selective restoration are explicit planned requirements. See [experiment design](docs/experiment-design.md). Phases 0–7 are complete.
+> **Research alignment (2026-11-05):** Generic objectives, analysis-only experiments, conversational/relational evaluation, external-checkpoint comparison and selective restoration are explicit planned requirements. See [experiment design](docs/experiment-design.md). Phases 0–8 (Milestones M1–M5) are complete.
 >
-> **State of the build:** Through 7.3 (Phase 7 complete), WeightForge supports 8-bit and 4-bit quantised model loading (`quantization: "8bit" | "4bit"`) with `content_digest` covering packed weights plus scales, dequantised target-copy edits (`requantised: true`, `quantisation_error_l2`, `quantisation_warning`) and exact **R1** packed-representation revert; default `torch.svd_lowrank` truncated SVD for matrices ≥64×64 (`exact_svd=True` opt-in, fixing D16); background jobs with progress and cancellation (`/api/v1/jobs*`); and reproducible performance benchmarks (`scripts/benchmark_performance.py`, published in `README.md`, fixing AD-01). Local T1 1018 passed / 11 skips and all 18 browser tests passed. Next is 8.1. [Implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain).
+> **State of the build:** Through 8.3 (Milestone M5 complete), WeightForge exports verified runtime models to GGUF v3 (`F32`, `F16`, `Q8_0`) and Ollama `.Modelfile` under `data_dir/exports` (`POST /api/v1/models/export`), reloads the exported GGUF to verify runtime **R2**/**R3** logit and top-k parity (fixing D11), invokes optional external `llama_quantize_binary` / `ollama_binary` tools with argument lists (`shell=False`), and ships the typed `weightforge.client` (`WeightForgeClient`) Python package for Jupyter notebooks and scripts (`docs/notebook-client.md`). Local T1 1078 passed / 11 skips and all 18 browser tests passed. Next is 9.1. [Implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain).
 >
 > Update this block at the end of every slice. Conventions and gotchas: [AGENTS.md](AGENTS.md).
 
@@ -647,18 +647,20 @@ By now the UI works end to end, because each slice added minimal wiring. This ph
 
 ## Phase 8: Interop & export (→ M5 complete)
 
-### - [ ] 8.1 Real GGUF export (M)
+### - [x] 8.1 Real GGUF export (M) ✅ 2026-11-05
 - **Scope:** export via llama.cpp's conversion tooling or the `gguf` Python package, from the merged safetensors of 2.4. Optional quantisation through llama.cpp's quantize tool. **Parity check by running both** (the HF model and the GGUF model via llama.cpp bindings) on a prompt set and comparing logits or top-k agreement.
 - **Done when:**
   - **T1:** the exported file of a toy model loads in llama.cpp, and its unquantised parity reaches **R3** (fp16 tolerance). The output path uses `safe_path()`. External tools are invoked with argument lists (never shell strings), and their binary paths come from settings.
   - **T2:** for GPT-2 small (unquantised and Q4), the parity report records the logit deltas and top-k agreement and is attached to the export. Quantised parity is reported, not gated.
 - **Fixes:** D11.
 
-### - [ ] 8.2 Ollama export (S)
+### - [x] 8.2 Ollama export (S) ✅ 2026-11-05
 - **Scope:** generate a Modelfile pointing at the real GGUF, optionally running `ollama create`, plus a smoke test generation.
 
-### - [ ] 8.3 Notebook & scripting API (S)
+### - [x] 8.3 Notebook & scripting API (S) ✅ 2026-11-05
 - **Scope:** a Python client package (`weightforge.client`) generated from OpenAPI, with Jupyter examples. Researchers live in notebooks, so this is essential.
+
+> **As built (8.1–8.3):** Implemented GGUF v3 binary serialization and parsing (`write_gguf_file`, `read_gguf_file` in `weightforge/hardware/format_converter.py`) supporting `F32`, `F16`, and `Q8_0` tensor encodings with `safe_path()` confinement under `data_dir/exports`. `POST /api/v1/models/export` verifies full live state, writes the GGUF file, reloads the GGUF tensors into an isolated module copy, and verifies **R2**/**R3** logit and top-k agreement across the prompt set (`ExportParityReport`, fixing D11). Added Ollama `.Modelfile` generation (`target_format="ollama"`) and optional external `llama_quantize_binary` / `ollama_binary` execution using argument lists (`shell=False`). Added `weightforge.client` (`WeightForgeClient` in `weightforge/client/__init__.py`) and notebook documentation (`docs/notebook-client.md`). Local T1 1078 passed / 11 skips and all 18 browser tests pass, completing Phase 8 and Milestone M5.
 
 ---
 

@@ -19,15 +19,15 @@ client = TestClient(app)
 
 @pytest.mark.parametrize("model_id", ["missing", "registered"])
 @pytest.mark.parametrize("format_name", ["gguf", "ollama"])
-def test_export_501_leaves_no_artifacts_or_weight_changes(isolated_backend, model_id, format_name):
+def test_export_unloaded_or_header_only_model_returns_404_with_no_artifacts(isolated_backend, model_id, format_name):
     loader = get_tensor_loader()
     if model_id == "registered":
         loader.register_in_memory_model(model_id, {"w": torch.ones(2, 2)})
     response = client.post(
         "/api/v1/models/export", json={"model_id": model_id, "target_format": format_name}, headers=AUTH
     )
-    assert response.status_code == 501, response.text
-    assert response.json()["code"] == "not_implemented"
+    assert response.status_code == 404, response.text
+    assert response.json()["code"] == "not_found"
     assert not (isolated_backend / "exports").exists()
     assert not (isolated_backend / "weightforge.db").exists()
     if model_id == "registered":
@@ -180,7 +180,7 @@ def test_non_finite_or_excessive_toy_scaling_is_rejected(scale):
 
 def test_openapi_advertises_only_error_responses_for_unavailable_features():
     schema = app.openapi()
-    for path in ["/api/v1/models/export", "/api/v1/benchmarks/run"]:
+    for path in ["/api/v1/benchmarks/run"]:
         responses = schema["paths"][path]["post"]["responses"]
         assert not any(code.startswith("2") for code in responses)
         assert responses["501"]["content"]["application/json"]["schema"]["$ref"].endswith("ErrorResponse")

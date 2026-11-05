@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends
 
 from weightforge.core.auth import require_token
-from weightforge.core.errors import ERROR_RESPONSES, ErrorResponse
+from weightforge.core.errors import ERROR_RESPONSES
 from weightforge.hardware.format_converter import get_format_adapter
 from weightforge.hardware.memory_guard import get_memory_guard
 from weightforge.hardware.schemas import (
     CachedArtifactItem,
+    ExportResult,
     ExportSpec,
     InspectModelRequest,
     InspectTensorRequest,
@@ -79,9 +80,8 @@ async def inspect_tensor(req: InspectTensorRequest, session_id: str | None = Non
 
 @router.post(
     "/models/export",
-    status_code=501,
-    response_model=ErrorResponse,
-    summary="Unavailable until real export ships in Phase 8",
+    response_model=ExportResult,
+    summary="Export a loaded runtime model to GGUF or Ollama Modelfile with R3 parity check",
 )
 async def export_model(req: ExportSpec):
     adapter = get_format_adapter()

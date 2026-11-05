@@ -864,7 +864,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Unavailable until real export ships in Phase 8 */
+        /** Export a loaded runtime model to GGUF or Ollama Modelfile with R3 parity check */
         post: operations["export_model_api_v1_models_export_post"];
         delete?: never;
         options?: never;
@@ -2987,6 +2987,56 @@ export interface components {
             /** Trials */
             trials: components["schemas"]["MatrixTrialCell"][];
         };
+        /** ExportParityReport */
+        ExportParityReport: {
+            /** Max Abs Logit Delta */
+            max_abs_logit_delta: number;
+            /** Mean Abs Logit Delta */
+            mean_abs_logit_delta: number;
+            /** Passed */
+            passed: boolean;
+            /** Prompts Tested */
+            prompts_tested: number;
+            /** Reproducibility Level */
+            reproducibility_level: string;
+            /** Tolerance */
+            tolerance: number;
+            /** Top1 Agreement */
+            top1_agreement: number;
+            /** Top5 Agreement */
+            top5_agreement: number;
+        };
+        /** ExportResult */
+        ExportResult: {
+            /** Content Digest */
+            content_digest: string;
+            /** Export Id */
+            export_id: string;
+            /** Gguf Path */
+            gguf_path: string;
+            /** Gguf Sha256 */
+            gguf_sha256: string;
+            /** Model Id */
+            model_id: string;
+            /** Modelfile Content */
+            modelfile_content?: string | null;
+            /** Modelfile Path */
+            modelfile_path?: string | null;
+            /**
+             * Ollama Created
+             * @default false
+             */
+            ollama_created: boolean;
+            parity: components["schemas"]["ExportParityReport"];
+            /** Quantization */
+            quantization: string;
+            /** State Id */
+            state_id: string;
+            /** Target Format */
+            target_format: string;
+            /** Verified */
+            verified: boolean;
+        };
         /** ExportSpec */
         ExportSpec: {
             /**
@@ -2995,16 +3045,28 @@ export interface components {
              */
             model_id: string;
             /**
+             * Output Name
+             * @description Safe output name under exports/
+             */
+            output_name?: string | null;
+            /**
              * Parity Tolerance
              * @description Maximum acceptable absolute numerical delta
              * @default 0.001
              */
             parity_tolerance: number;
+            /** Prompts */
+            prompts?: string[];
             /**
              * Quantization
-             * @description Optional quantization method, e.g., Q4_K_M
+             * @description Optional quantization method, e.g., F32, F16, Q8_0, Q4_0
              */
             quantization?: string | null;
+            /**
+             * Run Ollama Create
+             * @default false
+             */
+            run_ollama_create: boolean;
             /**
              * Target Format
              * @description Format to export: gguf or ollama
@@ -10506,6 +10568,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportResult"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -10578,7 +10649,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Successful Response */
+            /** @description Not Implemented */
             501: {
                 headers: {
                     [name: string]: unknown;

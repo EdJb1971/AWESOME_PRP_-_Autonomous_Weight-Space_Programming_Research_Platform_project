@@ -3893,6 +3893,138 @@
         "title": "ExperimentSpecExecutionReport",
         "type": "object"
       },
+      "ExportParityReport": {
+        "properties": {
+          "max_abs_logit_delta": {
+            "title": "Max Abs Logit Delta",
+            "type": "number"
+          },
+          "mean_abs_logit_delta": {
+            "title": "Mean Abs Logit Delta",
+            "type": "number"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          },
+          "prompts_tested": {
+            "title": "Prompts Tested",
+            "type": "integer"
+          },
+          "reproducibility_level": {
+            "title": "Reproducibility Level",
+            "type": "string"
+          },
+          "tolerance": {
+            "title": "Tolerance",
+            "type": "number"
+          },
+          "top1_agreement": {
+            "title": "Top1 Agreement",
+            "type": "number"
+          },
+          "top5_agreement": {
+            "title": "Top5 Agreement",
+            "type": "number"
+          }
+        },
+        "required": [
+          "prompts_tested",
+          "max_abs_logit_delta",
+          "mean_abs_logit_delta",
+          "top1_agreement",
+          "top5_agreement",
+          "reproducibility_level",
+          "tolerance",
+          "passed"
+        ],
+        "title": "ExportParityReport",
+        "type": "object"
+      },
+      "ExportResult": {
+        "properties": {
+          "content_digest": {
+            "title": "Content Digest",
+            "type": "string"
+          },
+          "export_id": {
+            "title": "Export Id",
+            "type": "string"
+          },
+          "gguf_path": {
+            "title": "Gguf Path",
+            "type": "string"
+          },
+          "gguf_sha256": {
+            "title": "Gguf Sha256",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "modelfile_content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modelfile Content"
+          },
+          "modelfile_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modelfile Path"
+          },
+          "ollama_created": {
+            "default": false,
+            "title": "Ollama Created",
+            "type": "boolean"
+          },
+          "parity": {
+            "$ref": "#/components/schemas/ExportParityReport"
+          },
+          "quantization": {
+            "title": "Quantization",
+            "type": "string"
+          },
+          "state_id": {
+            "title": "State Id",
+            "type": "string"
+          },
+          "target_format": {
+            "title": "Target Format",
+            "type": "string"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "export_id",
+          "model_id",
+          "state_id",
+          "content_digest",
+          "target_format",
+          "quantization",
+          "gguf_path",
+          "gguf_sha256",
+          "parity",
+          "verified"
+        ],
+        "title": "ExportResult",
+        "type": "object"
+      },
       "ExportSpec": {
         "properties": {
           "model_id": {
@@ -3901,11 +4033,33 @@
             "title": "Model Id",
             "type": "string"
           },
+          "output_name": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._\\-]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Safe output name under exports/",
+            "title": "Output Name"
+          },
           "parity_tolerance": {
             "default": 0.001,
             "description": "Maximum acceptable absolute numerical delta",
             "title": "Parity Tolerance",
             "type": "number"
+          },
+          "prompts": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Prompts",
+            "type": "array"
           },
           "quantization": {
             "anyOf": [
@@ -3916,8 +4070,13 @@
                 "type": "null"
               }
             ],
-            "description": "Optional quantization method, e.g., Q4_K_M",
+            "description": "Optional quantization method, e.g., F32, F16, Q8_0, Q4_0",
             "title": "Quantization"
+          },
+          "run_ollama_create": {
+            "default": false,
+            "title": "Run Ollama Create",
+            "type": "boolean"
           },
           "target_format": {
             "description": "Format to export: gguf or ollama",
@@ -16477,6 +16636,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -16565,7 +16734,7 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Not Implemented"
           }
         },
         "security": [
@@ -16573,7 +16742,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Unavailable until real export ships in Phase 8",
+        "summary": "Export a loaded runtime model to GGUF or Ollama Modelfile with R3 parity check",
         "tags": [
           "Inspection & Hardware"
         ]
