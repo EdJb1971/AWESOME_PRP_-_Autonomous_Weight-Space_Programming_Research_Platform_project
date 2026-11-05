@@ -103,6 +103,7 @@ def main() -> None:
     spec.add_argument("--out", type=Path, default=FRONTEND_DIR / "openapi.json")
 
     sub.add_parser("mcp", help="Run the WeightForge Model Context Protocol (MCP) server over stdio")
+    sub.add_parser("setup", help="Initialize WeightForge data directory, bearer token, and starter datasets")
 
     args = parser.parse_args()
     if args.command in {"serve", "dev"}:
@@ -133,6 +134,18 @@ def main() -> None:
         from weightforge.orchestrator.mcp_server import run_mcp_stdio_loop
 
         asyncio.run(run_mcp_stdio_loop())
+    elif args.command == "setup":
+        from weightforge.core.auth import get_auth_token
+        from weightforge.datasets.router import import_starter
+        from weightforge.orchestrator.db_models import run_migrations_sync
+
+        settings.ensure_dirs()
+        run_migrations_sync()
+        token = get_auth_token()
+        for key in ("factual", "preferences", "code", "safety"):
+            import_starter(key)
+        print(f"WeightForge setup complete at: {settings.data_dir}")
+        print(f"Bearer token initialized ({len(token)} chars) and 4 starter datasets imported.")
 
 
 if __name__ == "__main__":

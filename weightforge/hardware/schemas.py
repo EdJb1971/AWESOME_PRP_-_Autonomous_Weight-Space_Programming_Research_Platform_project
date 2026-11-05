@@ -33,6 +33,16 @@ class PinArtifactRequest(BaseModel):
     pinned: bool = True
 
 
+class DebugBundleResponse(BaseModel):
+    generated_at: str
+    versions: dict[str, str]
+    telemetry: SystemResourceResponse
+    loaded_models: list[dict[str, object]]
+    verification_reports: list[dict[str, object]]
+    background_jobs: list[dict[str, object]]
+    redacted_settings: dict[str, object]
+
+
 class ExportSpec(BaseModel):
     model_id: str = Field(..., pattern=r"^[a-zA-Z0-9_\-]+$", description="Model identifier")
     target_format: str = Field(..., description="Format to export: gguf or ollama")

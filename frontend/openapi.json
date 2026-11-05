@@ -3463,6 +3463,64 @@
         "title": "DatasetSplitLeakage",
         "type": "object"
       },
+      "DebugBundleResponse": {
+        "properties": {
+          "background_jobs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Background Jobs",
+            "type": "array"
+          },
+          "generated_at": {
+            "title": "Generated At",
+            "type": "string"
+          },
+          "loaded_models": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Loaded Models",
+            "type": "array"
+          },
+          "redacted_settings": {
+            "additionalProperties": true,
+            "title": "Redacted Settings",
+            "type": "object"
+          },
+          "telemetry": {
+            "$ref": "#/components/schemas/SystemResourceResponse"
+          },
+          "verification_reports": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Verification Reports",
+            "type": "array"
+          },
+          "versions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Versions",
+            "type": "object"
+          }
+        },
+        "required": [
+          "generated_at",
+          "versions",
+          "telemetry",
+          "loaded_models",
+          "verification_reports",
+          "background_jobs",
+          "redacted_settings"
+        ],
+        "title": "DebugBundleResponse",
+        "type": "object"
+      },
       "ErrorResponse": {
         "properties": {
           "code": {
@@ -23379,6 +23437,112 @@
           }
         ],
         "summary": "Pin System Cache Artifact",
+        "tags": [
+          "Inspection & Hardware"
+        ]
+      }
+    },
+    "/api/v1/system/debug-bundle": {
+      "get": {
+        "operationId": "get_system_debug_bundle_api_v1_system_debug_bundle_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DebugBundleResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get System Debug Bundle",
         "tags": [
           "Inspection & Hardware"
         ]

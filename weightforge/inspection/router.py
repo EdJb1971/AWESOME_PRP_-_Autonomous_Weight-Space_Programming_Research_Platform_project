@@ -6,6 +6,7 @@ from weightforge.hardware.format_converter import get_format_adapter
 from weightforge.hardware.memory_guard import get_memory_guard
 from weightforge.hardware.schemas import (
     CachedArtifactItem,
+    DebugBundleResponse,
     ExportResult,
     ExportSpec,
     InspectModelRequest,
@@ -42,6 +43,67 @@ async def pin_system_cache_artifact(kind: str, artifact_id: str, req: PinArtifac
 @router.delete("/system/caches/{kind}/{artifact_id}")
 async def delete_system_cache_artifact(kind: str, artifact_id: str):
     return get_memory_guard().delete_disk_artifact(kind, artifact_id)
+
+
+@router.get("/system/debug-bundle", response_model=DebugBundleResponse)
+async def get_system_debug_bundle():
+    import datetime
+    import platform
+
+    import torch
+    import transformers
+
+    from weightforge.config import get_settings
+    from weightforge.core.provenance import get_source_provenance
+    from weightforge.runtime.models import get_model_runtime
+    from weightforge.services.jobs import get_job_manager
+    from weightforge.transforms.rollback_manager import get_rollback_manager
+
+    settings = get_settings()
+    telemetry = get_memory_guard().get_system_telemetry()
+    models_list = get_model_runtime().list()
+    verify_reports: list[dict[str, object]] = []
+    for m in models_list:
+        try:
+            rep = get_rollback_manager().report(m.model_id, mode="fast")
+            verify_reports.append(rep.model_dump(mode="json"))
+        except Exception as exc:  # noqa: BLE001
+            verify_reports.append({"model_id": m.model_id, "success": False, "error": str(exc)})
+
+    jobs_list = [j.model_dump(mode="json") for j in get_job_manager().list_jobs()]
+    raw_settings = settings.model_dump(mode="json")
+    for secret_key in ("auth_token", "gemini_api_key"):
+        if raw_settings.get(secret_key):
+            raw_settings[secret_key] = "***REDACTED***"
+
+    return DebugBundleResponse(
+        generated_at=datetime.datetime.now(datetime.UTC).isoformat(),
+        versions={
+            **get_source_provenance(),
+            "python": platform.python_version(),
+            "platform": platform.platform(),
+            "torch": torch.__version__,
+            "transformers": transformers.__version__,
+        },
+        telemetry=telemetry,
+        loaded_models=[
+            {
+                "model_id": m.model_id,
+                "model_type": m.model_type,
+                "device": m.device,
+                "dtype": m.dtype,
+                "quantization": m.quantization,
+                "base_fingerprint": m.base_fingerprint,
+                "state_id": m.state_id,
+                "content_digest": m.content_digest,
+                "integrity": m.integrity,
+            }
+            for m in models_list
+        ],
+        verification_reports=verify_reports,
+        background_jobs=jobs_list,
+        redacted_settings=raw_settings,
+    )
 
 
 @router.post("/models/inspect", response_model=ModelArchitectureManifest)
