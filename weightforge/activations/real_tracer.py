@@ -18,6 +18,7 @@ from weightforge.config import get_settings
 from weightforge.core.errors import Invalid, NotFound, StateIntegrityError
 from weightforge.core.paths import safe_path
 from weightforge.core.provenance import get_source_provenance
+from weightforge.hardware.memory_guard import get_memory_guard
 from weightforge.runtime.checkpoints import read_json
 from weightforge.runtime.models import get_model_runtime
 from weightforge.runtime.structure import activation_tensor, encoded_prompt
@@ -113,6 +114,7 @@ def capture_forward(handle, ids, mask, names: list[str], *, limit=CAPTURE_LIMIT)
     )
     if estimate > limit:
         raise Invalid("Requested activations exceed the trace capture budget")
+    get_memory_guard().admit_allocation(estimate, device="cpu", context="activation trace capture")
     captured = {}
     hooks = []
     byte_count = 0
@@ -302,16 +304,24 @@ def _cache_paths(trace_id: str):
 
 
 def _store_cache(result: RealTraceResult, captured: dict[str, torch.Tensor]):
+    from weightforge.hardware.memory_guard import get_memory_guard
+
     root, metadata_path, tensor_path = _cache_paths(result.trace_id)
     root.mkdir(parents=True, exist_ok=True)
     save_file({key: value.contiguous() for key, value in captured.items()}, tensor_path)
     metadata_path.write_text(
         json.dumps(
-            {"schema_version": 1, "result": result.model_dump(mode="json"), "tensor_sha256": _file_hash(tensor_path)},
+            {
+                "schema_version": 1,
+                "pinned": False,
+                "result": result.model_dump(mode="json"),
+                "tensor_sha256": _file_hash(tensor_path),
+            },
             ensure_ascii=False,
         ),
         encoding="utf-8",
     )
+    get_memory_guard().enforce_disk_retention("activation_cache")
 
 
 def load_cached_activations(model_id: str, trace_id: str) -> tuple[RealTraceResult, dict[str, torch.Tensor]]:

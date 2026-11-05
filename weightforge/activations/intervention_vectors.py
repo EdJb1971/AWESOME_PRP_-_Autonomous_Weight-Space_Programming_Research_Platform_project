@@ -65,11 +65,19 @@ def store_direction(handle, hook_point, tensor, source, positive_inputs, negativ
     save_file({"direction": tensor.clone()}, payload)
     metadata.write_text(
         json.dumps(
-            {"schema_version": 1, "vector": info.model_dump(mode="json"), "tensor_sha256": _file_hash(payload)},
+            {
+                "schema_version": 1,
+                "pinned": False,
+                "vector": info.model_dump(mode="json"),
+                "tensor_sha256": _file_hash(payload),
+            },
             ensure_ascii=False,
         ),
         encoding="utf-8",
     )
+    from weightforge.hardware.memory_guard import get_memory_guard
+
+    get_memory_guard().enforce_disk_retention("steering_vector")
     return info
 
 

@@ -88,6 +88,15 @@ class Settings(BaseSettings):
     max_wfpatch_compression_ratio: float = Field(
         50.0, ge=1.0, le=1000.0, description="Maximum zip compression ratio (zip-bomb guard)"
     )
+    max_tensor_cache_mb: float = Field(
+        256.0, gt=0.0, le=65536.0, description="In-memory LRU tensor slice cache ceiling in MB"
+    )
+    max_activation_cache_files: int = Field(
+        64, ge=1, le=10000, description="Maximum on-disk activation snapshot files before unpinned LRU eviction"
+    )
+    max_steering_vector_files: int = Field(
+        128, ge=1, le=10000, description="Maximum on-disk steering direction files before unpinned LRU eviction"
+    )
     gemini_api_key: str | None = Field(
         None, description="Optional Gemini API key for the built-in research agent (WEIGHTFORGE_GEMINI_API_KEY)"
     )

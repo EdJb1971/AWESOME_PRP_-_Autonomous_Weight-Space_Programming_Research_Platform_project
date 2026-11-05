@@ -4,9 +4,33 @@ from pydantic import BaseModel, Field
 class SystemResourceResponse(BaseModel):
     vram_allocated_mb: float = Field(..., description="Allocated VRAM in megabytes")
     vram_reserved_mb: float = Field(..., description="Reserved VRAM in megabytes")
+    vram_ceiling_mb: float = Field(7680.0, description="Configured VRAM ceiling in megabytes")
     ram_allocated_mb: float = Field(..., description="Host RAM allocated in megabytes")
+    ram_ceiling_mb: float = Field(15360.0, description="Configured host RAM ceiling in megabytes")
+    model_ram_mb: float = Field(0.0, description="Loaded runtime models memory footprint in megabytes")
+    tensor_cache_mb: float = Field(0.0, description="In-memory LRU tensor slice cache footprint in megabytes")
+    tensor_cache_entries: int = Field(0, description="Number of cached (model_id, tensor) entries")
+    activation_cache_mb: float = Field(0.0, description="On-disk activation snapshot cache size in megabytes")
+    activation_cache_count: int = Field(0, description="Number of on-disk activation snapshots")
+    steering_vectors_mb: float = Field(0.0, description="On-disk steering direction profiles size in megabytes")
+    steering_vectors_count: int = Field(0, description="Number of on-disk steering direction profiles")
     active_device: str = Field(..., description="Currently selected acceleration device")
     threshold_exceeded: bool = Field(..., description="Whether VRAM or RAM thresholds are exceeded")
+
+
+class CachedArtifactItem(BaseModel):
+    artifact_id: str
+    kind: str
+    model_id: str
+    state_id: str
+    size_bytes: int
+    pinned: bool = False
+    referenced_by_experiment: bool = False
+    created_or_modified_ns: int
+
+
+class PinArtifactRequest(BaseModel):
+    pinned: bool = True
 
 
 class ExportSpec(BaseModel):

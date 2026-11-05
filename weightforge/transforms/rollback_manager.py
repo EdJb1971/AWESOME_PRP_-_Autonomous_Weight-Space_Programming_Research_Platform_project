@@ -65,7 +65,7 @@ class RollbackManager:
             observed = loader.load_tensor_slice(model_id, name)
             if self.compute_sha256(observed) != expected_hash:
                 raise StateIntegrityError(f"Live write differs from stored values: {name}")
-            get_memory_guard().cache_cpu_tensor(name, candidate)
+            get_memory_guard().cache_cpu_tensor(name, candidate, model_id=model_id)
             if handle is not None:
                 handle.commit_state([record.state_manifest() for record in records], {name: candidate})
                 self._persist(model_id, records)
@@ -76,7 +76,7 @@ class RollbackManager:
                 parameter.copy_(current.to(parameter))
             if handle:
                 handle.restore_ledger(snapshot)
-            get_memory_guard().forget_tensors([name])
+            get_memory_guard().forget_tensors([name], model_id=model_id)
             raise
         self._records[model_id] = records
         self._expected[model_id, name] = expected_hash

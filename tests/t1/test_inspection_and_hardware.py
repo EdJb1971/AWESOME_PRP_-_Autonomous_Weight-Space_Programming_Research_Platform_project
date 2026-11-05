@@ -94,7 +94,7 @@ async def test_memory_guard_eviction():
     dummy_tensor = torch.randn(10, 10)
     allocated = await guard.allocate_tensor_slice("layer1", dummy_tensor, device="cpu")
     assert allocated.shape == (10, 10)
-    assert "layer1" in guard._allocated_slices
+    assert ("default", "layer1") in guard._allocated_slices
     evicted = guard.evict_inactive_tensors()
     assert evicted >= 1
     assert len(guard._allocated_slices) == 0

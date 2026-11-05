@@ -16,7 +16,7 @@ from weightforge.activations.real_tracer import (
     load_cached_activations,
 )
 from weightforge.core.auth import require_token
-from weightforge.core.errors import ERROR_RESPONSES
+from weightforge.core.errors import ERROR_RESPONSES, Invalid, NotFound, StateIntegrityError
 from weightforge.runtime.checkpoint_saves import SaveCheckpointRequest, SavedCheckpoint, save_checkpoint
 from weightforge.runtime.models import get_model_runtime
 from weightforge.runtime.schemas import LoadModelRequest, ModelInfo, UnloadResult
@@ -126,6 +126,50 @@ def read_vector(model_id: str, vector_id: str):
     with handle.lock:
         handle.verify_state()
         return load_direction(handle, vector_id)[0]
+
+
+@router.get("/{model_id}/vectors", response_model=list[VectorInfo])
+def list_vectors(model_id: str):
+    from weightforge.activations.intervention_vectors import load_direction
+
+    handle = get_model_runtime().get(model_id)
+    root = get_model_runtime()._handles[model_id].checkpoint_path  # verified loaded
+    _ = root
+    from weightforge.config import get_settings
+
+    vec_root = get_settings().data_dir / "steering-vectors"
+    if not vec_root.is_dir():
+        return []
+    items: list[VectorInfo] = []
+    with handle.lock:
+        handle.verify_state()
+        for meta in sorted(vec_root.glob("*.json")):
+            try:
+                info, _ = load_direction(handle, meta.stem)
+                if info.model_id == model_id:
+                    items.append(info)
+            except (Invalid, NotFound, StateIntegrityError):
+                continue
+    return items
+
+
+@router.delete("/{model_id}/vectors/{vector_id}")
+def delete_vector(model_id: str, vector_id: str):
+    from weightforge.hardware.memory_guard import get_memory_guard
+
+    handle = get_model_runtime().get(model_id)
+    with handle.lock:
+        handle.verify_state()
+        load_direction(handle, vector_id)
+        return get_memory_guard().delete_disk_artifact("steering_vector", vector_id)
+
+
+@router.delete("/{model_id}/traces/{trace_id}")
+def delete_cached_trace(model_id: str, trace_id: str):
+    from weightforge.hardware.memory_guard import get_memory_guard
+
+    load_cached_activations(model_id, trace_id)
+    return get_memory_guard().delete_disk_artifact("activation_cache", trace_id)
 
 
 @router.get("/{model_id}/patches", response_model=PatchStack)

@@ -290,9 +290,9 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
                 <Cpu className="w-3.5 h-3.5 text-indigo-400" />
                 <span>{telemetry.data.active_device}</span>
               </div>
-              <div className="flex items-center gap-1.5 text-slate-300">
+              <div className="flex items-center gap-1.5 text-slate-300" title={`Models: ${(telemetry.data.model_ram_mb ?? 0).toFixed(2)} MB · Cache: ${(telemetry.data.tensor_cache_mb ?? 0).toFixed(2)} MB (${telemetry.data.tensor_cache_entries ?? 0} slices)`}>
                 <HardDrive className="w-3.5 h-3.5 text-indigo-400" />
-                <span>RAM: {telemetry.data.ram_allocated_mb.toFixed(0)} MB</span>
+                <span>RAM: {telemetry.data.ram_allocated_mb.toFixed(0)}/{(telemetry.data.ram_ceiling_mb ?? 15360).toFixed(0)} MB</span>
               </div>
               {telemetry.data.threshold_exceeded && (
                 <span className="flex items-center gap-1 text-rose-400 px-2 py-0.5 rounded bg-rose-950/60 border border-rose-800 text-[10px]">

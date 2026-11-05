@@ -14,9 +14,10 @@ import torch
 from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, PreTrainedTokenizerFast
 
 from weightforge.config import get_settings
-from weightforge.core.errors import Invalid, NotFound, StateIntegrityError
+from weightforge.core.errors import Conflict, Invalid, NotFound, StateIntegrityError
 from weightforge.core.paths import safe_path
 from weightforge.core.singletons import singleton
+from weightforge.hardware.memory_guard import get_memory_guard
 from weightforge.hardware.schemas import LayerInfo
 from weightforge.hardware.tensor_loader import get_tensor_loader, validate_checkpoint_path
 from weightforge.runtime.adapters import ArchitectureAdapter, get_adapter
@@ -201,11 +202,16 @@ def validate_config(directory: Path, roots: list[Path]):
         estimate = 4 * (2 * config.vocab_size * width + layers * (4 * width**2 + 3 * width * intermediate))
         if adapter.model_type == "gpt2":
             estimate += layers * config.max_position_embeddings**2
+        est_mb = estimate / (1024**2)
         if estimate > get_settings().max_ram_mb * 1024**2:
-            raise Invalid("Config exceeds the configured host memory budget")
+            raise Conflict(
+                f"Config exceeds the configured host memory budget (estimated {est_mb:.3f} MB > ceiling {get_settings().max_ram_mb:.3f} MB)"
+            )
         config._attn_implementation = "eager"
         return config, adapter
     except (TypeError, ValueError, AttributeError) as exc:
+        if isinstance(exc, Conflict):
+            raise
         raise Invalid(f"Invalid model configuration: {exc}") from exc
 
 
@@ -301,16 +307,23 @@ class ModelRuntime:
         if not safe:
             signatures = [{"path": str(p), "size": p.stat().st_size, "mtime_ns": p.stat().st_mtime_ns} for p in files]
         total_bytes = sum(p.stat().st_size for p in files)
-        if total_bytes * 3 + psutil.Process().memory_info().rss > settings.max_ram_mb * 1024**2:
-            raise Invalid("Checkpoint exceeds remaining host memory budget")
         device = request.device or settings.device or "cpu"
         if device not in {"cpu", "cuda:0", "mps"}:
             raise Invalid("Unsupported model device")
+        get_memory_guard().admit_allocation(total_bytes * 2, device=device, context="model load")
+        if total_bytes * 3 + psutil.Process().memory_info().rss > settings.max_ram_mb * 1024**2:
+            est_mb = (total_bytes * 3) / (1024**2)
+            raise Conflict(
+                f"Checkpoint exceeds remaining host memory budget (estimated {est_mb:.3f} MB > ceiling {settings.max_ram_mb:.3f} MB)"
+            )
         if device == "cuda:0":
             if not torch.cuda.is_available():
                 raise Invalid("CUDA is unavailable")
             if total_bytes * 2 + torch.cuda.memory_allocated() > settings.max_vram_mb * 1024**2:
-                raise Invalid("Checkpoint exceeds remaining VRAM budget")
+                est_vram = (total_bytes * 2) / (1024**2)
+                raise Conflict(
+                    f"Checkpoint exceeds remaining VRAM budget (estimated {est_vram:.3f} MB > ceiling {settings.max_vram_mb:.3f} MB)"
+                )
         if device == "mps" and not torch.backends.mps.is_available():
             raise Invalid("MPS is unavailable")
         try:
@@ -370,7 +383,10 @@ class ModelRuntime:
                 if missing:
                     raise Invalid(f"Missing checkpoint parameters: {sorted(missing)[:8]}")
                 if sum(math.prod(v[0]) for v in metadata.values()) * 4 > settings.max_ram_mb * 1024**2:
-                    raise Invalid("Materialized model exceeds memory budget")
+                    est_mat_mb = (sum(math.prod(v[0]) for v in metadata.values()) * 4) / (1024**2)
+                    raise Conflict(
+                        f"Materialized model exceeds memory budget (estimated {est_mat_mb:.3f} MB > ceiling {settings.max_ram_mb:.3f} MB)"
+                    )
             model_class = type(expected)
             del expected
             module, info = model_class.from_pretrained(
@@ -409,7 +425,7 @@ class ModelRuntime:
             self._handles[handle.model_id] = handle
             return handle
         except (OSError, ValueError, RuntimeError, KeyError, AttributeError, ImportError) as exc:
-            if isinstance(exc, Invalid):
+            if isinstance(exc, (Invalid, Conflict)):
                 raise
             raise Invalid(f"Unable to load supported local model: {exc}") from exc
 

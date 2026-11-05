@@ -158,7 +158,7 @@ class TensorLoader:
             get_rollback_manager().forget_model(model_id)
             from weightforge.hardware.memory_guard import get_memory_guard
 
-            get_memory_guard().forget_tensors(names)
+            get_memory_guard().forget_tensors(names, model_id=model_id)
 
     def runtime_handle(self, model_id: str):
         return self._runtime_handles.get(model_id)

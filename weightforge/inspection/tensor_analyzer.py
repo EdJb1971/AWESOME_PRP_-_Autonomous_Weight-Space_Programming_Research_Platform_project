@@ -18,7 +18,7 @@ class UniversalTensorAnalyzer:
 
     async def analyze_tensor(self, model_id: str, tensor_name: str, max_svd: int = 8) -> TensorSpectralSummary:
         raw_tensor = self.loader.load_tensor_slice(model_id, tensor_name)
-        tensor = await self.guard.allocate_tensor_slice(tensor_name, raw_tensor, device="cpu")
+        tensor = await self.guard.allocate_tensor_slice((model_id, tensor_name), raw_tensor, device="cpu")
 
         tensor_f = tensor.float()
         total_elements = tensor_f.numel()

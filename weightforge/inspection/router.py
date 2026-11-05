@@ -5,10 +5,12 @@ from weightforge.core.errors import ERROR_RESPONSES, ErrorResponse
 from weightforge.hardware.format_converter import get_format_adapter
 from weightforge.hardware.memory_guard import get_memory_guard
 from weightforge.hardware.schemas import (
+    CachedArtifactItem,
     ExportSpec,
     InspectModelRequest,
     InspectTensorRequest,
     ModelArchitectureManifest,
+    PinArtifactRequest,
     SystemResourceResponse,
     TensorSpectralSummary,
 )
@@ -24,6 +26,21 @@ router = APIRouter(
 async def get_system_resources():
     guard = get_memory_guard()
     return guard.get_system_telemetry()
+
+
+@router.get("/system/caches", response_model=list[CachedArtifactItem])
+async def list_system_caches(kind: str = "activation_cache"):
+    return get_memory_guard().list_disk_artifacts(kind)
+
+
+@router.post("/system/caches/{kind}/{artifact_id}/pin", response_model=CachedArtifactItem)
+async def pin_system_cache_artifact(kind: str, artifact_id: str, req: PinArtifactRequest):
+    return get_memory_guard().set_artifact_pinned(kind, artifact_id, req.pinned)
+
+
+@router.delete("/system/caches/{kind}/{artifact_id}")
+async def delete_system_cache_artifact(kind: str, artifact_id: str):
+    return get_memory_guard().delete_disk_artifact(kind, artifact_id)
 
 
 @router.post("/models/inspect", response_model=ModelArchitectureManifest)

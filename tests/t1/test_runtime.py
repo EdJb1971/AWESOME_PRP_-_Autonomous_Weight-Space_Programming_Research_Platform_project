@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from transformers import AutoModelForCausalLM
 
 from tests.fixtures.toy_models import analytic_gpt2, save_tokenizer
-from weightforge.core.errors import Invalid
+from weightforge.core.errors import Conflict, Invalid
 from weightforge.hardware.tensor_loader import TensorLoader
 from weightforge.main import app
 from weightforge.runtime.models import ModelRuntime, content_digest
@@ -210,7 +210,7 @@ def test_memory_budget_rejects_before_model_creation(tiny_gpt2, monkeypatch):
 
     get_settings().max_ram_mb = 0.001
     monkeypatch.setattr(AutoModelForCausalLM, "from_config", lambda *a, **k: pytest.fail("Allocated model"))
-    with pytest.raises(Invalid, match="memory budget"):
+    with pytest.raises(Conflict, match="memory budget"):
         load(ModelRuntime(), tiny_gpt2.path)
 
 
