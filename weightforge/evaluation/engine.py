@@ -140,11 +140,11 @@ class EvaluationEngine:
         except (OSError, ValueError, TypeError, RecursionError, NotFound) as exc:
             raise StateIntegrityError("Evaluation cache reference is damaged") from exc
 
-    def run(self, request: EvaluationRequest) -> EvaluationResult:
+    def run(self, request: EvaluationRequest, *, _allow_test: bool = False) -> EvaluationResult:
         request = EvaluationRequest.model_validate(request)
-        if any(panel.split == "test" for panel in request.protocol.panels):
+        if not _allow_test and any(panel.split == "test" for panel in request.protocol.panels):
             raise BudgetExceeded(
-                "Locked-test evaluation is unavailable until final-evaluation exposure controls ship in 3.5"
+                "Locked-test evaluation is only permitted through the explicit final-evaluation action"
             )
         runtime = get_model_runtime()
         # Keep load/unload, weight mutation and this service's publication serialized.

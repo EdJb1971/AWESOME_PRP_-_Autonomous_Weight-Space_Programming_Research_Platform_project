@@ -16,6 +16,11 @@ export type BaselineRegressionRequest = Schemas["BaselineRegressionRequest"];
 export type RegressionRequest = CandidateRegressionRequest | BaselineRegressionRequest;
 export type RegressionCheck = Schemas["RegressionCheck"];
 export type RegressionReport = Schemas["RegressionReport"];
+export type FrozenProtocolRequest = Schemas["FrozenProtocolRequest"];
+export type FrozenProtocolInfo = Schemas["FrozenProtocolInfo"];
+export type FinalEvaluationRequest = Schemas["FinalEvaluationRequest"];
+export type FinalEvaluationReport = Schemas["FinalEvaluationReport"];
+export type DatasetSplitLeakage = Schemas["DatasetSplitLeakage"];
 export type EvaluationMetric = Schemas["MetricRequirement"]["metric"];
 export type LoadModelRequest = Schemas["LoadModelRequest"];
 export type ModelInfo = Schemas["ModelInfo"];
@@ -124,6 +129,11 @@ async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Re
 }
 
 export const apiClient = {
+  freezeProtocol: (body: FrozenProtocolRequest) => unwrap(http.POST("/api/v1/evaluations/protocols/freeze", { body })),
+  getFrozenProtocol: (freezeId: string) => unwrap(http.GET("/api/v1/evaluations/protocols/{freeze_id}", { params: { path: { freeze_id: freezeId } } })),
+  datasetSplitLeakage: (datasetId: string) => unwrap(http.GET("/api/v1/evaluations/split-leakage/{dataset_id}", { params: { path: { dataset_id: datasetId } } })),
+  runFinalEvaluation: (body: FinalEvaluationRequest) => unwrap(http.POST("/api/v1/evaluations/final/run", { body })),
+  getFinalEvaluation: (finalEvaluationId: string) => unwrap(http.GET("/api/v1/evaluations/final/{final_evaluation_id}", { params: { path: { final_evaluation_id: finalEvaluationId } } })),
   runRegression: (body: RegressionRequest) => unwrap(http.POST("/api/v1/evaluations/regressions/run", { body })),
   getRegression: (regressionId: string) => unwrap(http.GET("/api/v1/evaluations/regressions/{regression_id}", { params: { path: { regression_id: regressionId } } })),
   runComparison: (body: ComparisonRequest) => unwrap(http.POST("/api/v1/evaluations/comparisons/run", { body })),

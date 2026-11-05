@@ -3,6 +3,15 @@ from starlette.concurrency import run_in_threadpool
 
 from weightforge.core.auth import require_token
 from weightforge.core.errors import ERROR_RESPONSES
+from weightforge.evaluation.contamination import (
+    DatasetSplitLeakage,
+    FinalEvaluationReport,
+    FinalEvaluationRequest,
+    FrozenProtocolInfo,
+    FrozenProtocolRequest,
+    check_dataset_group_leakage,
+    get_contamination_service,
+)
 from weightforge.evaluation.control_schemas import ComparisonRequest, ComparisonResult
 from weightforge.evaluation.controls import get_comparison_service
 from weightforge.evaluation.engine import get_evaluation_engine
@@ -38,6 +47,31 @@ async def run_regression(request: RegressionRequest):
 @router.get("/regressions/{regression_id}", response_model=RegressionReport)
 def get_regression(regression_id: str):
     return get_regression_service().read(regression_id)
+
+
+@router.post("/protocols/freeze", response_model=FrozenProtocolInfo)
+async def freeze_protocol(request: FrozenProtocolRequest):
+    return await run_in_threadpool(get_contamination_service().freeze_protocol, request)
+
+
+@router.get("/protocols/{freeze_id}", response_model=FrozenProtocolInfo)
+def get_frozen_protocol(freeze_id: str):
+    return get_contamination_service().get_frozen_protocol(freeze_id)
+
+
+@router.get("/split-leakage/{dataset_id}", response_model=DatasetSplitLeakage)
+def get_dataset_split_leakage(dataset_id: str):
+    return check_dataset_group_leakage(dataset_id)
+
+
+@router.post("/final/run", response_model=FinalEvaluationReport)
+async def run_final_evaluation(request: FinalEvaluationRequest):
+    return await run_in_threadpool(get_contamination_service().run_final, request)
+
+
+@router.get("/final/{final_evaluation_id}", response_model=FinalEvaluationReport)
+def get_final_evaluation(final_evaluation_id: str):
+    return get_contamination_service().read_final(final_evaluation_id)
 
 
 @router.get("/{evaluation_id}", response_model=EvaluationResult)

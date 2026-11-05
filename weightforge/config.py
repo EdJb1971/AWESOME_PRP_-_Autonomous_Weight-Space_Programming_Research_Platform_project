@@ -76,6 +76,9 @@ class Settings(BaseSettings):
     max_control_elements: int = Field(16384, ge=1, le=65536)
     max_control_staging_bytes: int = Field(1024**3, ge=1024, le=4 * 1024**3)
     max_control_forward_invocations: int = Field(8192, ge=1, le=262144)
+    max_test_exposures: int = Field(
+        3, ge=1, le=100, description="Maximum final-evaluation exposures per locked test split"
+    )
 
     @field_validator("auth_token")
     @classmethod

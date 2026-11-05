@@ -88,7 +88,7 @@ class AgentProtocolOrchestrator:
         )
 
         call_id = f"call-{uuid.uuid4().hex[:8]}"
-        raw_output: dict[str, Any] = {}
+        response_model = None
         phase = "exploration"
 
         try:
@@ -104,8 +104,7 @@ class AgentProtocolOrchestrator:
                 inspector = get_model_inspector()
                 path = req.tool_arguments.get("checkpoint_path", "model.safetensors")
                 model_id = req.tool_arguments.get("model_id", session.model_id)
-                manifest = await inspector.inspect_architecture(checkpoint_path=path, model_id=model_id)
-                raw_output = manifest.model_dump()
+                response_model = await inspector.inspect_architecture(checkpoint_path=path, model_id=model_id)
 
             elif req.tool_name == "inspect_tensor":
                 phase = "spectral_inspection"
@@ -113,8 +112,7 @@ class AgentProtocolOrchestrator:
                 model_id = req.tool_arguments.get("model_id", session.model_id)
                 tensor_name = req.tool_arguments["tensor_name"]
                 max_svd = req.tool_arguments.get("max_singular_values", 8)
-                summary = await analyzer.analyze_tensor(model_id, tensor_name, max_svd)
-                raw_output = summary.model_dump()
+                response_model = await analyzer.analyze_tensor(model_id, tensor_name, max_svd)
 
             elif req.tool_name == "trace_activations":
                 phase = "activation_tracing"
@@ -122,30 +120,26 @@ class AgentProtocolOrchestrator:
                 model_id = req.tool_arguments.get("model_id", session.model_id)
                 prompt = req.tool_arguments["prompt"]
                 layers = req.tool_arguments["target_layers"]
-                trace_res = await tracer.trace_residual_stream(model_id, prompt, layers)
-                raw_output = trace_res.model_dump()
+                response_model = await tracer.trace_residual_stream(model_id, prompt, layers)
 
             elif req.tool_name == "causal_intervene":
                 phase = "causal_intervention"
                 engine = get_causal_intervention_engine()
                 spec = CausalInterventionSpec(**req.tool_arguments)
-                report = await engine.patch_and_evaluate(spec)
-                raw_output = report.model_dump()
+                response_model = await engine.patch_and_evaluate(spec)
 
             elif req.tool_name == "apply_patch":
                 phase = "weight_transformation"
                 engine = get_weight_transform_engine()
                 manifest = PatchManifest(**req.tool_arguments)
-                result = await engine.apply_patch(manifest)
-                raw_output = result.model_dump()
+                response_model = await engine.apply_patch(manifest)
 
             elif req.tool_name == "rollback_patch":
                 phase = "rollback"
                 rollback_mgr = get_rollback_manager()
                 model_id = req.tool_arguments.get("model_id", session.model_id)
                 patch_id = req.tool_arguments["patch_id"]
-                report = await rollback_mgr.rollback_to_baseline(model_id, patch_id)
-                raw_output = report.model_dump()
+                response_model = await rollback_mgr.rollback_to_baseline(model_id, patch_id)
 
             elif req.tool_name == "run_benchmark":
                 phase = "benchmarking"
@@ -156,8 +150,8 @@ class AgentProtocolOrchestrator:
             else:
                 raise Invalid(f"Unsupported tool '{req.tool_name}'")
 
-            # Anti-contamination sanitization: never expose held-out labels to agent
-            safe_output = self.leakage_guard.sanitize_agent_payload(raw_output)
+            # Allowlist-by-schema: serialize only the declared fields of the typed response model
+            safe_output = self.leakage_guard.project_response(response_model)
 
             # Bounded token deduction for the generated tool output
             output_tokens = self.budget_mgr.estimate_tokens_for_payload(safe_output)

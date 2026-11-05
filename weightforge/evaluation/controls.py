@@ -221,10 +221,10 @@ class ComparisonService:
         except (OSError, ValueError, TypeError, RecursionError) as exc:
             raise StateIntegrityError("Comparison report is damaged") from exc
 
-    def run(self, request):
+    def run(self, request, *, _allow_test: bool = False):
         request = ComparisonRequest.model_validate(request)
-        if any(panel.split == "test" for panel in request.protocol.panels):
-            raise BudgetExceeded("Locked-test comparisons require the 3.5 exposure controls")
+        if not _allow_test and any(panel.split == "test" for panel in request.protocol.panels):
+            raise BudgetExceeded("Locked-test comparisons require the explicit final-evaluation action")
         for panel in request.protocol.panels:
             if panel.role == "preservation" and any(
                 r.direction not in {"at_least", "at_most", "describe"} for r in panel.requirements
@@ -234,9 +234,9 @@ class ComparisonService:
         with runtime._lock:
             source = runtime.get(request.model_id)
             with source.lock:
-                return self._run(source, request)
+                return self._run(source, request, _allow_test=_allow_test)
 
-    def _run(self, source, request):
+    def _run(self, source, request, *, _allow_test: bool = False):
         manager = get_rollback_manager()
         source_digest = source.verify_state("full")
         stack = manager.stack(source.model_id).model_copy(deep=True)
@@ -301,7 +301,8 @@ class ComparisonService:
 
             def evaluate(kind, patch=None, seed=None, actual=0.0):
                 measured = engine.run(
-                    EvaluationRequest(model_id=worker.model_id, protocol=request.protocol, use_cache=False, seed=0)
+                    EvaluationRequest(model_id=worker.model_id, protocol=request.protocol, use_cache=False, seed=0),
+                    _allow_test=_allow_test,
                 )
                 for field in ExecutionCounts.model_fields:
                     setattr(counts, field, getattr(counts, field) + getattr(measured.request_counts, field))

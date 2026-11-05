@@ -40,19 +40,20 @@ async def test_session_budget_persistence_in_db():
     assert reloaded.updated_at is not None
 
 
-def test_composite_key_leakage_sanitization():
+def test_allowlist_by_schema_replaces_substring_blocklist():
     guard = BenchmarkLeakageGuard()
-    dirty_payload = {
-        "score": 0.88,
-        "target_labels": [0, 1, 0],
-        "ground_truth_answer": "option_a",
-        "expected_test_output": 42,
-        "safe_metrics": {"eval_loss": 0.12},
-    }
-    sanitized = guard.sanitize_agent_payload(dirty_payload)
-    assert "safe_metrics" in sanitized
-    assert "eval_loss" in sanitized["safe_metrics"]
-    assert "target_labels" not in sanitized
-    assert "ground_truth_answer" not in sanitized
-    assert "expected_test_output" not in sanitized
-    assert sanitized["score"] == 0.88
+    assert not hasattr(guard, "FORBIDDEN_KEYS")
+    assert not hasattr(guard, "sanitize_agent_payload")
+    assert not hasattr(guard, "is_forbidden_key")
+    from weightforge.inspection.model_loader import ModelArchitectureManifest
+
+    manifest = ModelArchitectureManifest(
+        model_id="m1",
+        total_parameters=8,
+        total_bytes_fp16=16,
+        estimated_vram_mb=1.0,
+        fits_hardware_budget=True,
+        layers=[],
+    )
+    projected = guard.project_response(manifest)
+    assert set(projected) == set(ModelArchitectureManifest.model_fields)

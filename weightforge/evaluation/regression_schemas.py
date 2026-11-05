@@ -110,7 +110,7 @@ class RegressionCell(StrictModel):
     name: str
     category: Literal["general_lm", "unrelated", "neighbourhood"]
     dataset_id: Hash
-    split: Literal["dev", "val"]
+    split: Literal["dev", "val", "test"]
     metric: Metric
     status: Literal["passed", "failed", "inconclusive", "baseline_only"]
     reason: str

@@ -142,24 +142,9 @@ def test_agent_budget_exhaustion(registered_model):
     assert "exhausted" in call2.text.lower() or "budget" in call2.text.lower()
 
 
-def test_leakage_guard_sanitizer():
+def test_leakage_guard_allowlist_by_schema():
     guard = get_leakage_guard()
-    polluted = {
-        "score": 0.95,
-        "labels": ["positive", "negative"],
-        "ground_truth": {"correct": "yes"},
-        "target_labels": [1, 0, 1],
-        "expected_test_output": 99,
-        "nested": {
-            "accuracy": 0.9,
-            "answer": "42",
-        },
-    }
-    sanitized = guard.sanitize_agent_payload(polluted)
-    assert "labels" not in sanitized
-    assert "ground_truth" not in sanitized
-    assert "target_labels" not in sanitized
-    assert "expected_test_output" not in sanitized
-    assert "answer" not in sanitized["nested"]
-    assert sanitized["score"] == 0.95
-    assert sanitized["nested"]["accuracy"] == 0.9
+    assert not hasattr(guard, "FORBIDDEN_KEYS")
+    assert not hasattr(guard, "sanitize_agent_payload")
+    with pytest.raises(TypeError):
+        guard.project_response({"not": "a_pydantic_model"})

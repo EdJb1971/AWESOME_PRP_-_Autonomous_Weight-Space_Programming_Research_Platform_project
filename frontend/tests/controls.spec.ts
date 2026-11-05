@@ -108,3 +108,52 @@ test("flags and blocks an off-target regression when general LM degrades beyond 
   await matrix.scrollIntoViewIfNeeded();
   await page.screenshot({ path: "test-results/regression-report.png" });
 });
+
+test("freezes a confirmatory protocol and runs locked-test final evaluation with exposure accounting", async ({ page, request }) => {
+  const token = "test-only-token-" + "0".repeat(32);
+  const auth = { Authorization: `Bearer ${token}` };
+  const models = await request.get("/api/v1/models", { headers: auth });
+  for (const model of await models.json()) await request.delete(`/api/v1/models/${model.model_id}`, { headers: auth });
+  await page.addInitScript(value => sessionStorage.setItem("weightforge.authToken", value), token);
+  await page.goto("/explorer");
+  const loader = page.getByRole("region", { name: "Model runtime" });
+  await loader.getByLabel("Checkpoint path or Hub ID").fill("browser-tiny");
+  const loaded = page.waitForResponse(response => response.url().endsWith("/models/load") && response.request().method() === "POST");
+  await loader.getByRole("button", { name: "Load model", exact: true }).click();
+  const model = await (await loaded).json();
+  const applied = await request.post("/api/v1/transforms/apply", { headers: auth, data: {
+    model_id: model.model_id, target_layer: "lm_head.weight", operation: "sparse_edit",
+    indices: Array.from({ length: 8 }, (_, index) => [6, index]), values: [1, -1, 0, 0, 0, 0, 0, 0],
+  } });
+  expect(applied.status()).toBe(200);
+
+  await page.getByRole("link", { name: "Datasets & Evaluation" }).click();
+  await page.getByLabel("Dataset name").fill("Clean Locked Test");
+  const testRows = [
+    ...Array.from({ length: 3 }, (_, i) => ({ split: "dev", prompt: `${`word${i + 7} `.repeat(i)}clean`, target: "target", contrast: "word7", group_id: `dev-clean-${i}` })),
+    ...Array.from({ length: 6 }, (_, i) => ({ split: "test", prompt: `${`word${i + 7} `.repeat(i)}clean`, target: "target", contrast: "word7", group_id: `test-clean-${i}` })),
+  ];
+  await page.getByLabel("JSONL file").setInputFiles({ name: "clean-test.jsonl", mimeType: "application/x-ndjson", buffer: Buffer.from(testRows.map(r => JSON.stringify(r)).join("\n")) });
+  await page.getByRole("button", { name: "Import dataset", exact: true }).click();
+
+  const finalSection = page.getByRole("region", { name: "Final locked-test evaluation", exact: true });
+  await expect(finalSection).toContainText("0 cross-split group overlaps (clean)");
+  const freezeWait = page.waitForResponse(response => response.url().endsWith("/protocols/freeze") && response.request().method() === "POST");
+  await finalSection.getByRole("button", { name: "Freeze confirmatory protocol", exact: true }).click();
+  const freezeRes = await freezeWait;
+  expect(freezeRes.status()).toBe(200);
+  const frozen = await freezeRes.json();
+  expect(frozen.freeze_id).toMatch(/^[0-9a-f]{32}$/);
+
+  const finalWait = page.waitForResponse(response => response.url().endsWith("/final/run") && response.request().method() === "POST");
+  await finalSection.getByRole("button", { name: "Run final evaluation", exact: true }).click();
+  const finalRes = await finalWait;
+  expect(finalRes.status()).toBe(200);
+  const finalJson = await finalRes.json();
+  expect(finalJson.clean_held_out).toBe(true);
+  expect(finalJson.confirmatory_claim_valid).toBe(true);
+  const finalReport = finalSection.getByRole("region", { name: "Final evaluation report" });
+  await expect(finalReport.getByRole("status")).toContainText("Clean held-out");
+  await finalReport.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/final-evaluation-report.png" });
+});

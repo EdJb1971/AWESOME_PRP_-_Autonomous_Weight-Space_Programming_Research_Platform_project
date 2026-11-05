@@ -111,7 +111,7 @@ class MetricObservation(StrictModel):
 
 class PanelResult(StrictModel):
     dataset_id: Hash
-    split: Literal["dev", "val"]
+    split: Literal["dev", "val", "test"]
     role: Literal["desired_change", "preservation", "baseline"]
     status: Literal["completed", "incomplete", "failed"]
     metrics: dict[Metric, MetricObservation]

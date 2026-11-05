@@ -1,6 +1,6 @@
 import datetime
 
-from sqlalchemy import JSON, Column, DateTime, Integer, String, Text
+from sqlalchemy import JSON, Column, DateTime, Integer, String, Text, UniqueConstraint
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import declarative_base
 from sqlalchemy.pool import NullPool
@@ -42,6 +42,7 @@ class LineageStepRecord(Base):
 
 class BenchmarkExposureRecord(Base):
     __tablename__ = "benchmark_exposures"
+    __table_args__ = (UniqueConstraint("model_id", "benchmark_suite", "split", name="uq_benchmark_exposure_scope"),)
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     model_id = Column(String(128), index=True, nullable=False)
@@ -49,6 +50,16 @@ class BenchmarkExposureRecord(Base):
     split = Column(String(32), nullable=False)
     exposure_count = Column(Integer, default=1)
     last_accessed = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
+
+
+class FrozenProtocolRecord(Base):
+    __tablename__ = "frozen_protocols"
+
+    freeze_id = Column(String(32), primary_key=True, index=True)
+    protocol_digest = Column(String(64), index=True, nullable=False)
+    request_digest = Column(String(64), unique=True, index=True, nullable=False)
+    payload_json = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
 
 
 def get_db_url() -> str:

@@ -281,15 +281,15 @@ class RegressionService:
         except (OSError, ValueError, TypeError, RecursionError) as exc:
             raise StateIntegrityError("Regression report is damaged") from exc
 
-    def run(self, raw_request) -> RegressionReport:
+    def run(self, raw_request, *, _allow_test: bool = False) -> RegressionReport:
         from pydantic import TypeAdapter
 
         request = TypeAdapter(RegressionRequest).validate_python(raw_request)
-        if any(check.split == "test" for check in request.suite.checks):
-            raise BudgetExceeded("Locked-test regression panels require the 3.5 exposure controls")
+        if not _allow_test and any(check.split == "test" for check in request.suite.checks):
+            raise BudgetExceeded("Locked-test regression panels require the explicit final-evaluation action")
         if isinstance(request, CandidateRegressionRequest):
-            if any(panel.split == "test" for panel in request.comparison.protocol.panels):
-                raise BudgetExceeded("Locked-test comparisons require the 3.5 exposure controls")
+            if not _allow_test and any(panel.split == "test" for panel in request.comparison.protocol.panels):
+                raise BudgetExceeded("Locked-test comparisons require the explicit final-evaluation action")
             target_datasets = {panel.dataset_id for panel in request.comparison.protocol.panels}
             if target_datasets & {check.dataset_id for check in request.suite.checks}:
                 raise Invalid("Off-target preservation checks must use datasets distinct from target panels")
@@ -297,14 +297,14 @@ class RegressionService:
             with runtime._lock:
                 source = runtime.get(request.comparison.model_id)
                 with source.lock:
-                    return self._run_candidate(source, request)
-        if any(panel.split == "test" for panel in request.measurement.protocol.panels):
-            raise BudgetExceeded("Locked-test evaluations require the 3.5 exposure controls")
+                    return self._run_candidate(source, request, _allow_test=_allow_test)
+        if not _allow_test and any(panel.split == "test" for panel in request.measurement.protocol.panels):
+            raise BudgetExceeded("Locked-test evaluations require the explicit final-evaluation action")
         runtime = get_model_runtime()
         with runtime._lock:
             source = runtime.get(request.measurement.model_id)
             with source.lock:
-                return self._run_baseline(source, request)
+                return self._run_baseline(source, request, _allow_test=_allow_test)
 
     def _check_report_capacity(self, evaluations_needed: int, comparisons_needed: int = 0):
         root = evaluation_root()
@@ -318,7 +318,9 @@ class RegressionService:
         if len(list(root.glob("regression-*.json"))) >= cap:
             raise Conflict("Regression report capacity reached")
 
-    def _run_baseline(self, source, request: BaselineRegressionRequest) -> RegressionReport:
+    def _run_baseline(
+        self, source, request: BaselineRegressionRequest, *, _allow_test: bool = False
+    ) -> RegressionReport:
         source_digest = source.verify_state("full")
         manager = get_rollback_manager()
         stack = manager.stack(source.model_id).model_copy(deep=True)
@@ -334,7 +336,7 @@ class RegressionService:
         self._check_report_capacity(1 + 2 * len(prepared))
         engine = get_evaluation_engine()
         counts = ExecutionCounts()
-        primary = engine.run(request.measurement)
+        primary = engine.run(request.measurement, _allow_test=_allow_test)
         for field in ExecutionCounts.model_fields:
             setattr(counts, field, getattr(counts, field) + getattr(primary.request_counts, field))
         entries: list[RegressionEvidence] = []
@@ -344,7 +346,8 @@ class RegressionService:
                 measured = engine.run(
                     EvaluationRequest(
                         model_id=source.model_id, protocol=protocol, seed=request.measurement.seed, use_cache=False
-                    )
+                    ),
+                    _allow_test=_allow_test,
                 )
                 for field in ExecutionCounts.model_fields:
                     setattr(counts, field, getattr(counts, field) + getattr(measured.request_counts, field))
@@ -411,7 +414,9 @@ class RegressionService:
         engine._atomic("regression-" + report.regression_id + ".json", {"sha256": hashed(payload), "report": payload})
         return report
 
-    def _run_candidate(self, source, request: CandidateRegressionRequest) -> RegressionReport:
+    def _run_candidate(
+        self, source, request: CandidateRegressionRequest, *, _allow_test: bool = False
+    ) -> RegressionReport:
         manager = get_rollback_manager()
         source_digest = source.verify_state("full")
         stack = manager.stack(source.model_id).model_copy(deep=True)
@@ -435,7 +440,7 @@ class RegressionService:
                 "Regression suite reserved forward bound exceeds budget; reduce examples or generation length"
             )
         self._check_report_capacity(comp_evals + suite_evals, comparisons_needed=1)
-        comparison = get_comparison_service()._run(source, request.comparison)
+        comparison = get_comparison_service()._run(source, request.comparison, _allow_test=_allow_test)
         counts = comparison.counts.model_copy(deep=True)
         engine = get_evaluation_engine()
         source_evidence = evidence(source, 0)
@@ -462,7 +467,8 @@ class RegressionService:
                 def measure_phase(phase):
                     for index, (_, protocol, expected, valid_tasks, _) in enumerate(prepared):
                         measured = engine.run(
-                            EvaluationRequest(model_id=worker.model_id, protocol=protocol, seed=0, use_cache=False)
+                            EvaluationRequest(model_id=worker.model_id, protocol=protocol, seed=0, use_cache=False),
+                            _allow_test=_allow_test,
                         )
                         for field in ExecutionCounts.model_fields:
                             setattr(counts, field, getattr(counts, field) + getattr(measured.request_counts, field))
