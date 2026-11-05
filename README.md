@@ -1,38 +1,35 @@
 # WeightForge
 
-A local-first workbench under development for inspecting and editing neural-network weights, with a planned supervised research loop.
+A local-first research workbench and supervised autonomy platform for inspecting, tracing, causally intervening on, editing, evaluating, and exporting open-weights neural networks.
 
-**Status: Controlled model evaluation implemented (Slice 3.3).** The API and workbench run, contracts are generated, and correctness checks run on Windows and Linux. This is not yet an end-to-end weight-space research platform. [ROADMAP.md](ROADMAP.md) tracks implementation; [ARCHITECTURE.md](ARCHITECTURE.md) records the original audit and subsequent changes. Contributors should read [AGENTS.md](AGENTS.md).
+**Status: v1.0 Complete (Phases 0–10 / Milestones M1–M7 complete).** All 36 roadmap slices in [ROADMAP.md](ROADMAP.md) are implemented and verified across **1,164 deterministic T1 tests** and **18 real-API Playwright E2E browser tests** on Windows and Linux. See [ARCHITECTURE.md](ARCHITECTURE.md) for the complete as-built architecture and slice-by-slice changelog, [docs/user-guide.md](docs/user-guide.md) for concepts and tutorials, [docs/notebook-client.md](docs/notebook-client.md) for the Python scripting client, and [LICENSE.md](LICENSE.md) for the WeightForge Research and Collaboration Licence v2.0.
 
-## What works today
+---
 
-| Capability | Current behavior |
-|---|---|
-| Checkpoint inspection | The API enumerates safetensors shapes/dtypes and computes actual parameter counts, norms, sparsity, outliers and singular values. Reads are restricted to configured model roots. Sharded safetensors are supported; pickle inspection requires an explicit weights-only opt-in. |
-| Real model runtime | Loads real GPT-2, Llama and Qwen2 modules with their local tokenizer, validates canonical hook mappings, and reports base/state/content identity. Optional explicit Hub downloads go into the data directory. See [runtime details](docs/runtime.md). |
-| Tensor edits | N-D sparse, row/column, scalar and low-rank edits modify the actual live parameters. CPU fp32/cast-once computation reports realised deltas and rounding; four budgets gate publication. Dry-run previews effects without writing a patch/journal. Bounded safetensors factor uploads are wired into the workbench. [Edit details](docs/edit-operations.md). Header-only IDs remain live-only parameter containers. |
-| Patch stacks and recovery | Individual revert preserves other active edits; disjoint middle edits can be removed. Stored fp32/fp16/bf16 values replay exactly (R1), with fast/full verification and explicit whole-model baseline recovery. Inference-model journals save automatically and restore explicitly after restart. See [persistence details](docs/patch-persistence.md). See [patch-stack details](docs/patch-stacks.md). |
-| Checkpoint saving | Verified merged safetensors with config/tokenizer and provenance, or touched-parameter postimages only. Staged publication, explicit overwrite with retained backup, and safe data-dir paths. Merged reload preserves the edited content digest. [Details](docs/checkpoint-saving.md). |
-| Dataset registry | Bounded strict JSONL import, canonical SHA-256 identity/deduplication, dev/val/test splits, private related-example metadata, four original starter sets and prompt-only previews. Descriptive evaluation is available below. [Format and limits](docs/datasets.md). |
-| Model-state evaluation | Real greedy exact-match/choice accuracy, target likelihood, single-token logit difference and LM perplexity; versioned protocols, generated-history conversations, grouped evidence, measured work and verified cache reuse. Test execution stays locked; no catalog eligibility yet. [Scoring and limits](docs/evaluation.md). |
-| Controlled comparisons | Real original/candidate/random/shuffle/no-op studies on an isolated worker, realised norm/subspace checks, grouped confidence intervals and paired tests, selection-aware decisions and trial provenance. One active candidate patch; support is exploratory, not catalog verification. [Methods and limits](docs/controlled-evaluation.md). |
-| Real activation tracing | Canonical pre/post hooks, batched token-level norms, final-normalized logit lens and optional hash-verified safetensors snapshots. Same live module as edits. See [trace details](docs/real-tracing.md). |
-| Real activation interventions | Zero/reference mean/resample ablation, aligned donor patching, provided/stored/difference-of-means steering, separate scaling, actual target metrics/full-vocab KL and measured sweep grids. [Details](docs/real-interventions.md). |
-| Activation demo | Explicit `model_id="toy"` runs a seeded residual MLP with no attention or training. Hashes of whitespace tokens provide toy inputs. Results are actual measurements of this toy network, labeled `execution_kind=toy_demo`; they are not pretrained-model research results. |
-| Manual tool dispatch | A human can create a session and submit JSON tool calls. SQLite stores session counters and a flat chronological log. No LLM, autonomous loop, streaming or branching DAG exists yet. |
-| Legacy catalog | Existing records can be searched/read, labeled `verification_status=legacy_unverified`. Historical scores and metadata do not establish a real evaluation or replayable patch. New registration returns 501. |
-| Workbench | Token connection, live resource telemetry, a model-unloaded state, an opt-in toy lab, manual tool dispatch and legacy catalog browsing. Real-model load/list/unload controls show identity; parameter selection/inspection and live edits are wired; a separate module tree resolves ownership, traces per-token activations and explores the logit lens. |
-| Verification tools | Offline T1 correctness tests, separate T2 latency and pretrained GPT-2 reference, logit-lens and causal demonstrations, generated OpenAPI/TypeScript drift checks, browser tests, lint, core typing and dependency audits. See [docs/ci.md](docs/ci.md). |
+## Full Platform Capabilities (v1.0)
 
-## What is unavailable
+| Domain | Implemented Capabilities | Documentation |
+|---|---|---|
+| **1. Model Runtime & Quantisation** | Loads real **GPT-2**, **Llama**, and **Qwen2** causal LMs with local tokenizers in `float32`, `float16`, `bfloat16`, or symmetric per-row `8bit` / `4bit` packed weight + `fp32` scale quantisation. One `model_id` owns one live `nn.Module` shared across inspection, tracing, interventions, weight edits, and evaluation. | [docs/runtime.md](docs/runtime.md), [docs/live-weights.md](docs/live-weights.md) |
+| **2. Structure & Spectral Inspection** | Separate **Module Tree** (virtualised, with canonical adapter hook mappings) and **Parameter Table** (with owner modules and tied-weight alias resolution). `UniversalTensorAnalyzer` computes norms, sparsity, outliers, 16-bin value histograms, bucketed row/col L2 norm heatmaps, active patched-coordinate overlays, and default `torch.svd_lowrank` truncated SVD (`exact_svd=True` opt-in). | [docs/model-structure.md](docs/model-structure.md) |
+| **3. Activation Tracing & Logit Lens** | Batched, masked per-token activation captures at canonical `pre`/`post` hooks (`embed`, `blocks[i].resid_pre`, `blocks[i].attn.out`, `blocks[i].mlp.out`, `blocks[i].resid_post`, `ln_final`, `unembed`), architecture-exact final-normalised **logit lens**, and SHA-256-verified on-disk safetensors activation snapshots. | [docs/real-tracing.md](docs/real-tracing.md) |
+| **4. Causal Interventions & Sweeps** | Zero, reference-mean, and seeded-resample ablation; position-aligned clean→corrupt activation patching (`position_map`, no silent truncation); directional steering (`α·v` from provided vectors, stored `vector_id`s, or difference-of-means); scalar scaling; full-vocabulary KL divergence; and 256-cell layer × position sweeps. | [docs/real-interventions.md](docs/real-interventions.md) |
+| **5. Reversible Weight Editing & Checkpoint Saving** | N-D `sparse_edit`, `row_edit`, `column_edit`, `scalar_scale`, and `low_rank_update` (inline or streamed safetensors factor uploads). Post-cast `fp64` budgets (`max_delta_l2`, `max_delta_linf`, `max_touched_elements`, `max_relative_norm`), dry-run previews, quantised target-copy re-quantisation (`requantised: true`, `quantisation_error_l2`), disjoint middle-patch revert, **R1** stored-value replay, durable journals, and verified `merged`/`delta` safetensors checkpoint saving. | [docs/edit-operations.md](docs/edit-operations.md), [docs/patch-stacks.md](docs/patch-stacks.md), [docs/patch-persistence.md](docs/patch-persistence.md), [docs/checkpoint-saving.md](docs/checkpoint-saving.md) |
+| **6. Datasets, Evaluation & Statistical Controls** | Streamed JSONL dataset registry with SHA-256 deduplication and private group/relation metadata. Versioned `EvaluationProtocol` measuring greedy accuracy, choice log-prob, target log-prob, logit difference, and LM perplexity. Isolated-worker controlled comparisons (`baseline`, `random_subspace`, `shuffle`, `no_op`) with cluster-preserving bootstrap CIs, paired sign-flip p-values, and Holm-Bonferroni multiplicity adjustment. | [docs/datasets.md](docs/datasets.md), [docs/evaluation.md](docs/evaluation.md), [docs/controlled-evaluation.md](docs/controlled-evaluation.md) |
+| **7. Off-Target Regression & Contamination Gates** | 4–5 check preservation suites (`general_lm` perplexity, `neighbourhood`, 2–3 `unrelated` tasks) that block publication (`scientific_gate_passed: false`) on collateral degradation. Frozen confirmatory protocols (`POST /evaluations/protocols/freeze`), cross-split `group_id` leakage detection, atomic SQLite locked-`test` exposure caps (`BEGIN IMMEDIATE`), and schema-allowlist output projection (`BenchmarkLeakageGuard.project_response`). | [docs/off-target-regression.md](docs/off-target-regression.md), [docs/contamination-controls.md](docs/contamination-controls.md) |
+| **8. Experiment DAG & Reproducible Catalog v2** | Unified `ExperimentService` layer (`scratch-{model_id}` or explicit session) backed by Alembic-managed SQLite DAG tables with automatic branching on patch revert and bounded 64-cell `ExperimentSpec` matrices. Verified catalog registration from passed regression gates, portable `.wfpatch` zip export/import (with zip-slip, pickle, and zip-bomb guards), **R1–R4** replay verification, and separate unverified experiment archives. | [docs/unified-services.md](docs/unified-services.md), [docs/experiment-dag.md](docs/experiment-dag.md), [docs/catalog-v2.md](docs/catalog-v2.md) |
+| **9. Workbench v2 UI** | Dark/light design tokens, `Cmd/Ctrl+K` command palette, provenance toasts (`state_id` + `content_digest`), resizable explorer pane layouts, virtualised module tree, log-scale SVD & norm heatmaps, per-token L2 heat strips, logit-lens grids, interactive sweep drill-down, steering sliders, L2 budget meters, candidate-vs-control forest plots, branching DAG inspector, and `.wfpatch` browser. | `frontend/src/` |
+| **10. Supervised Autonomy & MCP Server** | 24 typed tools generated from service-layer Pydantic models (`GET /api/v1/agent/tools`) and a JSON-RPC 2.0 **MCP server** over stdio (`weightforge mcp`) and HTTP (`POST /api/v1/mcp`). Atomic preflight budget reservations (`tool_calls`, `tokens`, `forward_passes`, `sequences`, `input_tokens`, `evaluation_calls`, `candidate_attempts`, `wall_clock_seconds`, `gpu_seconds`), dispatch-enforced `evidence_policy` (`weights_only`, `attention_only`, `activation_access`, `output_access`), single-use state-bound human approvals, provider-agnostic `ResearchAgentRunner` (`gemini`, `local`, `scripted_mock`), live SSE streaming, and a planted-answer evaluation harness. | [docs/security/threat-model.md](docs/security/threat-model.md) |
+| **11. Memory Manager, GGUF/Ollama Export & Python Client** | `HardwareMemoryGuard` keyed by `(model_id, tensor)` with enforced RAM/VRAM ceilings (`409 Conflict` admission with MB estimates), `OrderedDict` LRU cache eviction, and pinned disk artifact retention. Real **GGUF v3** (`F32`, `F16`, `Q8_0`) and **Ollama `.Modelfile`** export (`POST /api/v1/models/export`) with **R2/R3** runtime parity verification, plus the `weightforge.client` (`WeightForgeClient`) Python package. | [docs/notebook-client.md](docs/notebook-client.md) |
+| **12. Frontier Research Features (Phase 9)** | One-backward-pass **attribution patching** (`/attribution`), closed-form ridge **linear probes** with steering-vector export (`/probes/train`), **sparse autoencoders** (`/saes`, `/saes/decompose`, `/saes/intervene`), **ROME/MEMIT rank-one model editing** (`/rome`), **task arithmetic** (`/task-arithmetic`), **circuit graph** construction (`/circuits`), and **checkpoint comparison + R1 selective restoration** (`/compare-checkpoints`, `/selective-restore`). | [docs/user-guide.md](docs/user-guide.md) |
 
-- **Scientific benchmark controls:** legacy suite/agent benchmark gates remain **501**; controlled comparisons are available through `/api/v1/evaluations/comparisons/run`, while automatic off-target/catalog gates remain pending. Descriptive evaluation runs separately through `/api/v1/evaluations/run`. The synthetic score formula, candidate bonus and random-model fallback have been deleted.
-- **GGUF/Ollama export:** the API returns **501** until real conversion and runtime parity checks ship in Phase 8. No placeholder files or success certificates are written.
-- **Locked-test evaluation and autonomous research:** development/validation measurements are usable, while automatic off-target gates, final-test exposure/confirmation and the supervised agent loop remain 3.4–3.5 and Phase 6. The old toy lab stays explicitly separate; header-only inspection IDs do not authorize inference.
-- **Catalog registration:** returns **501** until real evaluations and reproducible artifacts exist in Phases 3–4. Old synthetic benchmark records cannot authorize new registrations.
-- **Autonomous research:** planned in Phase 6, after the runtime, editing and evaluation foundations.
+---
 
-The remaining correctness limits matter: automatic off-target preservation and final-test exposure remain 3.4–3.5; header-only inspection containers remain live-only; runtime loading has conservative RAM/VRAM admission, but the memory guard does not enforce a general inference-memory ceiling; and dispatcher budget exhaustion can occur after a mutation. Token counters are character-based estimates, not measured LLM usage. These are tracked in the roadmap. The current R1 stored-value replay guarantee does not establish successful model repair, cross-device bit-identical inference or secure autonomous execution.
+## Honest Boundaries & Scientific Integrity
+
+- **Legacy synthetic benchmark runner stays retired (`501`):** `POST /api/v1/benchmarks/run` (the original generator's fake weight-norm formula) remains permanently retired with `501 Not Implemented`. Use `/api/v1/evaluations/run`, `/api/v1/evaluations/comparisons/run`, `/api/v1/evaluations/regressions/run`, and `/api/v1/evaluations/final/run` for real dataset evaluations.
+- **Separate opt-in toy lab:** `POST /api/v1/activations/trace` and `/api/v1/activations/intervene` accept only `model_id="toy"` and label results `execution_kind="toy_demo"`. All real model tracing and interventions run through `/api/v1/models/{model_id}/*`.
+- **Scientific claims:** WeightForge distinguishes bitwise weight identity (**R1**), same-environment output identity (**R2**), numerical equivalence (**R3**), and statistical equivalence (**R4**). A changed output on finite prompts does not prove erased internal representations or universal off-target preservation, and checkpoint weight differences without a verified original do not establish tampering or intent.
 
 ## Install
 
@@ -55,44 +52,72 @@ Settings come from `WEIGHTFORGE_*` environment variables or `.env`; see [.env.ex
 - A bearer token is generated on first run at `<data dir>/auth-token` and printed in the startup terminal. An optional `WEIGHTFORGE_AUTH_TOKEN` override must contain at least 32 ASCII characters without whitespace.
 
 ```powershell
+.venv\Scripts\weightforge setup     # First-run setup: initialize data_dir, token, DB migrations, and 4 starter datasets
 .venv\Scripts\weightforge dev       # API :8000 and workbench http://127.0.0.1:5280
 .venv\Scripts\weightforge serve     # API only at 127.0.0.1:8000
+.venv\Scripts\weightforge mcp       # Model Context Protocol (MCP) JSON-RPC 2.0 server over stdio
 ```
 
 Enter the terminal token in the workbench connection form. It is verified and stored for the browser tab's session; Disconnect clears credentials and cached queries. Port 5280 avoids another local project on 5173. Change it with `WEIGHTFORGE_UI_PORT`.
 
-The CLI binds to loopback by default; other bind addresses require `--allow-remote`. Request bodies have a default 2 MiB cap, with smaller per-path limits configurable in settings. Domain failures carry `{detail, code, request_id}` and `X-Request-ID`. See [the input-surface inventory](docs/security/surfaces.md) for implemented protections and remaining work.
+The CLI binds to loopback by default; other bind addresses require `--allow-remote`. Request bodies have a default 2 MiB cap, with smaller per-path limits configurable in settings. Domain failures carry `{detail, code, request_id}` and `X-Request-ID`. See [the input-surface inventory](docs/security/surfaces.md) and [the threat model](docs/security/threat-model.md) for implemented protections.
 
-## Use the current API
+## Python Notebook & Scripting Client (`weightforge.client`)
+
+```python
+from weightforge.client import WeightForgeClient
+
+wf = WeightForgeClient()  # reads ~/.weightforge/auth-token automatically
+model = wf.load_model("my-gpt2-checkpoint", dtype="float32")
+
+# Trace activations and logit lens
+trace = wf.trace_tokens(
+    model.model_id,
+    prompts=["The Eiffel Tower is in"],
+    hook_points=["blocks[0].resid_post", "blocks[1].resid_post"],
+    include_logit_lens=True,
+)
+
+# One-backward-pass attribution patching & circuit graph
+attr = wf.attribution_patching(
+    model.model_id,
+    {
+        "prompt": "clean",
+        "donor_prompt": "corrupt",
+        "hook_points": ["blocks[0].resid_post", "blocks[1].mlp.out", "blocks[1].resid_post"],
+        "target_token": "target",
+    },
+)
+
+# Apply a reversible weight edit and export to GGUF / Ollama with R3 parity verification
+patch = wf.apply_patch(
+    {
+        "model_id": model.model_id,
+        "target_layer": "lm_head.weight",
+        "operation": "sparse_edit",
+        "indices": [[6, 0]],
+        "values": [0.25],
+        "max_delta_l2": 2.0,
+    }
+)
+exported = wf.export_model(model.model_id, target_format="ollama", quantization="F16")
+wf.revert_patch(model.model_id, patch.patch_id)
+```
+
+## API Overview
 
 Interactive reference: `http://127.0.0.1:8000/docs` (Authorize with the startup token). All `/api/v1` routes require bearer authentication; `/health` is public.
 
-| Endpoint | Current purpose |
-|---|---|
-| `GET /api/v1/system/resources` | Actual process RAM and Torch device/VRAM telemetry |
-| `POST /api/v1/models/load`, `GET /api/v1/models`, `GET` / `DELETE /api/v1/models/{model_id}` | Load/list/identify/unload real inference modules and tokenizers |
-| `POST /api/v1/models/{model_id}/interventions`, `interventions/sweep`, `vectors` | Real causal activation experiments, measured grids and saved direction profiles |
-| `POST /api/v1/models/{model_id}/traces`, `GET /api/v1/models/{model_id}/traces/{trace_id}` | Batched per-token tracing, logit lens and verified snapshot summaries |
-| `GET /api/v1/models/{model_id}/structure`, `POST /api/v1/models/{model_id}/trace` | Separate module/parameter ownership and real canonical aggregate traces |
-| `POST /api/v1/models/inspect` | Register/enumerate a checkpoint and return its model ID and parameter table |
-| `POST /api/v1/models/inspect/tensor` | Inspect a registered parameter's actual tensor statistics |
-| `POST /api/v1/models/{model_id}/save` | Save a verified merged checkpoint or delta-only postimages under the data directory |
-| `POST /api/v1/transforms/apply` | Preview or commit a post-cast-budgeted edit; request categories are server-derived |
-| `POST /api/v1/transforms/factors?model_id=...&target_layer=...` | Stream raw safetensors U/V under a size cap; return a validated factor handle |
-| `POST /api/v1/transforms/rollback` | Revert only the requested patch, preserving other disjoint edits |
-| `GET /api/v1/models/{model_id}/patches`, `POST .../patches/{patch_id}/revert`, `POST .../patches/replay` | List/revert/replay the active stored-value journal |
-| `POST /api/v1/models/{model_id}/verify`, `POST .../reset` | Fast/full state verification and explicit baseline reset/recovery |
-| `GET /api/v1/models/patch-journals/saved`, `POST /api/v1/models/{model_id}/patches/restore` | List durable journals and restore verified saved values onto a matching loaded base |
-| `POST /api/v1/activations/trace` | Explicit toy module-output measurements only |
-| `POST /api/v1/activations/intervene` | Toy ablation, equal-length donor replacement or scalar multiplication (`steer` is the legacy name; this is not directional steering) |
-| `POST /api/v1/agent/session` / `agent/tool_call` | Manual budgeted tool dispatch |
-| `GET /api/v1/experiments/{session_id}/lineage` | Flat session log; older logs may contain retired synthetic results |
-| `GET /api/v1/catalog/entries` / `entries/{id}` | Unverified historical metadata; `total` is the returned page count |
-| `POST /api/v1/benchmarks/run`, `models/export`, `catalog/register` | Unavailable; return 501 |
-
-For checkpoint inspection, POST `{"checkpoint_path":"your-model.safetensors"}`, then use the returned `model_id` and a returned parameter name for tensor inspection and edits. There is no automatic bridge from these tensors to the toy lab.
-
-For a toy trace, POST `{"model_id":"toy","prompt":"hello world","target_layers":["layers.0"]}`. The toy uses seed 0, vocabulary size 1000, four residual MLP blocks and hash/whitespace encoding. Prompts are bounded to 4096 characters and 256 tokens, traces to 16 requested modules; unknown modules return 404. Donor/base token counts must match. The reserved `toy` ID cannot be used for checkpoint/tensor registration.
+| Endpoint Group | Key Routes | Current Purpose |
+|---|---|---|
+| **System & Observability** | `GET /api/v1/system/resources`, `GET/POST/DELETE /api/v1/system/caches*`, `GET /api/v1/system/debug-bundle` | Real RAM/VRAM/cache telemetry, pinned artifact retention, and secret-redacted diagnostic bundle |
+| **Model Runtime & Checkpoints** | `POST /api/v1/models/load`, `GET /api/v1/models`, `GET/DELETE /api/v1/models/{id}`, `POST /api/v1/models/{id}/save`, `POST /api/v1/models/export` | Load/unload real or quantised (`8bit`/`4bit`) models, save verified merged/delta checkpoints, and export GGUF v3 / Ollama `.Modelfile` with R3 parity checks |
+| **Structure, Tracing & Interventions** | `GET /api/v1/models/{id}/structure`, `POST /api/v1/models/{id}/trace`, `POST/GET/DELETE /api/v1/models/{id}/traces*`, `POST /api/v1/models/{id}/interventions*`, `POST/GET/DELETE /api/v1/models/{id}/vectors*` | Module/parameter ownership, per-token traces, logit lens, cached snapshots, causal interventions, 256-cell sweeps, and steering vectors |
+| **Frontier Research (Phase 9)** | `POST /api/v1/models/{id}/attribution`, `/probes/train`, `/saes*`, `/rome`, `/task-arithmetic`, `/circuits`, `POST /api/v1/models/compare-checkpoints`, `POST /api/v1/models/{id}/selective-restore` | Attribution patching, linear probes, SAEs, ROME rank-1 editing, task vectors, circuit graphs, checkpoint diffing, and **R1** selective restoration |
+| **Weight Transforms & Patch Stacks** | `POST /api/v1/transforms/apply`, `/transforms/factors`, `/transforms/rollback`, `GET /api/v1/models/{id}/patches`, `POST .../revert`, `.../replay`, `.../restore`, `.../verify`, `.../reset` | Budgeted sparse/row/col/scalar/low-rank edits, streamed factor uploads, individual revert, durable journal restore, and fast/full state verification |
+| **Datasets & Evaluations** | `POST/GET /api/v1/datasets*`, `POST/GET /api/v1/evaluations/run`, `/comparisons/run`, `/regressions/run`, `/protocols/freeze`, `/split-leakage/{id}`, `/final/run` | Strict JSONL datasets, descriptive evaluations, controlled comparisons, 4–5 check off-target regression gates, and locked-`test` confirmatory evaluations |
+| **Supervised Agent, MCP & Jobs** | `GET /api/v1/agent/tools`, `/agent/recipes`, `POST /api/v1/agent/session`, `/agent/tool_call`, `/agent/run`, `GET /api/v1/agent/sessions/{id}/stream`, `POST/GET /api/v1/agent/sessions/{id}/approvals*`, `POST /api/v1/mcp`, `POST/GET /api/v1/jobs*`, `GET/POST /api/v1/agent/harness/*` | Generated tool schemas, MCP server, atomic budgets, evidence policies, state-bound approvals, SSE live streaming, background jobs, and planted-answer harness |
+| **Experiment DAG & Catalog v2** | `POST /api/v1/experiments/specs/run`, `GET /api/v1/experiments/{id}/lineage`, `GET/POST /api/v1/catalog/entries*`, `/catalog/register`, `/catalog/import`, `/catalog/entries/{id}/replay`, `/catalog/archives/*` | Branching experiment DAG, 64-cell experiment matrices, verified `.wfpatch` export/import, **R1–R4** replay, and unverified experiment archives |
 
 ## Tests and contracts
 
