@@ -8,15 +8,15 @@
 
 ## Where we are
 
-> **Last updated:** 2026-11-05 · **Phase:** 5 complete (Milestone M3 complete; next is Phase 6 Supervised autonomy)
+> **Last updated:** 2026-11-05 · **Phase:** 6 Supervised autonomy (in progress)
 >
-> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify · 2.2 Durable journals/restart restore · 2.3 Hardened edits/budgets/preview/uploads · 2.4 Verified checkpoint saving · 3.1 Dataset registry · 3.2 Evaluation engine · 3.3 Controls/statistics · 3.4 Off-target regression suite · 3.5 Contamination controls · 4.1 One service layer · 4.2 Typed experiment DAG · 4.3 Catalog v2: reproducible artifacts · 5.1 Shell & UX foundations · 5.2 Model explorer · 5.3 Activation lab · 5.4 Patch studio · 5.5 Evaluation dashboard · 5.6 Experiment graph & catalog
+> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify · 2.2 Durable journals/restart restore · 2.3 Hardened edits/budgets/preview/uploads · 2.4 Verified checkpoint saving · 3.1 Dataset registry · 3.2 Evaluation engine · 3.3 Controls/statistics · 3.4 Off-target regression suite · 3.5 Contamination controls · 4.1 One service layer · 4.2 Typed experiment DAG · 4.3 Catalog v2: reproducible artifacts · 5.1 Shell & UX foundations · 5.2 Model explorer · 5.3 Activation lab · 5.4 Patch studio · 5.5 Evaluation dashboard · 5.6 Experiment graph & catalog · 6.1 Tool layer & MCP server
 >
-> **Next:** **6.1 Tool layer & MCP server.** Expose real runtime/trace/intervention/sweep/vector tools and an MCP server with generated schemas and preflight budget reservations.
+> **Next:** **6.2 Budgets & approvals, done right.** Atomic budget reservations, evidence access policies, session state machine (`active`, `paused`, `completed`, `aborted`), and state-bound human approvals for mutating tools.
 >
-> **Research alignment (2026-11-05):** Generic objectives, analysis-only experiments, conversational/relational evaluation, external-checkpoint comparison and selective restoration are explicit planned requirements. See [experiment design](docs/experiment-design.md). Phases 0–5 (Milestones M1–M3) are complete.
+> **Research alignment (2026-11-05):** Generic objectives, analysis-only experiments, conversational/relational evaluation, external-checkpoint comparison and selective restoration are explicit planned requirements. See [experiment design](docs/experiment-design.md). Phases 0–5 (Milestones M1–M3) and Slice 6.1 are complete.
 >
-> **State of the build:** Through 5.6 (Milestone M3 complete), the Workbench v2 UI includes dark/light design tokens, `Cmd/Ctrl+K` command palette, provenance toasts, persistent pane layout, model switcher, virtualised `ModuleTree`, sortable/rank-filterable `ParameterTable`, `TensorInspector` with value histograms/log-scale SVD/norm heatmaps/patched-cells overlays, per-token heat strips, logit-lens layer × position grids, interactive sweep drill-down, steering sliders, L2 budget meters, candidate-vs-control forest plots, interactive DAG branch/provenance drill-down, and `.wfpatch` import/export/replay. Local T1 900 passed / 11 skips and all 18 browser tests passed. Next is 6.1. [Implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main/frontend/src), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain).
+> **State of the build:** Through 6.1, WeightForge exposes 22 typed agent tools generated directly from service-layer Pydantic models (`GET /api/v1/agent/tools`, `POST /api/v1/agent/tool_call`) and a JSON-RPC 2.0 MCP server over both stdio (`weightforge mcp`) and bearer-authenticated HTTP (`POST /api/v1/mcp`), with preflight worst-case forward/sequence/token reservation, actual execution counter charging, handle-only path validation (`SafeHandle`), compact handle summaries (`trace_id`, `vector_id`, `eval_id`), and `<untrusted_content>` delimiters around model/dataset strings. Local T1 922 passed / 11 skips and all 18 browser tests passed. Next is 6.2. [Implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain).
 >
 > Update this block at the end of every slice. Conventions and gotchas: [AGENTS.md](AGENTS.md).
 
@@ -556,7 +556,7 @@ By now the UI works end to end, because each slice added minimal wiring. This ph
 
 ## Phase 6: Supervised autonomy (→ M4)
 
-### - [ ] 6.1 Tool layer & MCP server (M)
+### - [x] 6.1 Tool layer & MCP server (M) ✅ 2026-11-05
 - **Scope**
   - Expose the real runtime/trace/intervention/sweep/vector tools with their typed schemas. Reserve worst-case reference/sweep budgets before execution and charge actual forward/sequence/token counters; dispatcher call count alone is not an evaluation budget.
   - Tool schemas are generated from the service-layer Pydantic models, so there's one definition.
@@ -570,6 +570,8 @@ By now the UI works end to end, because each slice added minimal wiring. This ph
 - **Done when (T1):**
   - An external MCP client can load a toy model, trace it and read a logit-lens summary.
   - Tool calls with raw paths, oversize payloads or invalid schemas are rejected, with tests.
+
+> **As built (6.1):** Added `weightforge/orchestrator/tool_schemas.py` and `weightforge/orchestrator/mcp_server.py`, exposing 22 real runtime, structure, trace, intervention, sweep, steering-vector, transform, and evaluation tools with schemas generated directly from service-layer Pydantic models (`GET /api/v1/agent/tools`). Added JSON-RPC 2.0 MCP server support over both stdio (`weightforge mcp`) and bearer-authenticated HTTP (`POST /api/v1/mcp`). Extended `SessionRecord`, `BudgetManager`, and `ExperimentService` to reserve worst-case forward/sequence/input-token budgets in preflight before execution and charge actual measured `forward_passes_used`, `sequences_processed`, and `input_tokens_processed` counters. Enforced `SafeHandle` validation on file-taking tools (rejecting slashes, drive letters, UNC paths, `..` traversal, and leading dots), compact handle-backed summaries (`trace_id`, `vector_id`, `eval_id`), and `<untrusted_content>` delimiters around model/dataset strings. Local T1 922 passed / 11 skips and all 18 browser tests pass.
 
 ### - [ ] 6.2 Budgets & approvals, done right (S)
 - **Scope**

@@ -24,6 +24,14 @@ def upgrade() -> None:
     if "agent_sessions" in inspector.get_table_names():
         _ensure_column(inspector, "agent_sessions", sa.Column("head_run_id", sa.String(length=64), nullable=True))
         _ensure_column(inspector, "agent_sessions", sa.Column("spec_json", sa.JSON(), nullable=True))
+        _ensure_column(inspector, "agent_sessions", sa.Column("max_forward_passes", sa.Integer(), server_default="512"))
+        _ensure_column(inspector, "agent_sessions", sa.Column("forward_passes_used", sa.Integer(), server_default="0"))
+        _ensure_column(inspector, "agent_sessions", sa.Column("max_sequences", sa.Integer(), server_default="1024"))
+        _ensure_column(inspector, "agent_sessions", sa.Column("sequences_processed", sa.Integer(), server_default="0"))
+        _ensure_column(inspector, "agent_sessions", sa.Column("max_input_tokens", sa.Integer(), server_default="32768"))
+        _ensure_column(
+            inspector, "agent_sessions", sa.Column("input_tokens_processed", sa.Integer(), server_default="0")
+        )
     if "experiment_lineage_steps" in inspector.get_table_names():
         _ensure_column(
             inspector, "experiment_lineage_steps", sa.Column("parent_step_id", sa.String(length=64), nullable=True)

@@ -124,6 +124,36 @@
       },
       "BudgetSpentInfo": {
         "properties": {
+          "forward_passes_remaining": {
+            "default": 512,
+            "title": "Forward Passes Remaining",
+            "type": "integer"
+          },
+          "forward_passes_used": {
+            "default": 0,
+            "title": "Forward Passes Used",
+            "type": "integer"
+          },
+          "input_tokens_processed": {
+            "default": 0,
+            "title": "Input Tokens Processed",
+            "type": "integer"
+          },
+          "input_tokens_remaining": {
+            "default": 32768,
+            "title": "Input Tokens Remaining",
+            "type": "integer"
+          },
+          "sequences_processed": {
+            "default": 0,
+            "title": "Sequences Processed",
+            "type": "integer"
+          },
+          "sequences_remaining": {
+            "default": 1024,
+            "title": "Sequences Remaining",
+            "type": "integer"
+          },
           "tokens_consumed": {
             "description": "Estimated serialized characters / 4; no LLM token usage is measured",
             "title": "Tokens Consumed",
@@ -1353,6 +1383,30 @@
             "description": "Scientific hypothesis guiding the research session",
             "title": "Hypothesis",
             "type": "string"
+          },
+          "max_forward_passes": {
+            "default": 512,
+            "description": "Maximum model forward passes allowed in this session",
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Max Forward Passes",
+            "type": "integer"
+          },
+          "max_input_tokens": {
+            "default": 32768,
+            "description": "Maximum input tokens processed across forward passes",
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Max Input Tokens",
+            "type": "integer"
+          },
+          "max_sequences": {
+            "default": 1024,
+            "description": "Maximum input sequences allowed across forward passes",
+            "maximum": 20000.0,
+            "minimum": 1.0,
+            "title": "Max Sequences",
+            "type": "integer"
           },
           "max_token_budget": {
             "default": 16000,
@@ -4117,6 +4171,54 @@
           }
         },
         "title": "LoadModelRequest",
+        "type": "object"
+      },
+      "MCPJsonRpcRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "jsonrpc": {
+            "default": "2.0",
+            "pattern": "^2\\.0$",
+            "title": "Jsonrpc",
+            "type": "string"
+          },
+          "method": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Method",
+            "type": "string"
+          },
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Params"
+          }
+        },
+        "required": [
+          "method"
+        ],
+        "title": "MCPJsonRpcRequest",
         "type": "object"
       },
       "MatrixTrialCell": {
@@ -7515,11 +7617,26 @@
           },
           "tool_name": {
             "enum": [
+              "load_model",
+              "list_models",
+              "get_model_info",
+              "unload_model",
+              "get_model_structure",
               "inspect_model",
               "inspect_tensor",
+              "trace_module",
+              "trace_tokens",
+              "get_trace",
+              "intervene",
+              "sweep_interventions",
+              "create_vector",
+              "get_vector",
+              "evaluate",
+              "get_evaluation",
               "trace_activations",
               "causal_intervene",
               "apply_patch",
+              "revert_patch",
               "rollback_patch",
               "run_benchmark"
             ],
@@ -7549,6 +7666,11 @@
             "title": "Output",
             "type": "object"
           },
+          "summary": {
+            "additionalProperties": true,
+            "title": "Summary",
+            "type": "object"
+          },
           "tool_name": {
             "title": "Tool Name",
             "type": "string"
@@ -7561,6 +7683,35 @@
           "budget_spent"
         ],
         "title": "ToolCallResponse",
+        "type": "object"
+      },
+      "ToolDefinitionDescriptor": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "input_schema": {
+            "additionalProperties": true,
+            "title": "Input Schema",
+            "type": "object"
+          },
+          "mutating": {
+            "default": false,
+            "title": "Mutating",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "input_schema"
+        ],
+        "title": "ToolDefinitionDescriptor",
         "type": "object"
       },
       "TraceInput": {
@@ -8563,6 +8714,116 @@
           }
         ],
         "summary": "Execute Agent Tool Call",
+        "tags": [
+          "Agent Orchestrator & Lineage"
+        ]
+      }
+    },
+    "/api/v1/agent/tools": {
+      "get": {
+        "operationId": "get_agent_tool_schemas_api_v1_agent_tools_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ToolDefinitionDescriptor"
+                  },
+                  "title": "Response Get Agent Tool Schemas Api V1 Agent Tools Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Agent Tool Schemas",
         "tags": [
           "Agent Orchestrator & Lineage"
         ]
@@ -12460,6 +12721,134 @@
           }
         ],
         "summary": "Get Session Lineage",
+        "tags": [
+          "Agent Orchestrator & Lineage"
+        ]
+      }
+    },
+    "/api/v1/mcp": {
+      "post": {
+        "operationId": "handle_mcp_rpc_api_v1_mcp_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MCPJsonRpcRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Handle Mcp Rpc Api V1 Mcp Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Handle Mcp Rpc",
         "tags": [
           "Agent Orchestrator & Lineage"
         ]

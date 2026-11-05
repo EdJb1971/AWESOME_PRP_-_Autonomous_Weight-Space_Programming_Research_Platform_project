@@ -27,6 +27,8 @@ export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
   const [transcripts, setTranscripts] = useState<ToolCallResponse[]>([]);
   const [toolCallsRemaining, setToolCallsRemaining] = useState<number | null>(null);
   const [tokensConsumed, setTokensConsumed] = useState<number>(0);
+  const [forwardsUsed, setForwardsUsed] = useState<number>(0);
+  const [forwardsRemaining, setForwardsRemaining] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,6 +42,9 @@ export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
         model_id: sessionModelId.trim(),
         max_tool_calls: 15,
         max_token_budget: 16000,
+        max_forward_passes: 512,
+        max_sequences: 1024,
+        max_input_tokens: 32768,
       });
       onSessionCreated(res.session_id);
       setToolCallsRemaining(res.remaining_calls);
@@ -69,6 +74,8 @@ export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
       setTranscripts((prev) => [resp, ...prev]);
       setToolCallsRemaining(resp.budget_spent.tool_calls_remaining);
       setTokensConsumed(resp.budget_spent.tokens_consumed);
+      setForwardsUsed(resp.budget_spent.forward_passes_used ?? 0);
+      setForwardsRemaining(resp.budget_spent.forward_passes_remaining ?? null);
       onStepLogged();
     } catch (err: any) {
       setError(err.message || "Tool call execution failed");
@@ -91,6 +98,11 @@ export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
             <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-indigo-300">
               Calls: {toolCallsRemaining} left
             </span>
+            {forwardsRemaining !== null && (
+              <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-emerald-300">
+                Forwards: {forwardsUsed} used ({forwardsRemaining} left)
+              </span>
+            )}
             <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-800 text-slate-400">
               Est. tokens: {tokensConsumed}
             </span>
@@ -126,16 +138,33 @@ export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
               Session: {activeSessionId}
             </span>
             <select
+              aria-label="Agent tool selector"
               value={toolName}
               onChange={(e) => setToolName(e.target.value as ToolName)}
               className="bg-slate-900 border border-slate-800 rounded px-2 py-1 text-xs text-slate-200 font-mono"
             >
+              <option value="load_model">load_model</option>
+              <option value="list_models">list_models</option>
+              <option value="get_model_info">get_model_info</option>
+              <option value="get_model_structure">get_model_structure</option>
+              <option value="unload_model">unload_model</option>
+              <option value="inspect_model">inspect_model</option>
               <option value="inspect_tensor">inspect_tensor</option>
+              <option value="trace_module">trace_module</option>
+              <option value="trace_tokens">trace_tokens</option>
+              <option value="get_trace">get_trace</option>
+              <option value="intervene">intervene</option>
+              <option value="sweep_interventions">sweep_interventions</option>
+              <option value="create_vector">create_vector</option>
+              <option value="get_vector">get_vector</option>
+              <option value="evaluate">evaluate</option>
+              <option value="get_evaluation">get_evaluation</option>
               <option value="trace_activations">trace_activations</option>
               <option value="causal_intervene">causal_intervene</option>
               <option value="apply_patch">apply_patch</option>
-              <option value="run_benchmark">run_benchmark</option>
+              <option value="revert_patch">revert_patch</option>
               <option value="rollback_patch">rollback_patch</option>
+              <option value="run_benchmark">run_benchmark</option>
             </select>
           </div>
           <div className="flex items-center gap-2">

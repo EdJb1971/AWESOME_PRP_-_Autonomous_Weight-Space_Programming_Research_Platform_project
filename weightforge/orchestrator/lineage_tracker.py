@@ -91,6 +91,9 @@ class LineageTracker:
         model_id: str,
         max_tool_calls: int = 20,
         max_token_budget: int = 16000,
+        max_forward_passes: int = 512,
+        max_sequences: int = 1024,
+        max_input_tokens: int = 32768,
         spec_json: dict[str, Any] | None = None,
         spec_digest: str | None = None,
     ) -> SessionRecord:
@@ -106,6 +109,12 @@ class LineageTracker:
                 tool_calls_used=0,
                 max_token_budget=max_token_budget,
                 tokens_consumed=0,
+                max_forward_passes=max_forward_passes,
+                forward_passes_used=0,
+                max_sequences=max_sequences,
+                sequences_processed=0,
+                max_input_tokens=max_input_tokens,
+                input_tokens_processed=0,
                 head_run_id=None,
                 spec_json=spec_json or {},
                 created_at=now,
@@ -147,6 +156,9 @@ class LineageTracker:
         tool_calls_delta: int = 1,
         tool_calls_used: int | None = None,
         tokens_consumed: int | None = None,
+        forward_passes_delta: int = 0,
+        sequences_delta: int = 0,
+        input_tokens_delta: int = 0,
         parent_run_id: str | None = None,
         next_head_run_id: str | None = "__auto__",
         state_id_before: str | None = None,
@@ -230,11 +242,23 @@ class LineageTracker:
                             UPDATE agent_sessions SET
                                 tool_calls_used = COALESCE(tool_calls_used, 0) + ?,
                                 tokens_consumed = COALESCE(tokens_consumed, 0) + ?,
+                                forward_passes_used = COALESCE(forward_passes_used, 0) + ?,
+                                sequences_processed = COALESCE(sequences_processed, 0) + ?,
+                                input_tokens_processed = COALESCE(input_tokens_processed, 0) + ?,
                                 head_run_id = ?,
                                 updated_at = ?
                             WHERE session_id = ?
                             """,
-                            (tool_calls_delta, tokens_used, resolved_head, now_iso, session_id),
+                            (
+                                tool_calls_delta,
+                                tokens_used,
+                                forward_passes_delta,
+                                sequences_delta,
+                                input_tokens_delta,
+                                resolved_head,
+                                now_iso,
+                                session_id,
+                            ),
                         )
                     conn.execute(
                         """

@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agent/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Agent Tool Schemas */
+        get: operations["get_agent_tool_schemas_api_v1_agent_tools_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/benchmarks/run": {
         parameters: {
             query?: never;
@@ -559,6 +576,23 @@ export interface paths {
         get: operations["get_session_lineage_api_v1_experiments__session_id__lineage_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mcp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Handle Mcp Rpc */
+        post: operations["handle_mcp_rpc_api_v1_mcp_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1093,6 +1127,36 @@ export interface components {
         /** BudgetSpentInfo */
         BudgetSpentInfo: {
             /**
+             * Forward Passes Remaining
+             * @default 512
+             */
+            forward_passes_remaining: number;
+            /**
+             * Forward Passes Used
+             * @default 0
+             */
+            forward_passes_used: number;
+            /**
+             * Input Tokens Processed
+             * @default 0
+             */
+            input_tokens_processed: number;
+            /**
+             * Input Tokens Remaining
+             * @default 32768
+             */
+            input_tokens_remaining: number;
+            /**
+             * Sequences Processed
+             * @default 0
+             */
+            sequences_processed: number;
+            /**
+             * Sequences Remaining
+             * @default 1024
+             */
+            sequences_remaining: number;
+            /**
              * Tokens Consumed
              * @description Estimated serialized characters / 4; no LLM token usage is measured
              */
@@ -1587,6 +1651,24 @@ export interface components {
              * @description Scientific hypothesis guiding the research session
              */
             hypothesis: string;
+            /**
+             * Max Forward Passes
+             * @description Maximum model forward passes allowed in this session
+             * @default 512
+             */
+            max_forward_passes: number;
+            /**
+             * Max Input Tokens
+             * @description Maximum input tokens processed across forward passes
+             * @default 32768
+             */
+            max_input_tokens: number;
+            /**
+             * Max Sequences
+             * @description Maximum input sequences allowed across forward passes
+             * @default 1024
+             */
+            max_sequences: number;
             /**
              * Max Token Budget
              * @description Estimated transcript budget (serialized characters / 4), not LLM usage
@@ -2661,6 +2743,22 @@ export interface components {
              * @default main
              */
             revision: string;
+        };
+        /** MCPJsonRpcRequest */
+        MCPJsonRpcRequest: {
+            /** Id */
+            id?: number | string | null;
+            /**
+             * Jsonrpc
+             * @default 2.0
+             */
+            jsonrpc: string;
+            /** Method */
+            method: string;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            } | null;
         };
         /** MatrixTrialCell */
         MatrixTrialCell: {
@@ -3903,7 +4001,7 @@ export interface components {
              * Tool Name
              * @enum {string}
              */
-            tool_name: "inspect_model" | "inspect_tensor" | "trace_activations" | "causal_intervene" | "apply_patch" | "rollback_patch" | "run_benchmark";
+            tool_name: "load_model" | "list_models" | "get_model_info" | "unload_model" | "get_model_structure" | "inspect_model" | "inspect_tensor" | "trace_module" | "trace_tokens" | "get_trace" | "intervene" | "sweep_interventions" | "create_vector" | "get_vector" | "evaluate" | "get_evaluation" | "trace_activations" | "causal_intervene" | "apply_patch" | "revert_patch" | "rollback_patch" | "run_benchmark";
         };
         /** ToolCallResponse */
         ToolCallResponse: {
@@ -3914,8 +4012,28 @@ export interface components {
             output: {
                 [key: string]: unknown;
             };
+            /** Summary */
+            summary?: {
+                [key: string]: unknown;
+            };
             /** Tool Name */
             tool_name: string;
+        };
+        /** ToolDefinitionDescriptor */
+        ToolDefinitionDescriptor: {
+            /** Description */
+            description: string;
+            /** Input Schema */
+            input_schema: {
+                [key: string]: unknown;
+            };
+            /**
+             * Mutating
+             * @default false
+             */
+            mutating: boolean;
+            /** Name */
+            name: string;
         };
         /** TraceInput */
         TraceInput: {
@@ -4521,6 +4639,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_agent_tool_schemas_api_v1_agent_tools_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolDefinitionDescriptor"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Internal Server Error */
@@ -7472,6 +7682,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExperimentLineageResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    handle_mcp_rpc_api_v1_mcp_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MCPJsonRpcRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Bad Request */

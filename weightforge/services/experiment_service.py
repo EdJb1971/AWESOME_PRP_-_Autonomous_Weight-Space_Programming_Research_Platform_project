@@ -19,10 +19,19 @@ from weightforge.activations.intervention_schemas import (
     InterventionResult,
     SweepRequest,
     SweepResult,
+    VectorInfo,
+    VectorRequest,
 )
+from weightforge.activations.intervention_vectors import load_direction
+from weightforge.activations.real_interventions import create_vector as run_create_vector
 from weightforge.activations.real_interventions import intervene as run_real_intervene
 from weightforge.activations.real_interventions import sweep_interventions as run_real_sweep
-from weightforge.activations.real_tracer import RealTraceRequest, RealTraceResult, trace_real_model
+from weightforge.activations.real_tracer import (
+    RealTraceRequest,
+    RealTraceResult,
+    load_cached_activations,
+    trace_real_model,
+)
 from weightforge.activations.tracer import TraceResult, get_residual_stream_tracer
 from weightforge.benchmarks.benchmark_runner import BenchmarkRunRequest, get_benchmark_runner
 from weightforge.benchmarks.leakage_guard import get_leakage_guard
@@ -49,7 +58,14 @@ from weightforge.inspection.tensor_analyzer import get_tensor_analyzer
 from weightforge.orchestrator.budget_manager import BudgetExceededError, get_budget_manager
 from weightforge.orchestrator.db_models import SessionRecord
 from weightforge.orchestrator.lineage_tracker import get_lineage_tracker
-from weightforge.runtime.structure import ModuleTraceRequest, ModuleTraceResult
+from weightforge.runtime.models import get_model_runtime
+from weightforge.runtime.schemas import LoadModelRequest, ModelInfo, UnloadResult
+from weightforge.runtime.structure import (
+    ModelStructure,
+    ModuleTraceRequest,
+    ModuleTraceResult,
+    model_structure,
+)
 from weightforge.runtime.structure import trace_module as run_module_trace
 from weightforge.transforms.manifest_validator import PatchApplicationResult, PatchManifest, VerificationReport
 from weightforge.transforms.rollback_manager import get_rollback_manager
@@ -143,7 +159,9 @@ class ExperimentService:
         ctx = await self.resolve_context(session_id=session_id, model_id=model_id, enforce_budget=enforce_budget)
         ctx.step_id = f"call-{uuid.uuid4().hex[:8]}"
         raw_args_tokens = self.budget_mgr.estimate_tokens_for_payload(tool_arguments)
+        reservation = self.budget_mgr.estimate_worst_case_execution(action, tool_arguments)
         if ctx.enforce_budget:
+            self.budget_mgr.check_preflight_reservation(ctx.session, reservation)
             ctx.budget_info = self.budget_mgr.check_and_deduct_budget(
                 session=ctx.session,
                 estimated_tokens=raw_args_tokens,
@@ -152,9 +170,11 @@ class ExperimentService:
         state_before, digest_before = self._state_snapshot(model_id)
         try:
             response_model = await operation()
+            actual_counts = self.budget_mgr.extract_actual_execution_counts(response_model)
             safe_output = self.leakage_guard.project_response(response_model)
             output_tokens = self.budget_mgr.estimate_tokens_for_payload(safe_output)
             if ctx.enforce_budget:
+                self.budget_mgr.charge_actual_execution(ctx.session, actual_counts)
                 ctx.budget_info = self.budget_mgr.check_and_deduct_budget(
                     session=ctx.session,
                     estimated_tokens=output_tokens,
@@ -198,6 +218,9 @@ class ExperimentService:
                 output_summary=safe_output,
                 tokens_used=total_tokens,
                 tool_calls_delta=1,
+                forward_passes_delta=actual_counts.forward_passes,
+                sequences_delta=actual_counts.sequences,
+                input_tokens_delta=actual_counts.input_tokens,
                 next_head_run_id=next_head,
                 state_id_before=state_before,
                 state_id_after=state_after,
@@ -354,13 +377,113 @@ class ExperimentService:
             operation=_op,
         )
 
+    async def load_model(
+        self,
+        request: LoadModelRequest,
+        *,
+        session_id: str | None = None,
+        enforce_budget: bool = False,
+        tool_arguments: dict[str, Any] | None = None,
+    ) -> tuple[ModelInfo, ExperimentContext]:
+        args = tool_arguments if tool_arguments is not None else request.model_dump(mode="json", exclude_none=True)
+
+        async def _op():
+            handle = await run_in_threadpool(get_model_runtime().load, request)
+            return handle.info()
+
+        return await self._execute(
+            phase="runtime",
+            action="load_model",
+            model_id=request.checkpoint_path or request.hf_id,
+            session_id=session_id,
+            enforce_budget=enforce_budget,
+            tool_arguments=args,
+            operation=_op,
+        )
+
+    async def get_model_info(
+        self,
+        model_id: str,
+        *,
+        session_id: str | None = None,
+        enforce_budget: bool = False,
+        tool_arguments: dict[str, Any] | None = None,
+    ) -> tuple[ModelInfo, ExperimentContext]:
+        args = tool_arguments if tool_arguments is not None else {"model_id": model_id}
+
+        async def _op():
+            return await run_in_threadpool(lambda: get_model_runtime().get(model_id).info())
+
+        return await self._execute(
+            phase="runtime",
+            action="get_model_info",
+            model_id=model_id,
+            session_id=session_id,
+            enforce_budget=enforce_budget,
+            tool_arguments=args,
+            operation=_op,
+        )
+
+    async def unload_model(
+        self,
+        model_id: str,
+        *,
+        session_id: str | None = None,
+        enforce_budget: bool = False,
+        tool_arguments: dict[str, Any] | None = None,
+    ) -> tuple[UnloadResult, ExperimentContext]:
+        args = tool_arguments if tool_arguments is not None else {"model_id": model_id}
+
+        async def _op():
+            await run_in_threadpool(get_model_runtime().unload, model_id)
+            return UnloadResult(model_id=model_id)
+
+        return await self._execute(
+            phase="runtime",
+            action="unload_model",
+            model_id=model_id,
+            session_id=session_id,
+            enforce_budget=enforce_budget,
+            tool_arguments=args,
+            operation=_op,
+        )
+
+    async def get_model_structure(
+        self,
+        model_id: str,
+        *,
+        session_id: str | None = None,
+        enforce_budget: bool = False,
+        tool_arguments: dict[str, Any] | None = None,
+    ) -> tuple[ModelStructure, ExperimentContext]:
+        args = tool_arguments if tool_arguments is not None else {"model_id": model_id}
+
+        async def _op():
+            return await run_in_threadpool(model_structure, model_id)
+
+        return await self._execute(
+            phase="inspection",
+            action="get_model_structure",
+            model_id=model_id,
+            session_id=session_id,
+            enforce_budget=enforce_budget,
+            tool_arguments=args,
+            operation=_op,
+        )
+
     async def trace_module(
         self,
         model_id: str,
         request: ModuleTraceRequest,
         *,
         session_id: str | None = None,
+        enforce_budget: bool = False,
+        tool_arguments: dict[str, Any] | None = None,
     ) -> tuple[ModuleTraceResult, ExperimentContext]:
+        args = (
+            tool_arguments if tool_arguments is not None else {"model_id": model_id, **request.model_dump(mode="json")}
+        )
+
         async def _op():
             return await run_in_threadpool(run_module_trace, model_id, request)
 
@@ -369,8 +492,8 @@ class ExperimentService:
             action="trace_module",
             model_id=model_id,
             session_id=session_id,
-            enforce_budget=False,
-            tool_arguments={"model_id": model_id, **request.model_dump(mode="json")},
+            enforce_budget=enforce_budget,
+            tool_arguments=args,
             operation=_op,
         )
 
@@ -380,7 +503,13 @@ class ExperimentService:
         request: RealTraceRequest,
         *,
         session_id: str | None = None,
+        enforce_budget: bool = False,
+        tool_arguments: dict[str, Any] | None = None,
     ) -> tuple[RealTraceResult, ExperimentContext]:
+        args = (
+            tool_arguments if tool_arguments is not None else {"model_id": model_id, **request.model_dump(mode="json")}
+        )
+
         async def _op():
             return await run_in_threadpool(trace_real_model, model_id, request)
 
@@ -389,8 +518,33 @@ class ExperimentService:
             action="trace_tokens",
             model_id=model_id,
             session_id=session_id,
-            enforce_budget=False,
-            tool_arguments={"model_id": model_id, **request.model_dump(mode="json")},
+            enforce_budget=enforce_budget,
+            tool_arguments=args,
+            operation=_op,
+        )
+
+    async def get_trace(
+        self,
+        model_id: str,
+        trace_id: str,
+        *,
+        session_id: str | None = None,
+        enforce_budget: bool = False,
+        tool_arguments: dict[str, Any] | None = None,
+    ) -> tuple[RealTraceResult, ExperimentContext]:
+        args = tool_arguments if tool_arguments is not None else {"model_id": model_id, "trace_id": trace_id}
+
+        async def _op():
+            res, _ = await run_in_threadpool(load_cached_activations, model_id, trace_id)
+            return res
+
+        return await self._execute(
+            phase="activation_tracing",
+            action="get_trace",
+            model_id=model_id,
+            session_id=session_id,
+            enforce_budget=enforce_budget,
+            tool_arguments=args,
             operation=_op,
         )
 
@@ -423,7 +577,13 @@ class ExperimentService:
         request: InterventionRequest,
         *,
         session_id: str | None = None,
+        enforce_budget: bool = False,
+        tool_arguments: dict[str, Any] | None = None,
     ) -> tuple[InterventionResult, ExperimentContext]:
+        args = (
+            tool_arguments if tool_arguments is not None else {"model_id": model_id, **request.model_dump(mode="json")}
+        )
+
         async def _op():
             return await run_in_threadpool(run_real_intervene, model_id, request)
 
@@ -432,8 +592,8 @@ class ExperimentService:
             action="intervene",
             model_id=model_id,
             session_id=session_id,
-            enforce_budget=False,
-            tool_arguments={"model_id": model_id, **request.model_dump(mode="json")},
+            enforce_budget=enforce_budget,
+            tool_arguments=args,
             operation=_op,
         )
 
@@ -443,7 +603,13 @@ class ExperimentService:
         request: SweepRequest,
         *,
         session_id: str | None = None,
+        enforce_budget: bool = False,
+        tool_arguments: dict[str, Any] | None = None,
     ) -> tuple[SweepResult, ExperimentContext]:
+        args = (
+            tool_arguments if tool_arguments is not None else {"model_id": model_id, **request.model_dump(mode="json")}
+        )
+
         async def _op():
             return await run_in_threadpool(run_real_sweep, model_id, request)
 
@@ -452,8 +618,64 @@ class ExperimentService:
             action="sweep_interventions",
             model_id=model_id,
             session_id=session_id,
-            enforce_budget=False,
-            tool_arguments={"model_id": model_id, **request.model_dump(mode="json")},
+            enforce_budget=enforce_budget,
+            tool_arguments=args,
+            operation=_op,
+        )
+
+    async def create_vector(
+        self,
+        model_id: str,
+        request: VectorRequest,
+        *,
+        session_id: str | None = None,
+        enforce_budget: bool = False,
+        tool_arguments: dict[str, Any] | None = None,
+    ) -> tuple[VectorInfo, ExperimentContext]:
+        args = (
+            tool_arguments if tool_arguments is not None else {"model_id": model_id, **request.model_dump(mode="json")}
+        )
+
+        async def _op():
+            return await run_in_threadpool(run_create_vector, model_id, request)
+
+        return await self._execute(
+            phase="causal_intervention",
+            action="create_vector",
+            model_id=model_id,
+            session_id=session_id,
+            enforce_budget=enforce_budget,
+            tool_arguments=args,
+            operation=_op,
+        )
+
+    async def get_vector(
+        self,
+        model_id: str,
+        vector_id: str,
+        *,
+        session_id: str | None = None,
+        enforce_budget: bool = False,
+        tool_arguments: dict[str, Any] | None = None,
+    ) -> tuple[VectorInfo, ExperimentContext]:
+        args = tool_arguments if tool_arguments is not None else {"model_id": model_id, "vector_id": vector_id}
+
+        def _read_sync() -> VectorInfo:
+            handle = get_model_runtime().get(model_id)
+            with handle.lock:
+                handle.verify_state()
+                return load_direction(handle, vector_id)[0]
+
+        async def _op():
+            return await run_in_threadpool(_read_sync)
+
+        return await self._execute(
+            phase="causal_intervention",
+            action="get_vector",
+            model_id=model_id,
+            session_id=session_id,
+            enforce_budget=enforce_budget,
+            tool_arguments=args,
             operation=_op,
         )
 
@@ -515,7 +737,11 @@ class ExperimentService:
         patch_id: str,
         *,
         session_id: str | None = None,
+        enforce_budget: bool = False,
+        tool_arguments: dict[str, Any] | None = None,
     ) -> tuple[VerificationReport, ExperimentContext]:
+        args = tool_arguments if tool_arguments is not None else {"model_id": model_id, "patch_id": patch_id}
+
         async def _op():
             return await run_in_threadpool(get_rollback_manager().revert, model_id, patch_id)
 
@@ -524,8 +750,8 @@ class ExperimentService:
             action="revert_patch",
             model_id=model_id,
             session_id=session_id,
-            enforce_budget=False,
-            tool_arguments={"model_id": model_id, "patch_id": patch_id},
+            enforce_budget=enforce_budget,
+            tool_arguments=args,
             operation=_op,
         )
 
@@ -557,7 +783,11 @@ class ExperimentService:
         request: EvaluationRequest,
         *,
         session_id: str | None = None,
+        enforce_budget: bool = False,
+        tool_arguments: dict[str, Any] | None = None,
     ) -> tuple[EvaluationResult, ExperimentContext]:
+        args = tool_arguments if tool_arguments is not None else request.model_dump(mode="json")
+
         async def _op():
             return await run_in_threadpool(get_evaluation_engine().run, request)
 
@@ -566,8 +796,31 @@ class ExperimentService:
             action="evaluate",
             model_id=request.model_id,
             session_id=session_id,
-            enforce_budget=False,
-            tool_arguments=request.model_dump(mode="json"),
+            enforce_budget=enforce_budget,
+            tool_arguments=args,
+            operation=_op,
+        )
+
+    async def get_evaluation(
+        self,
+        evaluation_id: str,
+        *,
+        session_id: str | None = None,
+        enforce_budget: bool = False,
+        tool_arguments: dict[str, Any] | None = None,
+    ) -> tuple[EvaluationResult, ExperimentContext]:
+        args = tool_arguments if tool_arguments is not None else {"evaluation_id": evaluation_id}
+
+        async def _op():
+            return await run_in_threadpool(get_evaluation_engine().read, evaluation_id)
+
+        return await self._execute(
+            phase="evaluation",
+            action="get_evaluation",
+            model_id=None,
+            session_id=session_id,
+            enforce_budget=enforce_budget,
+            tool_arguments=args,
             operation=_op,
         )
 

@@ -53,6 +53,7 @@ export type CreateSessionResponse = Schemas["CreateSessionResponse"];
 export type ToolCallRequest = Schemas["ToolCallRequest"];
 export type ToolName = ToolCallRequest["tool_name"];
 export type ToolCallResponse = Schemas["ToolCallResponse"];
+export type ToolDefinitionDescriptor = Schemas["ToolDefinitionDescriptor"];
 export type LineageStepNode = Schemas["LineageStepNode"];
 export type ExperimentLineageResponse = Schemas["ExperimentLineageResponse"];
 export type CatalogEntryItem = Schemas["CatalogEntryItem"];
@@ -206,6 +207,8 @@ export const apiClient = {
   createAgentSession: (body: CreateSessionRequest) => unwrap(http.POST("/api/v1/agent/session", { body })),
 
   executeAgentTool: (body: ToolCallRequest) => unwrap(http.POST("/api/v1/agent/tool_call", { body })),
+
+  listAgentTools: () => unwrap(http.GET("/api/v1/agent/tools")),
 
   getSessionLineage: (sessionId: string) =>
     unwrap(http.GET("/api/v1/experiments/{session_id}/lineage", { params: { path: { session_id: sessionId } } })),

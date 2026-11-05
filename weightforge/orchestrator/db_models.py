@@ -23,6 +23,12 @@ class SessionRecord(Base):
     tool_calls_used = Column(Integer, default=0)
     max_token_budget = Column(Integer, default=16000)
     tokens_consumed = Column(Integer, default=0)
+    max_forward_passes = Column(Integer, default=512)
+    forward_passes_used = Column(Integer, default=0)
+    max_sequences = Column(Integer, default=1024)
+    sequences_processed = Column(Integer, default=0)
+    max_input_tokens = Column(Integer, default=32768)
+    input_tokens_processed = Column(Integer, default=0)
     head_run_id = Column(String(64), nullable=True)
     spec_json = Column(JSON, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
@@ -202,6 +208,18 @@ def run_migrations_sync() -> None:
                     conn.execute(text("ALTER TABLE agent_sessions ADD COLUMN head_run_id VARCHAR(64)"))
                 if "spec_json" not in cols:
                     conn.execute(text("ALTER TABLE agent_sessions ADD COLUMN spec_json JSON"))
+                for col_name, default_val in (
+                    ("max_forward_passes", 512),
+                    ("forward_passes_used", 0),
+                    ("max_sequences", 1024),
+                    ("sequences_processed", 0),
+                    ("max_input_tokens", 32768),
+                    ("input_tokens_processed", 0),
+                ):
+                    if col_name not in cols:
+                        conn.execute(
+                            text(f"ALTER TABLE agent_sessions ADD COLUMN {col_name} INTEGER DEFAULT {default_val}")
+                        )
             if "experiment_lineage_steps" in inspector.get_table_names():
                 cols = {c["name"] for c in inspector.get_columns("experiment_lineage_steps")}
                 for col_name in (

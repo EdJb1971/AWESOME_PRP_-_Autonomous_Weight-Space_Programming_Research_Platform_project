@@ -1,7 +1,8 @@
 import datetime
 import uuid
+from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 
 from weightforge.core.auth import require_token
 from weightforge.core.errors import ERROR_RESPONSES, NotFound
@@ -13,6 +14,8 @@ from weightforge.orchestrator.agent_protocol import (
     get_agent_protocol,
 )
 from weightforge.orchestrator.lineage_tracker import ExperimentLineageResponse, get_lineage_tracker
+from weightforge.orchestrator.mcp_server import MCPJsonRpcRequest, get_mcp_server
+from weightforge.orchestrator.tool_schemas import ToolDefinitionDescriptor, list_tool_definitions
 from weightforge.services.experiment_spec import (
     ExperimentSpec,
     ExperimentSpecExecutionReport,
@@ -25,6 +28,19 @@ router = APIRouter(
     dependencies=[Depends(require_token)],
     responses=ERROR_RESPONSES,
 )
+
+
+@router.get("/agent/tools", response_model=list[ToolDefinitionDescriptor])
+async def get_agent_tool_schemas():
+    return list_tool_definitions()
+
+
+@router.post("/mcp", response_model=dict[str, Any])
+async def handle_mcp_rpc(rpc: MCPJsonRpcRequest):
+    response = await get_mcp_server().handle_rpc_payload(rpc.model_dump(mode="json"))
+    if response is None:
+        return Response(status_code=202)
+    return response
 
 
 @router.post("/experiments/specs/run", response_model=ExperimentSpecExecutionReport)
@@ -42,6 +58,9 @@ async def create_agent_session(req: CreateSessionRequest):
         model_id=req.model_id,
         max_tool_calls=req.max_tool_calls,
         max_token_budget=req.max_token_budget,
+        max_forward_passes=req.max_forward_passes,
+        max_sequences=req.max_sequences,
+        max_input_tokens=req.max_input_tokens,
     )
     return CreateSessionResponse(
         session_id=session.session_id,

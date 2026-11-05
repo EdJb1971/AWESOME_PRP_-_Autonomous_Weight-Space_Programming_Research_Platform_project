@@ -102,6 +102,8 @@ def main() -> None:
     spec = sub.add_parser("openapi", help="Write the OpenAPI spec the frontend client is generated from")
     spec.add_argument("--out", type=Path, default=FRONTEND_DIR / "openapi.json")
 
+    sub.add_parser("mcp", help="Run the WeightForge Model Context Protocol (MCP) server over stdio")
+
     args = parser.parse_args()
     if args.command in {"serve", "dev"}:
         try:
@@ -125,6 +127,12 @@ def main() -> None:
         _run_dev(args.host, args.port, args.ui_port)
     elif args.command == "openapi":
         _write_openapi(args.out)
+    elif args.command == "mcp":
+        import asyncio
+
+        from weightforge.orchestrator.mcp_server import run_mcp_stdio_loop
+
+        asyncio.run(run_mcp_stdio_loop())
 
 
 if __name__ == "__main__":
