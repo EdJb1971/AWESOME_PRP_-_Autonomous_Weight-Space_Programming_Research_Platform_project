@@ -21,6 +21,8 @@ export type FrozenProtocolInfo = Schemas["FrozenProtocolInfo"];
 export type FinalEvaluationRequest = Schemas["FinalEvaluationRequest"];
 export type FinalEvaluationReport = Schemas["FinalEvaluationReport"];
 export type DatasetSplitLeakage = Schemas["DatasetSplitLeakage"];
+export type ExperimentSpec = Schemas["ExperimentSpec"];
+export type ExperimentSpecExecutionReport = Schemas["ExperimentSpecExecutionReport"];
 export type EvaluationMetric = Schemas["MetricRequirement"]["metric"];
 export type LoadModelRequest = Schemas["LoadModelRequest"];
 export type ModelInfo = Schemas["ModelInfo"];
@@ -129,6 +131,7 @@ async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Re
 }
 
 export const apiClient = {
+  runExperimentSpec: (body: ExperimentSpec, sessionId?: string) => unwrap(http.POST("/api/v1/experiments/specs/run", { params: { query: sessionId ? { session_id: sessionId } : {} }, body })),
   freezeProtocol: (body: FrozenProtocolRequest) => unwrap(http.POST("/api/v1/evaluations/protocols/freeze", { body })),
   getFrozenProtocol: (freezeId: string) => unwrap(http.GET("/api/v1/evaluations/protocols/{freeze_id}", { params: { path: { freeze_id: freezeId } } })),
   datasetSplitLeakage: (datasetId: string) => unwrap(http.GET("/api/v1/evaluations/split-leakage/{dataset_id}", { params: { path: { dataset_id: datasetId } } })),

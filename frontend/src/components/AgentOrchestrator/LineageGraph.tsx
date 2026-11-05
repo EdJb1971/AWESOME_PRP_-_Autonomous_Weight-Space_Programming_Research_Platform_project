@@ -47,9 +47,14 @@ export const LineageGraph: React.FC<LineageGraphProps> = ({
       </div>
 
       {lineage && (
-        <div className="mb-3 p-2.5 bg-slate-950 rounded-lg border border-slate-800 text-xs">
+        <div className="mb-3 p-2.5 bg-slate-950 rounded-lg border border-slate-800 text-xs space-y-1">
           <span className="text-[10px] text-slate-500 block uppercase font-mono">Hypothesis</span>
           <p className="text-slate-300 font-medium italic">"{lineage.hypothesis}"</p>
+          {lineage.branches && lineage.branches.length > 0 && (
+            <p className="text-[11px] text-indigo-300 font-mono">
+              DAG branches: {lineage.branches.length} · Head: {lineage.head_run_id ? lineage.head_run_id.slice(0, 12) : "baseline"}
+            </p>
+          )}
         </div>
       )}
 
@@ -81,6 +86,11 @@ export const LineageGraph: React.FC<LineageGraphProps> = ({
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400 font-mono">
                     Phase: {step.phase}
                   </span>
+                  {step.parent_step_id && (
+                    <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-indigo-300 font-mono">
+                      Parent: {step.parent_step_id.slice(0, 10)}
+                    </span>
+                  )}
                   {step.state_id && (
                     <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-emerald-300 font-mono">
                       State: {step.state_id.slice(0, 12)}…

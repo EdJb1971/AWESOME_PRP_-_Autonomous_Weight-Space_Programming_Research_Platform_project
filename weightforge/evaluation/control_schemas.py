@@ -5,11 +5,16 @@ from pydantic import Field, model_validator
 from weightforge.evaluation.schemas import EvaluationProtocol, ExecutionCounts, Hash, Metric, StrictModel
 from weightforge.transforms.stack_schemas import PatchRecord
 
+PatchUUID = Annotated[str, Field(pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")]
+
 
 class ComparisonRequest(StrictModel):
     schema_version: Literal[1] = 1
     model_id: str = Field(min_length=1, max_length=128)
-    patch_id: str = Field(pattern=r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+    patch_id: PatchUUID | None = None
+    candidate_patch_ids: list[PatchUUID] | None = Field(None, min_length=1, max_length=32)
+    baseline_patch_ids: list[PatchUUID] = Field(default_factory=list, max_length=32)
+    expected_parameter_shapes: dict[str, list[Annotated[int, Field(strict=True, ge=1)]]] | None = None
     protocol: EvaluationProtocol
     random_seeds: list[Annotated[int, Field(strict=True, ge=0, le=2**32 - 1)]] = Field(
         default_factory=lambda: list(range(20)), min_length=19, max_length=256
@@ -31,11 +36,20 @@ class ComparisonRequest(StrictModel):
 
     @model_validator(mode="after")
     def check_seeds(self):
+        if (self.patch_id is None) == (self.candidate_patch_ids is None):
+            raise ValueError("Provide exactly one of patch_id or candidate_patch_ids")
+        if self.candidate_patch_ids is not None and len(set(self.candidate_patch_ids)) != len(self.candidate_patch_ids):
+            raise ValueError("candidate_patch_ids must be distinct")
+        if len(set(self.baseline_patch_ids)) != len(self.baseline_patch_ids):
+            raise ValueError("baseline_patch_ids must be distinct")
         if any(type(seed) is not int or not 0 <= seed < 2**32 for seed in self.random_seeds):
             raise ValueError("Control seeds must be strict uint32 integers")
         if len(set(self.random_seeds)) != len(self.random_seeds):
             raise ValueError("Control seeds must be distinct")
         return self
+
+    def resolved_candidate_ids(self) -> list[str]:
+        return list(self.candidate_patch_ids) if self.candidate_patch_ids is not None else [self.patch_id]  # type: ignore[list-item]
 
 
 class ControlRun(StrictModel):
@@ -47,6 +61,7 @@ class ControlRun(StrictModel):
     delta_l2: float
     norm_matched: bool
     patch: PatchRecord | None = None
+    patches: list[PatchRecord] = Field(default_factory=list)
 
 
 class StatisticalClaim(StrictModel):

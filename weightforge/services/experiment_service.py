@@ -104,6 +104,31 @@ class ExperimentService:
             )
         return ExperimentContext(session=session, enforce_budget=False)
 
+    def _state_snapshot(self, model_id: str | None) -> tuple[str | None, str | None]:
+        if not model_id:
+            return None, None
+        from weightforge.core.errors import DomainError
+        from weightforge.hardware.tensor_loader import get_tensor_loader
+
+        handle = get_tensor_loader().runtime_handle(model_id)
+        if handle is None:
+            return None, None
+        try:
+            return handle.state_id, handle.verify_state("fast")
+        except (DomainError, RuntimeError, ValueError):
+            return handle.state_id, handle.expected_digest
+
+    async def _find_parent_for_state(self, session_id: str, target_state_id: str | None) -> str | None:
+        if not target_state_id:
+            return None
+        lineage = await self.tracker.get_experiment_lineage(session_id)
+        if not lineage:
+            return None
+        for step in reversed(lineage.steps):
+            if step.phase != "rollback" and step.state_id_after == target_state_id:
+                return step.step_id
+        return None
+
     async def _execute(
         self,
         *,
@@ -124,6 +149,7 @@ class ExperimentService:
                 estimated_tokens=raw_args_tokens,
                 increment_call=True,
             )
+        state_before, digest_before = self._state_snapshot(model_id)
         try:
             response_model = await operation()
             safe_output = self.leakage_guard.project_response(response_model)
@@ -139,6 +165,29 @@ class ExperimentService:
             for key in ("delta_norm", "relative_norm", "delta_target_logit", "delta_logit_difference", "decision"):
                 if key in safe_output and key not in metrics:
                     metrics[key] = safe_output[key]
+            state_after, digest_after = self._state_snapshot(model_id)
+            if not state_after:
+                state_after = (
+                    safe_output.get("state_id")
+                    or safe_output.get("source_state_id")
+                    or safe_output.get("post_state_id")
+                )
+            if not digest_after:
+                digest_after = (
+                    safe_output.get("content_digest")
+                    or safe_output.get("source_content_digest")
+                    or safe_output.get("post_content_digest")
+                )
+            if not state_before:
+                state_before = safe_output.get("evaluated_state_id") or state_after
+            if not digest_before:
+                digest_before = safe_output.get("evaluated_content_digest") or digest_after
+
+            next_head = "__auto__"
+            if phase == "rollback":
+                parent_for_restored = await self._find_parent_for_state(ctx.session.session_id, state_after)
+                next_head = parent_for_restored  # may be None if reverted to clean baseline
+
             await self.tracker.append_step(
                 session_id=ctx.session.session_id,
                 step_id=ctx.step_id,
@@ -148,13 +197,55 @@ class ExperimentService:
                 tool_arguments=tool_arguments,
                 output_summary=safe_output,
                 tokens_used=total_tokens,
-                tool_calls_used=ctx.session.tool_calls_used if ctx.enforce_budget else None,
-                tokens_consumed=ctx.session.tokens_consumed if ctx.enforce_budget else None,
+                tool_calls_delta=1,
+                next_head_run_id=next_head,
+                state_id_before=state_before,
+                state_id_after=state_after,
+                content_digest_before=digest_before,
+                content_digest_after=digest_after,
+                status="completed",
             )
+            if action == "apply_patch" and safe_output.get("patch_id"):
+                await self.tracker.record_patch(
+                    patch_id=str(safe_output["patch_id"]),
+                    experiment_id=ctx.session.session_id,
+                    run_id=ctx.step_id,
+                    model_id=model_id or "global",
+                    base_fingerprint=safe_output.get("baseline_hash"),
+                    target_layer=str(tool_arguments.get("target_layer", "")),
+                    operation=str(tool_arguments.get("operation", "")),
+                    category=str(safe_output.get("category", "")),
+                    delta_l2=float(safe_output.get("delta_norm", 0.0)),
+                    state_id_after=state_after,
+                    content_digest_after=digest_after,
+                    manifest_json=tool_arguments,
+                )
+            elif phase in {"evaluation", "controlled_evaluation", "regression_suite", "final_evaluation"}:
+                eval_id = (
+                    safe_output.get("evaluation_id")
+                    or safe_output.get("comparison_id")
+                    or safe_output.get("regression_id")
+                    or safe_output.get("final_evaluation_id")
+                )
+                if eval_id:
+                    await self.tracker.record_evaluation(
+                        evaluation_id=str(eval_id),
+                        experiment_id=ctx.session.session_id,
+                        run_id=ctx.step_id,
+                        kind=phase,
+                        model_id=model_id or "global",
+                        state_id=state_after,
+                        content_digest=digest_after,
+                        protocol_digest=safe_output.get("protocol_digest") or safe_output.get("policy_digest"),
+                        status=str(safe_output.get("status", "completed")),
+                        decision=str(safe_output.get("decision", "descriptive")),
+                        summary_json={"decision": safe_output.get("decision"), "status": safe_output.get("status")},
+                    )
             return response_model, ctx
         except BudgetExceededError:
             raise
         except Exception as exc:
+            state_after, digest_after = self._state_snapshot(model_id)
             await self.tracker.append_step(
                 session_id=ctx.session.session_id,
                 step_id=ctx.step_id,
@@ -164,8 +255,13 @@ class ExperimentService:
                 tool_arguments=tool_arguments,
                 output_summary={"error": str(exc)},
                 tokens_used=raw_args_tokens,
-                tool_calls_used=ctx.session.tool_calls_used if ctx.enforce_budget else None,
-                tokens_consumed=ctx.session.tokens_consumed if ctx.enforce_budget else None,
+                tool_calls_delta=1,
+                next_head_run_id=ctx.session.head_run_id,
+                state_id_before=state_before,
+                state_id_after=state_after,
+                content_digest_before=digest_before,
+                content_digest_after=digest_after,
+                status="failed",
             )
             raise
 

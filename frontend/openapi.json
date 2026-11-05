@@ -141,6 +141,200 @@
         "title": "BudgetSpentInfo",
         "type": "object"
       },
+      "CandidateMethodSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "analysis_only",
+              "sparse_edit",
+              "scalar_scale",
+              "low_rank_update"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "patches": {
+            "items": {
+              "$ref": "#/components/schemas/CandidatePatchSpec"
+            },
+            "maxItems": 16,
+            "title": "Patches",
+            "type": "array"
+          },
+          "supported_families": {
+            "items": {
+              "enum": [
+                "gpt2",
+                "llama",
+                "qwen2"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Supported Families",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "kind"
+        ],
+        "title": "CandidateMethodSpec",
+        "type": "object"
+      },
+      "CandidatePatchSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "axis_indices": {
+            "anyOf": [
+              {
+                "items": {
+                  "minimum": 0.0,
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Axis Indices"
+          },
+          "indices": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "minimum": 0.0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Indices"
+          },
+          "max_delta_l2": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Delta L2"
+          },
+          "operation": {
+            "enum": [
+              "sparse_edit",
+              "scalar_scale",
+              "low_rank_update",
+              "row_edit",
+              "column_edit"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "maximum": 64.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "scale_factor": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale Factor"
+          },
+          "target_layer": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Target Layer",
+            "type": "string"
+          },
+          "u_matrix": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "U Matrix"
+          },
+          "v_matrix": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "V Matrix"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Values"
+          }
+        },
+        "required": [
+          "target_layer",
+          "operation"
+        ],
+        "title": "CandidatePatchSpec",
+        "type": "object"
+      },
       "CandidateRegressionRequest": {
         "additionalProperties": false,
         "properties": {
@@ -497,6 +691,15 @@
             "title": "Alpha",
             "type": "number"
           },
+          "baseline_patch_ids": {
+            "items": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "type": "string"
+            },
+            "maxItems": 32,
+            "title": "Baseline Patch Ids",
+            "type": "array"
+          },
           "candidate_count": {
             "default": 1,
             "maximum": 10000.0,
@@ -504,11 +707,46 @@
             "title": "Candidate Count",
             "type": "integer"
           },
+          "candidate_patch_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                "maxItems": 32,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Patch Ids"
+          },
           "confirmatory": {
             "const": false,
             "default": false,
             "title": "Confirmatory",
             "type": "boolean"
+          },
+          "expected_parameter_shapes": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "minimum": 1.0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Parameter Shapes"
           },
           "feedback_evaluations": {
             "default": 0,
@@ -531,9 +769,16 @@
             "type": "number"
           },
           "patch_id": {
-            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-            "title": "Patch Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patch Id"
           },
           "protocol": {
             "$ref": "#/components/schemas/EvaluationProtocol"
@@ -572,7 +817,6 @@
         },
         "required": [
           "model_id",
-          "patch_id",
           "protocol"
         ],
         "title": "ComparisonRequest",
@@ -809,6 +1053,13 @@
                 "type": "null"
               }
             ]
+          },
+          "patches": {
+            "items": {
+              "$ref": "#/components/schemas/PatchRecord"
+            },
+            "title": "Patches",
+            "type": "array"
           },
           "seed": {
             "anyOf": [
@@ -1636,8 +1887,118 @@
         "title": "ExecutionCounts",
         "type": "object"
       },
+      "ExperimentBranch": {
+        "properties": {
+          "content_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Digest"
+          },
+          "path_run_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Path Run Ids",
+            "type": "array"
+          },
+          "state_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Id"
+          },
+          "tip_run_id": {
+            "title": "Tip Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tip_run_id",
+          "path_run_ids"
+        ],
+        "title": "ExperimentBranch",
+        "type": "object"
+      },
+      "ExperimentConstraintsSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "max_delta_l2": {
+            "default": 10.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000.0,
+            "title": "Max Delta L2",
+            "type": "number"
+          },
+          "max_forward_invocations": {
+            "default": 8192,
+            "maximum": 262144.0,
+            "minimum": 1.0,
+            "title": "Max Forward Invocations",
+            "type": "integer"
+          },
+          "max_touched_elements": {
+            "default": 16384,
+            "maximum": 65536.0,
+            "minimum": 1.0,
+            "title": "Max Touched Elements",
+            "type": "integer"
+          },
+          "permitted_operations": {
+            "items": {
+              "enum": [
+                "inspect",
+                "trace",
+                "intervene",
+                "sparse_edit",
+                "scalar_scale",
+                "low_rank_update",
+                "row_edit",
+                "column_edit",
+                "evaluate",
+                "compare"
+              ],
+              "type": "string"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Permitted Operations",
+            "type": "array"
+          }
+        },
+        "title": "ExperimentConstraintsSpec",
+        "type": "object"
+      },
       "ExperimentLineageResponse": {
         "properties": {
+          "branches": {
+            "items": {
+              "$ref": "#/components/schemas/ExperimentBranch"
+            },
+            "title": "Branches",
+            "type": "array"
+          },
+          "head_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Run Id"
+          },
           "hypothesis": {
             "title": "Hypothesis",
             "type": "string"
@@ -1660,6 +2021,177 @@
           "steps"
         ],
         "title": "ExperimentLineageResponse",
+        "type": "object"
+      },
+      "ExperimentSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "approval_policy": {
+            "default": "human_supervised",
+            "enum": [
+              "human_supervised",
+              "pre_approved_bounded"
+            ],
+            "title": "Approval Policy",
+            "type": "string"
+          },
+          "constraints": {
+            "$ref": "#/components/schemas/ExperimentConstraintsSpec"
+          },
+          "entity_pairs": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Entity Pairs",
+            "type": "array"
+          },
+          "evidence_policy": {
+            "default": "descriptive",
+            "enum": [
+              "descriptive",
+              "controlled"
+            ],
+            "title": "Evidence Policy",
+            "type": "string"
+          },
+          "hypothesis": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Hypothesis",
+            "type": "string"
+          },
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateMethodSpec"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Methods",
+            "type": "array"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelTargetSpec"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Models",
+            "type": "array"
+          },
+          "objective": {
+            "default": "Evaluate declared behavioural hypothesis",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Objective",
+            "type": "string"
+          },
+          "protocol": {
+            "$ref": "#/components/schemas/EvaluationProtocol"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "seeds": {
+            "items": {
+              "maximum": 4294967295.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Seeds",
+            "type": "array"
+          }
+        },
+        "required": [
+          "hypothesis",
+          "protocol",
+          "models",
+          "methods"
+        ],
+        "title": "ExperimentSpec",
+        "type": "object"
+      },
+      "ExperimentSpecExecutionReport": {
+        "additionalProperties": false,
+        "properties": {
+          "completed_cells": {
+            "title": "Completed Cells",
+            "type": "integer"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ExecutionCounts"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "experiment_id": {
+            "title": "Experiment Id",
+            "type": "string"
+          },
+          "failed_cells": {
+            "title": "Failed Cells",
+            "type": "integer"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "skipped_cells": {
+            "title": "Skipped Cells",
+            "type": "integer"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/ExperimentSpec"
+          },
+          "spec_digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Spec Digest",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "partial",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_cells": {
+            "title": "Total Cells",
+            "type": "integer"
+          },
+          "trials": {
+            "items": {
+              "$ref": "#/components/schemas/MatrixTrialCell"
+            },
+            "title": "Trials",
+            "type": "array"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "spec_digest",
+          "spec",
+          "status",
+          "total_cells",
+          "completed_cells",
+          "failed_cells",
+          "skipped_cells",
+          "counts",
+          "trials",
+          "created_at"
+        ],
+        "title": "ExperimentSpecExecutionReport",
         "type": "object"
       },
       "ExportSpec": {
@@ -2999,6 +3531,28 @@
             ],
             "title": "Content Digest"
           },
+          "content_digest_after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Digest After"
+          },
+          "content_digest_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Digest Before"
+          },
           "metrics": {
             "additionalProperties": true,
             "title": "Metrics",
@@ -3008,6 +3562,17 @@
             "additionalProperties": true,
             "title": "Output Summary",
             "type": "object"
+          },
+          "parent_step_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Step Id"
           },
           "phase": {
             "title": "Phase",
@@ -3023,6 +3588,33 @@
               }
             ],
             "title": "State Id"
+          },
+          "state_id_after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Id After"
+          },
+          "state_id_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Id Before"
+          },
+          "status": {
+            "default": "completed",
+            "title": "Status",
+            "type": "string"
           },
           "step_id": {
             "title": "Step Id",
@@ -3115,6 +3707,165 @@
           }
         },
         "title": "LoadModelRequest",
+        "type": "object"
+      },
+      "MatrixTrialCell": {
+        "additionalProperties": false,
+        "properties": {
+          "cell_index": {
+            "title": "Cell Index",
+            "type": "integer"
+          },
+          "comparison_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparison Id"
+          },
+          "content_digest_after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Digest After"
+          },
+          "content_digest_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Digest Before"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ExecutionCounts"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "entity_pair": {
+            "title": "Entity Pair",
+            "type": "string"
+          },
+          "evaluation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation Id"
+          },
+          "method_kind": {
+            "title": "Method Kind",
+            "type": "string"
+          },
+          "method_name": {
+            "title": "Method Name",
+            "type": "string"
+          },
+          "model_family": {
+            "title": "Model Family",
+            "type": "string"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "patch_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Patch Ids",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "run_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Run Ids",
+            "type": "array"
+          },
+          "seed": {
+            "title": "Seed",
+            "type": "integer"
+          },
+          "state_id_after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Id After"
+          },
+          "state_id_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Id Before"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "failed",
+              "skipped_unsupported"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cell_index",
+          "model_family",
+          "method_name",
+          "method_kind",
+          "entity_pair",
+          "seed",
+          "status",
+          "reason"
+        ],
+        "title": "MatrixTrialCell",
         "type": "object"
       },
       "MetricObservation": {
@@ -3387,6 +4138,45 @@
           "parameters"
         ],
         "title": "ModelStructure",
+        "type": "object"
+      },
+      "ModelTargetSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_base_fingerprint": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Base Fingerprint"
+          },
+          "family": {
+            "default": "gpt2",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Family",
+            "type": "string"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          }
+        },
+        "title": "ModelTargetSpec",
         "type": "object"
       },
       "ModuleInfo": {
@@ -10069,6 +10859,150 @@
         "summary": "Get Evaluation",
         "tags": [
           "Evaluation"
+        ]
+      }
+    },
+    "/api/v1/experiments/specs/run": {
+      "post": {
+        "operationId": "run_experiment_spec_api_v1_experiments_specs_run_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperimentSpec"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentSpecExecutionReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Run Experiment Spec",
+        "tags": [
+          "Agent Orchestrator & Lineage"
         ]
       }
     },

@@ -23,7 +23,7 @@ npm install --prefix frontend
 
 .venv\Scripts\weightforge dev             # API :8000 (auto-reload) + UI http://127.0.0.1:5280
 .venv\Scripts\weightforge serve           # API only
-.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 857 passed, 11 skipped
+.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 867 passed, 11 skipped
 .venv\Scripts\python -m pytest -m empirical   # T2 demonstrations -> reports/empirical/*.json
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
@@ -59,7 +59,7 @@ Hard rules from the roadmap:
 - **T1 tests gate merges and must be deterministic** (toy or tiny models, no network). Pretrained-model behaviour is **T2**: it's recorded, never asserted as a hard gate.
 - **Exact status codes in tests.** Never `in (400, 404, 422)`.
 
-## 4. Codebase conventions (after Slice 4.1)
+## 4. Codebase conventions (after Slice 4.2)
 
 **Backend** (`weightforge/`; renamed from `backend.src` in Slice 1.1)
 - **Configuration:** only via `weightforge.config.get_settings()` (`WEIGHTFORGE_*` env vars or `.env`). No `os.environ` anywhere else.
@@ -98,7 +98,7 @@ Hard rules from the roadmap:
 
 **Contamination controls (3.5):** locked `test` splits are refused on `/evaluations/run`, `/comparisons/run` and `/regressions/run`; use `get_contamination_service().freeze_protocol` and `run_final`. Exposure counts update atomically in SQLite (`UNIQUE(model_id, benchmark_suite, split)` + `BEGIN IMMEDIATE` + `WHERE exposure_count < cap`) keyed by `(base_fingerprint, dataset_id, "test")` so changing a frozen protocol does not reset exposure history. Always close raw `sqlite3` connections explicitly in `finally` blocks on Windows. Cross-split `group_id` overlap fails with 409 unless `allow_group_overlap_override=True` (which marks the report `contaminated=True`, `clean_held_out=False`, `confirmatory_claim_valid=False`). Agent outputs use `BenchmarkLeakageGuard.project_response` (allowlist-by-schema); never reintroduce key substring filtering. See docs/contamination-controls.md.
 
-**Unified services (4.1):** route all core operations (`inspect`, `trace`, `intervene`, `apply`, `revert`, `evaluate`, `compare`, `run_regression`, `run_final_evaluation`) through `weightforge.services.get_experiment_service()`. Every call executes in an `ExperimentContext` (explicit `session_id` or auto-created `scratch-{model_id}`). Dry-run patch previews never write lineage. `PatchRecord.state_manifest()` excludes `patch_id` so REST and agent tool paths produce identical `state_id`, `content_digest` and lineage records. See docs/unified-services.md.
+**Unified services & experiment DAG (4.1–4.2):** route all core operations (`inspect`, `trace`, `intervene`, `apply`, `revert`, `evaluate`, `compare`, `run_regression`, `run_final_evaluation`) through `weightforge.services.get_experiment_service()`. Every call executes in an `ExperimentContext` (explicit `session_id` or auto-created `scratch-{model_id}`) and writes to the Alembic-managed `experiments`, `runs`, `patches` and `evaluations` tables under atomic SQLite `BEGIN IMMEDIATE` transactions. Reverting rewinds `head_run_id` so subsequent edits create branches in `ExperimentLineageResponse.branches`. `ComparisonRequest` supports multi-parameter `candidate_patch_ids` against explicit `baseline_patch_ids` with aggregate realised L2 norms and `expected_parameter_shapes` subspace checks; never silently compare only the last patch of a stack. See docs/unified-services.md and docs/experiment-dag.md.
 
 ## 5. Unavailable or limited (do not build on these as working features)
 

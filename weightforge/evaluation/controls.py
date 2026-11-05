@@ -41,7 +41,24 @@ def norm_matches(actual, intended, tolerance):
 
 def comparison_protocol_digest(request):
     # State/model/patch identity is separate from the experimental decision policy.
-    policy = request.model_dump(exclude={"model_id", "patch_id"})
+    policy = request.model_dump(
+        exclude={"model_id", "patch_id"},
+        exclude_defaults=True,
+    )
+    # Always include explicit defaults that were part of the 3.3 policy dict
+    for key in (
+        "schema_version",
+        "protocol",
+        "random_seeds",
+        "statistics_seed",
+        "resamples",
+        "alpha",
+        "candidate_count",
+        "feedback_evaluations",
+        "norm_relative_tolerance",
+        "confirmatory",
+    ):
+        policy[key] = getattr(request, key) if key != "protocol" else request.protocol.model_dump()
     return hashed(
         {
             "policy": policy,
@@ -240,27 +257,59 @@ class ComparisonService:
         manager = get_rollback_manager()
         source_digest = source.verify_state("full")
         stack = manager.stack(source.model_id).model_copy(deep=True)
-        if len(stack.patches) != 1 or stack.patches[0].patch_id != request.patch_id:
-            raise Conflict("Comparisons currently require exactly one active candidate patch on the original base")
-        record = stack.patches[0]
-        if record.touched_elements > get_settings().max_control_elements:
-            raise Invalid("Candidate exceeds the control element budget")
-        values, provenance = load_payload(record), load_provenance(record)
-        delta = values["after"].double() - values["before"].double()
-        parameter = source.module.get_parameter(record.target_layer)
-        if parameter.numel() * parameter.element_size() * 6 > get_settings().max_control_staging_bytes:
-            raise Invalid("Control parameter staging exceeds the configured byte budget")
-        rank = None
-        if record.operation == "low_rank_update":
-            if provenance.factor_id:
-                from weightforge.transforms.factors import load_factors
+        cand_ids = request.resolved_candidate_ids()
+        base_ids = list(request.baseline_patch_ids)
+        expected_ids = base_ids + cand_ids
+        actual_ids = [record.patch_id for record in stack.patches]
+        if actual_ids != expected_ids:
+            raise Conflict(
+                "Active patch stack does not match declared baseline_patch_ids + candidate_patch_ids; "
+                "refusing ambiguous baseline or partial-stack comparison"
+            )
+        base_records = stack.patches[: len(base_ids)]
+        cand_records = stack.patches[len(base_ids) :]
 
-                u, _ = load_factors(provenance.factor_id, source.model_id, record.target_layer)
-                rank = u.shape[1]
-            else:
-                rank = len(provenance.u_matrix[0])
-            if len(record.shape) != 2 or not 1 <= rank <= min(64, *record.shape):
-                raise Invalid("Control low-rank construction supports rank <=64 and the matrix dimensions")
+        if request.expected_parameter_shapes:
+            for layer_name, expected_shape in request.expected_parameter_shapes.items():
+                try:
+                    param = source.module.get_parameter(layer_name)
+                except AttributeError as exc:
+                    raise Invalid(f"Expected parameter {layer_name!r} does not exist on this model") from exc
+                if list(param.shape) != list(expected_shape):
+                    raise Invalid(f"Mismatched subspace/shape for parameter {layer_name!r}")
+
+        total_elements = sum(record.touched_elements for record in cand_records)
+        if total_elements > get_settings().max_control_elements:
+            raise Invalid("Candidate exceeds the control element budget")
+
+        staged_bytes = 0
+        cand_specs = []
+        ranks = set()
+        for idx, record in enumerate(cand_records):
+            values, provenance = load_payload(record), load_provenance(record)
+            delta = values["after"].double() - values["before"].double()
+            parameter = source.module.get_parameter(record.target_layer)
+            staged_bytes += parameter.numel() * parameter.element_size() * 6
+            rank = None
+            if record.operation == "low_rank_update":
+                if provenance.factor_id:
+                    from weightforge.transforms.factors import load_factors
+
+                    u, _ = load_factors(provenance.factor_id, source.model_id, record.target_layer)
+                    rank = u.shape[1]
+                else:
+                    rank = len(provenance.u_matrix[0])
+                if len(record.shape) != 2 or not 1 <= rank <= min(64, *record.shape):
+                    raise Invalid("Control low-rank construction supports rank <=64 and the matrix dimensions")
+                ranks.add(rank)
+            indices = values["indices"] if "indices" in values else torch.arange(parameter.numel(), dtype=torch.int64)
+            coordinates = (
+                np.stack(np.unravel_index(indices.numpy(), record.shape), axis=1).tolist() if record.shape else [[]]
+            )
+            cand_specs.append((idx, record, delta, rank, coordinates, float(delta.norm())))
+
+        if staged_bytes > get_settings().max_control_staging_bytes:
+            raise Invalid("Control parameter staging exceeds the configured byte budget")
         evaluations_required = len(request.random_seeds) + 5
         upper = forward_bound(request.protocol)
         if upper * evaluations_required > get_settings().max_control_forward_invocations:
@@ -281,7 +330,9 @@ class ComparisonService:
         state_id = source.state_id
         runs, evaluations = [], []
         counts = ExecutionCounts()
-        norm = float(delta.norm())
+        norm = math.sqrt(sum(spec[5] ** 2 for spec in cand_specs))
+        first_record = cand_records[0]
+        first_param = source.module.get_parameter(first_record.target_layer)
         worker = None
         no_op_r1 = no_op_r2 = candidate_r2 = False
         error_code = None
@@ -289,8 +340,8 @@ class ComparisonService:
             worker = get_model_runtime().load(
                 LoadModelRequest(
                     checkpoint_path=str(source.checkpoint_path),
-                    dtype=record.dtype.removeprefix("torch."),
-                    device="mps" if parameter.device.type == "mps" else str(parameter.device),
+                    dtype=first_record.dtype.removeprefix("torch."),
+                    device="mps" if first_param.device.type == "mps" else str(first_param.device),
                 )
             )
             if worker.base_fingerprint != source.base_fingerprint:
@@ -299,13 +350,18 @@ class ComparisonService:
             if any(worker_evidence[key] != source_evidence[key] for key in ("config_digest", "tokenizer_digest")):
                 raise StateIntegrityError("Source functional config/tokenizer differs from the original checkpoint")
 
-            def evaluate(kind, patch=None, seed=None, actual=0.0):
+            for base_rec in base_records:
+                manager.replay(worker.model_id, base_rec)
+            baseline_digest = worker.verify_state("full")
+
+            def evaluate(kind, patches=None, seed=None, actual=0.0, matched=True):
                 measured = engine.run(
                     EvaluationRequest(model_id=worker.model_id, protocol=request.protocol, use_cache=False, seed=0),
                     _allow_test=_allow_test,
                 )
                 for field in ExecutionCounts.model_fields:
                     setattr(counts, field, getattr(counts, field) + getattr(measured.request_counts, field))
+                patch_list = list(patches) if patches else []
                 runs.append(
                     ControlRun(
                         kind=kind,
@@ -314,62 +370,80 @@ class ComparisonService:
                         state_id=measured.state_id,
                         content_digest=measured.content_digest,
                         delta_l2=actual,
-                        norm_matched=norm_matches(actual, norm, request.norm_relative_tolerance) if patch else True,
-                        patch=patch,
+                        norm_matched=matched,
+                        patch=patch_list[0] if len(patch_list) == 1 else (patch_list[-1] if patch_list else None),
+                        patches=patch_list,
                     )
                 )
                 evaluations.append(measured)
 
             evaluate("baseline")
-            manager.replay(worker.model_id, record)
+            for record in cand_records:
+                manager.replay(worker.model_id, record)
             if worker.verify_state() != source_digest or worker.state_id != state_id:
                 raise StateIntegrityError("Isolated candidate does not match the source state")
-            evaluate("candidate", record, actual=norm)
-            manager.revert(worker.model_id, record.patch_id)
-            no_op_r1 = worker.verify_state("full") == source.base_fingerprint
+            evaluate("candidate", cand_records, actual=norm, matched=True)
+            for record in reversed(cand_records):
+                manager.revert(worker.model_id, record.patch_id)
+            no_op_r1 = worker.verify_state("full") == baseline_digest
             evaluate("no_op")
             no_op_r2 = (
                 evaluations[0].status == evaluations[2].status == "completed"
                 and evaluations[0].panels == evaluations[2].panels
             )
-            manager.replay(worker.model_id, record)
-            evaluate("candidate_repeat", record, actual=norm)
+            for record in cand_records:
+                manager.replay(worker.model_id, record)
+            evaluate("candidate_repeat", cand_records, actual=norm, matched=True)
             candidate_r2 = (
                 evaluations[1].status == evaluations[3].status == "completed"
                 and evaluations[1].panels == evaluations[3].panels
             )
-            manager.revert(worker.model_id, record.patch_id)
-            indices = values["indices"] if "indices" in values else torch.arange(parameter.numel(), dtype=torch.int64)
-            coordinates = (
-                np.stack(np.unravel_index(indices.numpy(), record.shape), axis=1).tolist() if record.shape else [[]]
-            )
+            for record in reversed(cand_records):
+                manager.revert(worker.model_id, record.patch_id)
 
-            def trial(kind, direction, seed):
-                manifest = PatchManifest(
-                    model_id=worker.model_id,
-                    target_layer=record.target_layer,
-                    patch_name=f"control-{kind}-{seed}",
-                    operation="sparse_edit",
-                    indices=coordinates,
-                    values=direction.reshape(-1).tolist(),
-                )
-                applied = get_weight_transform_engine()._apply_locked(manifest)
-                active = manager.stack(worker.model_id).patches[0]
+            def trial(kind, directions, seed):
+                applied_records = []
+                sq_sum = 0.0
+                all_matched = True
                 try:
-                    evaluate(kind, active, seed, applied.delta_norm)
+                    for (_, record, _, _, coordinates, intended_norm), direction in zip(cand_specs, directions):
+                        manifest = PatchManifest(
+                            model_id=worker.model_id,
+                            target_layer=record.target_layer,
+                            patch_name=f"control-{kind}-{seed}",
+                            operation="sparse_edit",
+                            indices=coordinates,
+                            values=direction.reshape(-1).tolist(),
+                        )
+                        applied = get_weight_transform_engine()._apply_locked(manifest)
+                        active = manager.stack(worker.model_id).patches[-1]
+                        applied_records.append(active)
+                        sq_sum += applied.delta_norm**2
+                        if not norm_matches(applied.delta_norm, intended_norm, request.norm_relative_tolerance):
+                            all_matched = False
+                    agg_norm = math.sqrt(sq_sum)
+                    if not norm_matches(agg_norm, norm, request.norm_relative_tolerance):
+                        all_matched = False
+                    evaluate(kind, applied_records, seed, agg_norm, matched=all_matched)
                 finally:
-                    manager.revert(worker.model_id, active.patch_id)
-                if worker.verify_state("full") != source.base_fingerprint:
-                    raise StateIntegrityError("Control did not restore the original baseline")
+                    for active in reversed(applied_records):
+                        manager.revert(worker.model_id, active.patch_id)
+                if worker.verify_state("full") != baseline_digest:
+                    raise StateIntegrityError("Control did not restore the declared baseline")
 
-            generator = torch.Generator(device="cpu").manual_seed(request.statistics_seed)
-            trial(
-                "shuffle",
-                delta.reshape(-1)[torch.randperm(delta.numel(), generator=generator)].reshape(delta.shape),
-                request.statistics_seed,
-            )
+            shuffle_dirs = []
+            for idx, _, delta, _, _, _ in cand_specs:
+                gen = torch.Generator(device="cpu").manual_seed(request.statistics_seed + idx * 100003)
+                shuffle_dirs.append(
+                    delta.reshape(-1)[torch.randperm(delta.numel(), generator=gen)].reshape(delta.shape)
+                )
+            trial("shuffle", shuffle_dirs, request.statistics_seed)
             for seed in request.random_seeds:
-                trial("random", random_direction(delta, record.shape, seed, rank), seed)
+                rand_dirs = [
+                    random_direction(delta, record.shape, seed + idx * 100003, rank)
+                    for idx, record, delta, rank, _, _ in cand_specs
+                ]
+                trial("random", rand_dirs, seed)
         except Invalid:
             error_code = "control_execution_rejected"
         finally:
@@ -431,8 +505,8 @@ class ComparisonService:
             no_op_r1=no_op_r1,
             no_op_r2=no_op_r2,
             candidate_r2=candidate_r2,
-            construction_rank=rank,
-            addressed_elements=delta.numel(),
+            construction_rank=next(iter(ranks)) if len(ranks) == 1 else None,
+            addressed_elements=sum(spec[2].numel() for spec in cand_specs),
             status="failed" if error_code else "completed" if ready else "incomplete",
             decision=decision,
             family_size=family,

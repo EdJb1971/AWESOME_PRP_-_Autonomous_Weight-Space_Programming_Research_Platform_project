@@ -420,14 +420,23 @@ class RegressionService:
         manager = get_rollback_manager()
         source_digest = source.verify_state("full")
         stack = manager.stack(source.model_id).model_copy(deep=True)
-        if len(stack.patches) != 1 or stack.patches[0].patch_id != request.comparison.patch_id:
-            raise Conflict("Regressions currently require exactly one active candidate patch on the original base")
-        record = stack.patches[0]
-        if record.touched_elements > get_settings().max_control_elements:
+        cand_ids = request.comparison.resolved_candidate_ids()
+        base_ids = list(request.comparison.baseline_patch_ids)
+        expected_ids = base_ids + cand_ids
+        actual_ids = [record.patch_id for record in stack.patches]
+        if actual_ids != expected_ids:
+            raise Conflict("Active patch stack does not match declared baseline_patch_ids + candidate_patch_ids")
+        base_records = stack.patches[: len(base_ids)]
+        cand_records = stack.patches[len(base_ids) :]
+        total_elements = sum(record.touched_elements for record in cand_records)
+        if total_elements > get_settings().max_control_elements:
             raise Invalid("Candidate exceeds the control element budget")
-        load_payload(record)
-        parameter = source.module.get_parameter(record.target_layer)
-        if parameter.numel() * parameter.element_size() * 6 > get_settings().max_control_staging_bytes:
+        staged_bytes = 0
+        for record in cand_records:
+            load_payload(record)
+            parameter = source.module.get_parameter(record.target_layer)
+            staged_bytes += parameter.numel() * parameter.element_size() * 6
+        if staged_bytes > get_settings().max_control_staging_bytes:
             raise Invalid("Control parameter staging exceeds the configured byte budget")
         if any(m.training or m._forward_hooks or m._forward_pre_hooks for m in source.module.modules()):
             raise Invalid("Regression suite requires an eval-mode source without external hooks")
@@ -447,6 +456,8 @@ class RegressionService:
         state_id = source.state_id
         entries: list[RegressionEvidence] = []
         results = {}
+        first_record = cand_records[0]
+        first_param = source.module.get_parameter(first_record.target_layer)
         worker = None
         failed = comparison.status == "failed"
         try:
@@ -454,8 +465,8 @@ class RegressionService:
                 worker = get_model_runtime().load(
                     LoadModelRequest(
                         checkpoint_path=str(source.checkpoint_path),
-                        dtype=record.dtype.removeprefix("torch."),
-                        device="mps" if parameter.device.type == "mps" else str(parameter.device),
+                        dtype=first_record.dtype.removeprefix("torch."),
+                        device="mps" if first_param.device.type == "mps" else str(first_param.device),
                     )
                 )
                 if worker.base_fingerprint != source.base_fingerprint:
@@ -463,6 +474,10 @@ class RegressionService:
                 worker_evidence = evidence(worker, 0)
                 if any(worker_evidence[key] != source_evidence[key] for key in ("config_digest", "tokenizer_digest")):
                     raise StateIntegrityError("Source functional config/tokenizer differs from the original checkpoint")
+
+                for base_rec in base_records:
+                    manager.replay(worker.model_id, base_rec)
+                baseline_digest = worker.verify_state("full")
 
                 def measure_phase(phase):
                     for index, (_, protocol, expected, valid_tasks, _) in enumerate(prepared):
@@ -484,21 +499,25 @@ class RegressionService:
                         )
 
                 measure_phase("baseline")
-                manager.replay(worker.model_id, record)
+                for record in cand_records:
+                    manager.replay(worker.model_id, record)
                 if worker.verify_state() != source_digest or worker.state_id != state_id:
                     raise StateIntegrityError("Isolated candidate does not match the source state")
                 measure_phase("candidate")
-                manager.revert(worker.model_id, record.patch_id)
-                if worker.verify_state("full") != source.base_fingerprint:
-                    raise StateIntegrityError("Revert did not restore the original baseline")
+                for record in reversed(cand_records):
+                    manager.revert(worker.model_id, record.patch_id)
+                if worker.verify_state("full") != baseline_digest:
+                    raise StateIntegrityError("Revert did not restore the declared baseline")
                 measure_phase("no_op")
-                manager.replay(worker.model_id, record)
+                for record in cand_records:
+                    manager.replay(worker.model_id, record)
                 if worker.verify_state() != source_digest or worker.state_id != state_id:
                     raise StateIntegrityError("Isolated candidate repeat does not match the source state")
                 measure_phase("candidate_repeat")
-                manager.revert(worker.model_id, record.patch_id)
-                if worker.verify_state("full") != source.base_fingerprint:
-                    raise StateIntegrityError("Revert after candidate repeat did not restore the original baseline")
+                for record in reversed(cand_records):
+                    manager.revert(worker.model_id, record.patch_id)
+                if worker.verify_state("full") != baseline_digest:
+                    raise StateIntegrityError("Revert after candidate repeat did not restore the declared baseline")
         except Invalid:
             failed = True
         finally:
@@ -551,7 +570,7 @@ class RegressionService:
             policy_digest=regression_policy_digest(request),
             request=request,
             model_id=source.model_id,
-            patch_id=record.patch_id,
+            patch_id=cand_records[-1].patch_id,
             base_fingerprint=source.base_fingerprint,
             source_state_id=state_id,
             source_content_digest=source_digest,

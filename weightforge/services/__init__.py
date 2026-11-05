@@ -6,10 +6,30 @@ from weightforge.services.experiment_service import (
     get_experiment_service,
     scratch_session_id,
 )
+from weightforge.services.experiment_spec import (
+    CandidateMethodSpec,
+    CandidatePatchSpec,
+    ExperimentConstraintsSpec,
+    ExperimentSpec,
+    ExperimentSpecExecutionReport,
+    ExperimentSpecRunner,
+    MatrixTrialCell,
+    ModelTargetSpec,
+    get_experiment_spec_runner,
+)
 
 __all__ = [
+    "CandidateMethodSpec",
+    "CandidatePatchSpec",
+    "ExperimentConstraintsSpec",
     "ExperimentContext",
     "ExperimentService",
+    "ExperimentSpec",
+    "ExperimentSpecExecutionReport",
+    "ExperimentSpecRunner",
+    "MatrixTrialCell",
+    "ModelTargetSpec",
     "get_experiment_service",
+    "get_experiment_spec_runner",
     "scratch_session_id",
 ]

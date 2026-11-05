@@ -429,6 +429,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/experiments/specs/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Experiment Spec */
+        post: operations["run_experiment_spec_api_v1_experiments_specs_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/experiments/{session_id}/lineage": {
         parameters: {
             query?: never;
@@ -981,6 +998,46 @@ export interface components {
             /** Tool Calls Remaining */
             tool_calls_remaining: number;
         };
+        /** CandidateMethodSpec */
+        CandidateMethodSpec: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "analysis_only" | "sparse_edit" | "scalar_scale" | "low_rank_update";
+            /** Name */
+            name: string;
+            /** Patches */
+            patches?: components["schemas"]["CandidatePatchSpec"][];
+            /** Supported Families */
+            supported_families?: ("gpt2" | "llama" | "qwen2")[];
+        };
+        /** CandidatePatchSpec */
+        CandidatePatchSpec: {
+            /** Axis Indices */
+            axis_indices?: number[] | null;
+            /** Indices */
+            indices?: number[][] | null;
+            /** Max Delta L2 */
+            max_delta_l2?: number | null;
+            /**
+             * Operation
+             * @enum {string}
+             */
+            operation: "sparse_edit" | "scalar_scale" | "low_rank_update" | "row_edit" | "column_edit";
+            /** Rank */
+            rank?: number | null;
+            /** Scale Factor */
+            scale_factor?: number | null;
+            /** Target Layer */
+            target_layer: string;
+            /** U Matrix */
+            u_matrix?: number[][] | null;
+            /** V Matrix */
+            v_matrix?: number[][] | null;
+            /** Values */
+            values?: number[] | null;
+        };
         /** CandidateRegressionRequest */
         CandidateRegressionRequest: {
             comparison: components["schemas"]["ComparisonRequest"];
@@ -1181,17 +1238,25 @@ export interface components {
              * @default 0.05
              */
             alpha: number;
+            /** Baseline Patch Ids */
+            baseline_patch_ids?: string[];
             /**
              * Candidate Count
              * @default 1
              */
             candidate_count: number;
+            /** Candidate Patch Ids */
+            candidate_patch_ids?: string[] | null;
             /**
              * Confirmatory
              * @default false
              * @constant
              */
             confirmatory: false;
+            /** Expected Parameter Shapes */
+            expected_parameter_shapes?: {
+                [key: string]: number[];
+            } | null;
             /**
              * Feedback Evaluations
              * @default 0
@@ -1205,7 +1270,7 @@ export interface components {
              */
             norm_relative_tolerance: number;
             /** Patch Id */
-            patch_id: string;
+            patch_id?: string | null;
             protocol: components["schemas"]["EvaluationProtocol"];
             /** Random Seeds */
             random_seeds?: number[];
@@ -1327,6 +1392,8 @@ export interface components {
             /** Norm Matched */
             norm_matched: boolean;
             patch?: components["schemas"]["PatchRecord"] | null;
+            /** Patches */
+            patches?: components["schemas"]["PatchRecord"][];
             /** Seed */
             seed?: number | null;
             /** State Id */
@@ -1678,14 +1745,119 @@ export interface components {
              */
             sequences: number;
         };
+        /** ExperimentBranch */
+        ExperimentBranch: {
+            /** Content Digest */
+            content_digest?: string | null;
+            /** Path Run Ids */
+            path_run_ids: string[];
+            /** State Id */
+            state_id?: string | null;
+            /** Tip Run Id */
+            tip_run_id: string;
+        };
+        /** ExperimentConstraintsSpec */
+        ExperimentConstraintsSpec: {
+            /**
+             * Max Delta L2
+             * @default 10
+             */
+            max_delta_l2: number;
+            /**
+             * Max Forward Invocations
+             * @default 8192
+             */
+            max_forward_invocations: number;
+            /**
+             * Max Touched Elements
+             * @default 16384
+             */
+            max_touched_elements: number;
+            /** Permitted Operations */
+            permitted_operations?: ("inspect" | "trace" | "intervene" | "sparse_edit" | "scalar_scale" | "low_rank_update" | "row_edit" | "column_edit" | "evaluate" | "compare")[];
+        };
         /** ExperimentLineageResponse */
         ExperimentLineageResponse: {
+            /** Branches */
+            branches?: components["schemas"]["ExperimentBranch"][];
+            /** Head Run Id */
+            head_run_id?: string | null;
             /** Hypothesis */
             hypothesis: string;
             /** Session Id */
             session_id: string;
             /** Steps */
             steps: components["schemas"]["LineageStepNode"][];
+        };
+        /** ExperimentSpec */
+        ExperimentSpec: {
+            /**
+             * Approval Policy
+             * @default human_supervised
+             * @enum {string}
+             */
+            approval_policy: "human_supervised" | "pre_approved_bounded";
+            constraints?: components["schemas"]["ExperimentConstraintsSpec"];
+            /** Entity Pairs */
+            entity_pairs?: string[];
+            /**
+             * Evidence Policy
+             * @default descriptive
+             * @enum {string}
+             */
+            evidence_policy: "descriptive" | "controlled";
+            /** Hypothesis */
+            hypothesis: string;
+            /** Methods */
+            methods: components["schemas"]["CandidateMethodSpec"][];
+            /** Models */
+            models: components["schemas"]["ModelTargetSpec"][];
+            /**
+             * Objective
+             * @default Evaluate declared behavioural hypothesis
+             */
+            objective: string;
+            protocol: components["schemas"]["EvaluationProtocol"];
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /** Seeds */
+            seeds?: number[];
+        };
+        /** ExperimentSpecExecutionReport */
+        ExperimentSpecExecutionReport: {
+            /** Completed Cells */
+            completed_cells: number;
+            counts: components["schemas"]["ExecutionCounts"];
+            /** Created At */
+            created_at: string;
+            /** Experiment Id */
+            experiment_id: string;
+            /** Failed Cells */
+            failed_cells: number;
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            /** Skipped Cells */
+            skipped_cells: number;
+            spec: components["schemas"]["ExperimentSpec"];
+            /** Spec Digest */
+            spec_digest: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "partial" | "failed";
+            /** Total Cells */
+            total_cells: number;
+            /** Trials */
+            trials: components["schemas"]["MatrixTrialCell"][];
         };
         /** ExportSpec */
         ExportSpec: {
@@ -2193,6 +2365,10 @@ export interface components {
             action: string;
             /** Content Digest */
             content_digest?: string | null;
+            /** Content Digest After */
+            content_digest_after?: string | null;
+            /** Content Digest Before */
+            content_digest_before?: string | null;
             /** Metrics */
             metrics?: {
                 [key: string]: unknown;
@@ -2201,10 +2377,21 @@ export interface components {
             output_summary?: {
                 [key: string]: unknown;
             };
+            /** Parent Step Id */
+            parent_step_id?: string | null;
             /** Phase */
             phase: string;
             /** State Id */
             state_id?: string | null;
+            /** State Id After */
+            state_id_after?: string | null;
+            /** State Id Before */
+            state_id_before?: string | null;
+            /**
+             * Status
+             * @default completed
+             */
+            status: string;
             /** Step Id */
             step_id: string;
             /** Timestamp */
@@ -2238,6 +2425,49 @@ export interface components {
              * @default main
              */
             revision: string;
+        };
+        /** MatrixTrialCell */
+        MatrixTrialCell: {
+            /** Cell Index */
+            cell_index: number;
+            /** Comparison Id */
+            comparison_id?: string | null;
+            /** Content Digest After */
+            content_digest_after?: string | null;
+            /** Content Digest Before */
+            content_digest_before?: string | null;
+            counts?: components["schemas"]["ExecutionCounts"];
+            /** Decision */
+            decision?: string | null;
+            /** Entity Pair */
+            entity_pair: string;
+            /** Evaluation Id */
+            evaluation_id?: string | null;
+            /** Method Kind */
+            method_kind: string;
+            /** Method Name */
+            method_name: string;
+            /** Model Family */
+            model_family: string;
+            /** Model Id */
+            model_id?: string | null;
+            /** Patch Ids */
+            patch_ids?: string[];
+            /** Reason */
+            reason: string;
+            /** Run Ids */
+            run_ids?: string[];
+            /** Seed */
+            seed: number;
+            /** State Id After */
+            state_id_after?: string | null;
+            /** State Id Before */
+            state_id_before?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "failed" | "skipped_unsupported";
         };
         /** MetricObservation */
         MetricObservation: {
@@ -2342,6 +2572,18 @@ export interface components {
             parameters: components["schemas"]["ParameterInfo"][];
             /** State Id */
             state_id: string;
+        };
+        /** ModelTargetSpec */
+        ModelTargetSpec: {
+            /** Expected Base Fingerprint */
+            expected_base_fingerprint?: string | null;
+            /**
+             * Family
+             * @default gpt2
+             */
+            family: string;
+            /** Model Id */
+            model_id?: string | null;
         };
         /** ModuleInfo */
         ModuleInfo: {
@@ -6103,6 +6345,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvaluationResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    run_experiment_spec_api_v1_experiments_specs_run_post: {
+        parameters: {
+            query?: {
+                session_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperimentSpec"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperimentSpecExecutionReport"];
                 };
             };
             /** @description Bad Request */

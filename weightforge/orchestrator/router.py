@@ -13,6 +13,11 @@ from weightforge.orchestrator.agent_protocol import (
     get_agent_protocol,
 )
 from weightforge.orchestrator.lineage_tracker import ExperimentLineageResponse, get_lineage_tracker
+from weightforge.services.experiment_spec import (
+    ExperimentSpec,
+    ExperimentSpecExecutionReport,
+    get_experiment_spec_runner,
+)
 
 router = APIRouter(
     prefix="/api/v1",
@@ -20,6 +25,11 @@ router = APIRouter(
     dependencies=[Depends(require_token)],
     responses=ERROR_RESPONSES,
 )
+
+
+@router.post("/experiments/specs/run", response_model=ExperimentSpecExecutionReport)
+async def run_experiment_spec(spec: ExperimentSpec, session_id: str | None = None):
+    return await get_experiment_spec_runner().execute(spec, session_id=session_id)
 
 
 @router.post("/agent/session", response_model=CreateSessionResponse)

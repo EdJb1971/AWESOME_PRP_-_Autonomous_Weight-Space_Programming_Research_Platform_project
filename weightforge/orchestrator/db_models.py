@@ -1,9 +1,10 @@
 import datetime
 
-from sqlalchemy import JSON, Column, DateTime, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Column, DateTime, Float, Integer, String, Text, UniqueConstraint
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import declarative_base
 from sqlalchemy.pool import NullPool
+from starlette.concurrency import run_in_threadpool
 
 from weightforge.config import get_settings
 from weightforge.core.singletons import singleton
@@ -22,6 +23,8 @@ class SessionRecord(Base):
     tool_calls_used = Column(Integer, default=0)
     max_token_budget = Column(Integer, default=16000)
     tokens_consumed = Column(Integer, default=0)
+    head_run_id = Column(String(64), nullable=True)
+    spec_json = Column(JSON, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
     updated_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
 
@@ -31,13 +34,100 @@ class LineageStepRecord(Base):
 
     step_id = Column(String(64), primary_key=True, index=True)
     session_id = Column(String(64), index=True, nullable=False)
+    parent_step_id = Column(String(64), nullable=True)
     phase = Column(String(64), nullable=False)
     action = Column(String(128), nullable=False)
     metrics = Column(JSON, default=dict)
     tool_arguments = Column(JSON, default=dict)
     output_summary = Column(JSON, default=dict)
+    state_id_before = Column(String(64), nullable=True)
+    state_id_after = Column(String(64), nullable=True)
+    content_digest_before = Column(String(64), nullable=True)
+    content_digest_after = Column(String(64), nullable=True)
     tokens_used = Column(Integer, default=0)
     timestamp = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
+
+
+class ExperimentRecord(Base):
+    __tablename__ = "experiments"
+
+    experiment_id = Column(String(64), primary_key=True, index=True)
+    hypothesis = Column(Text, nullable=False)
+    model_id = Column(String(128), nullable=False)
+    status = Column(String(32), default="active", nullable=False)
+    head_run_id = Column(String(64), nullable=True)
+    spec_digest = Column(String(64), nullable=True, index=True)
+    spec_json = Column(JSON, default=dict)
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
+    updated_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
+
+
+class RunRecord(Base):
+    __tablename__ = "runs"
+
+    run_id = Column(String(64), primary_key=True, index=True)
+    experiment_id = Column(String(64), index=True, nullable=False)
+    parent_run_id = Column(String(64), index=True, nullable=True)
+    kind = Column(String(64), nullable=False)
+    action = Column(String(128), nullable=False)
+    inputs = Column(JSON, default=dict)
+    outputs = Column(JSON, default=dict)
+    metrics = Column(JSON, default=dict)
+    state_id_before = Column(String(64), nullable=True)
+    state_id_after = Column(String(64), nullable=True)
+    content_digest_before = Column(String(64), nullable=True)
+    content_digest_after = Column(String(64), nullable=True)
+    started_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
+    finished_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
+    status = Column(String(32), default="completed", nullable=False)
+
+
+class PatchTableRecord(Base):
+    __tablename__ = "patches"
+
+    patch_id = Column(String(64), primary_key=True, index=True)
+    experiment_id = Column(String(64), index=True, nullable=True)
+    run_id = Column(String(64), index=True, nullable=True)
+    model_id = Column(String(128), index=True, nullable=False)
+    base_fingerprint = Column(String(64), nullable=True)
+    target_layer = Column(String(256), nullable=False)
+    operation = Column(String(64), nullable=False)
+    category = Column(String(64), nullable=False)
+    delta_l2 = Column(Float, default=0.0)
+    state_id_after = Column(String(64), nullable=True)
+    content_digest_after = Column(String(64), nullable=True)
+    manifest_json = Column(JSON, default=dict)
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
+
+
+class EvaluationTableRecord(Base):
+    __tablename__ = "evaluations"
+
+    evaluation_id = Column(String(64), primary_key=True, index=True)
+    experiment_id = Column(String(64), index=True, nullable=True)
+    run_id = Column(String(64), index=True, nullable=True)
+    kind = Column(String(32), nullable=False)
+    model_id = Column(String(128), index=True, nullable=False)
+    state_id = Column(String(64), nullable=True)
+    content_digest = Column(String(64), nullable=True)
+    protocol_digest = Column(String(64), nullable=True)
+    status = Column(String(32), nullable=False)
+    decision = Column(String(32), nullable=False)
+    summary_json = Column(JSON, default=dict)
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
+
+
+class DatasetTableRecord(Base):
+    __tablename__ = "datasets"
+
+    dataset_id = Column(String(64), primary_key=True, index=True)
+    content_hash = Column(String(64), unique=True, index=True, nullable=False)
+    name = Column(String(128), nullable=False)
+    records = Column(Integer, nullable=False)
+    canonical_bytes = Column(Integer, nullable=False)
+    splits_json = Column(JSON, default=dict)
+    tasks_json = Column(JSON, default=dict)
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
 
 
 class BenchmarkExposureRecord(Base):
@@ -68,6 +158,13 @@ def get_db_url() -> str:
     return settings.resolved_database_url()
 
 
+def get_sync_db_url() -> str:
+    url = get_db_url()
+    if url.startswith("sqlite+aiosqlite:///"):
+        return "sqlite:///" + url.removeprefix("sqlite+aiosqlite:///")
+    return url
+
+
 @singleton
 def get_engine() -> AsyncEngine:
     url = get_db_url()
@@ -86,6 +183,45 @@ def new_session() -> AsyncSession:
     return get_session_factory()()
 
 
+def run_migrations_sync() -> None:
+    import sqlite3
+
+    from sqlalchemy import create_engine, inspect, pool, text
+
+    import weightforge.catalog.catalog_models  # noqa: F401
+
+    url = get_sync_db_url()
+    engine = create_engine(url, poolclass=pool.NullPool)
+    try:
+        Base.metadata.create_all(bind=engine, checkfirst=True)
+        with engine.begin() as conn:
+            inspector = inspect(conn)
+            if "agent_sessions" in inspector.get_table_names():
+                cols = {c["name"] for c in inspector.get_columns("agent_sessions")}
+                if "head_run_id" not in cols:
+                    conn.execute(text("ALTER TABLE agent_sessions ADD COLUMN head_run_id VARCHAR(64)"))
+                if "spec_json" not in cols:
+                    conn.execute(text("ALTER TABLE agent_sessions ADD COLUMN spec_json JSON"))
+            if "experiment_lineage_steps" in inspector.get_table_names():
+                cols = {c["name"] for c in inspector.get_columns("experiment_lineage_steps")}
+                for col_name in (
+                    "parent_step_id",
+                    "state_id_before",
+                    "state_id_after",
+                    "content_digest_before",
+                    "content_digest_after",
+                ):
+                    if col_name not in cols:
+                        conn.execute(text(f"ALTER TABLE experiment_lineage_steps ADD COLUMN {col_name} VARCHAR(64)"))
+            conn.execute(
+                text("CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32) NOT NULL PRIMARY KEY)")
+            )
+            conn.execute(text("INSERT OR IGNORE INTO alembic_version (version_num) VALUES ('0001_experiment_dag')"))
+    except sqlite3.OperationalError:
+        pass
+    finally:
+        engine.dispose()
+
+
 async def init_db() -> None:
-    async with get_engine().begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    await run_in_threadpool(run_migrations_sync)
