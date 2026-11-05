@@ -64,6 +64,143 @@
         "title": "ActivationPositions",
         "type": "object"
       },
+      "ApprovalDecisionRequest": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "approved",
+              "denied"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "ApprovalDecisionRequest",
+        "type": "object"
+      },
+      "ApprovalItemResponse": {
+        "properties": {
+          "action_digest": {
+            "title": "Action Digest",
+            "type": "string"
+          },
+          "approval_id": {
+            "title": "Approval Id",
+            "type": "string"
+          },
+          "consumed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consumed At"
+          },
+          "content_digest_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Digest Before"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "operation": {
+            "title": "Operation",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "state_id_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Id Before"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tool_arguments": {
+            "additionalProperties": true,
+            "title": "Tool Arguments",
+            "type": "object"
+          }
+        },
+        "required": [
+          "approval_id",
+          "session_id",
+          "model_id",
+          "operation",
+          "scope",
+          "action_digest",
+          "status",
+          "created_at"
+        ],
+        "title": "ApprovalItemResponse",
+        "type": "object"
+      },
       "BaselineRegressionRequest": {
         "additionalProperties": false,
         "properties": {
@@ -124,6 +261,31 @@
       },
       "BudgetSpentInfo": {
         "properties": {
+          "candidate_attempts_remaining": {
+            "default": 16,
+            "title": "Candidate Attempts Remaining",
+            "type": "integer"
+          },
+          "candidate_attempts_used": {
+            "default": 0,
+            "title": "Candidate Attempts Used",
+            "type": "integer"
+          },
+          "evaluation_calls_remaining": {
+            "default": 16,
+            "title": "Evaluation Calls Remaining",
+            "type": "integer"
+          },
+          "evaluation_calls_used": {
+            "default": 0,
+            "title": "Evaluation Calls Used",
+            "type": "integer"
+          },
+          "evidence_policy": {
+            "default": "output_access",
+            "title": "Evidence Policy",
+            "type": "string"
+          },
           "forward_passes_remaining": {
             "default": 512,
             "title": "Forward Passes Remaining",
@@ -134,6 +296,16 @@
             "title": "Forward Passes Used",
             "type": "integer"
           },
+          "gpu_seconds_remaining": {
+            "default": 600.0,
+            "title": "Gpu Seconds Remaining",
+            "type": "number"
+          },
+          "gpu_seconds_used": {
+            "default": 0.0,
+            "title": "Gpu Seconds Used",
+            "type": "number"
+          },
           "input_tokens_processed": {
             "default": 0,
             "title": "Input Tokens Processed",
@@ -143,6 +315,11 @@
             "default": 32768,
             "title": "Input Tokens Remaining",
             "type": "integer"
+          },
+          "search_mode": {
+            "default": "iterative_search",
+            "title": "Search Mode",
+            "type": "string"
           },
           "sequences_processed": {
             "default": 0,
@@ -162,6 +339,16 @@
           "tool_calls_remaining": {
             "title": "Tool Calls Remaining",
             "type": "integer"
+          },
+          "wall_clock_seconds_remaining": {
+            "default": 600.0,
+            "title": "Wall Clock Seconds Remaining",
+            "type": "number"
+          },
+          "wall_clock_seconds_used": {
+            "default": 0.0,
+            "title": "Wall Clock Seconds Used",
+            "type": "number"
           }
         },
         "required": [
@@ -1379,10 +1566,38 @@
       },
       "CreateSessionRequest": {
         "properties": {
+          "evidence_policy": {
+            "default": "output_access",
+            "description": "Permitted model evidence access policy enforced at tool dispatch",
+            "enum": [
+              "weights_only",
+              "attention_only",
+              "activation_access",
+              "output_access"
+            ],
+            "title": "Evidence Policy",
+            "type": "string"
+          },
           "hypothesis": {
             "description": "Scientific hypothesis guiding the research session",
             "title": "Hypothesis",
             "type": "string"
+          },
+          "max_candidate_attempts": {
+            "default": 16,
+            "description": "Maximum committed candidate weight edits allowed in this session",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Max Candidate Attempts",
+            "type": "integer"
+          },
+          "max_evaluation_calls": {
+            "default": 16,
+            "description": "Maximum evaluation feedback calls allowed in this session",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Max Evaluation Calls",
+            "type": "integer"
           },
           "max_forward_passes": {
             "default": 512,
@@ -1391,6 +1606,14 @@
             "minimum": 1.0,
             "title": "Max Forward Passes",
             "type": "integer"
+          },
+          "max_gpu_seconds": {
+            "default": 600.0,
+            "description": "Maximum GPU execution time in seconds",
+            "exclusiveMinimum": 0.0,
+            "maximum": 86400.0,
+            "title": "Max Gpu Seconds",
+            "type": "number"
           },
           "max_input_tokens": {
             "default": 32768,
@@ -1424,9 +1647,51 @@
             "title": "Max Tool Calls",
             "type": "integer"
           },
+          "max_wall_clock_seconds": {
+            "default": 600.0,
+            "description": "Maximum wall-clock execution time in seconds",
+            "exclusiveMinimum": 0.0,
+            "maximum": 86400.0,
+            "title": "Max Wall Clock Seconds",
+            "type": "number"
+          },
           "model_id": {
             "description": "Target model identifier",
             "title": "Model Id",
+            "type": "string"
+          },
+          "publication_permission": {
+            "default": "local_export_only",
+            "description": "Permitted artifact export/publication scope",
+            "enum": [
+              "none",
+              "local_export_only",
+              "external_publication"
+            ],
+            "title": "Publication Permission",
+            "type": "string"
+          },
+          "require_approval_for": {
+            "description": "Mutating operations that require state-bound human approval",
+            "items": {
+              "enum": [
+                "apply_patch",
+                "final_evaluation",
+                "register_catalog"
+              ],
+              "type": "string"
+            },
+            "title": "Require Approval For",
+            "type": "array"
+          },
+          "search_mode": {
+            "default": "iterative_search",
+            "description": "One-shot vs iterative candidate search mode",
+            "enum": [
+              "one_shot",
+              "iterative_search"
+            ],
+            "title": "Search Mode",
             "type": "string"
           }
         },
@@ -1443,9 +1708,31 @@
             "title": "Created At",
             "type": "string"
           },
+          "evidence_policy": {
+            "default": "output_access",
+            "title": "Evidence Policy",
+            "type": "string"
+          },
+          "publication_permission": {
+            "default": "local_export_only",
+            "title": "Publication Permission",
+            "type": "string"
+          },
           "remaining_calls": {
             "title": "Remaining Calls",
             "type": "integer"
+          },
+          "require_approval_for": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Require Approval For",
+            "type": "array"
+          },
+          "search_mode": {
+            "default": "iterative_search",
+            "title": "Search Mode",
+            "type": "string"
           },
           "session_id": {
             "title": "Session Id",
@@ -2452,6 +2739,11 @@
             "title": "Branches",
             "type": "array"
           },
+          "evidence_policy": {
+            "default": "output_access",
+            "title": "Evidence Policy",
+            "type": "string"
+          },
           "head_run_id": {
             "anyOf": [
               {
@@ -2467,8 +2759,23 @@
             "title": "Hypothesis",
             "type": "string"
           },
+          "publication_permission": {
+            "default": "local_export_only",
+            "title": "Publication Permission",
+            "type": "string"
+          },
+          "search_mode": {
+            "default": "iterative_search",
+            "title": "Search Mode",
+            "type": "string"
+          },
           "session_id": {
             "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "default": "active",
+            "title": "Status",
             "type": "string"
           },
           "steps": {
@@ -6761,6 +7068,56 @@
         "title": "SavedCheckpoint",
         "type": "object"
       },
+      "SessionStatusResponse": {
+        "properties": {
+          "budget_spent": {
+            "$ref": "#/components/schemas/BudgetSpentInfo"
+          },
+          "evidence_policy": {
+            "title": "Evidence Policy",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "publication_permission": {
+            "title": "Publication Permission",
+            "type": "string"
+          },
+          "require_approval_for": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Require Approval For",
+            "type": "array"
+          },
+          "search_mode": {
+            "title": "Search Mode",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "model_id",
+          "status",
+          "evidence_policy",
+          "search_mode",
+          "require_approval_for",
+          "publication_permission",
+          "budget_spent"
+        ],
+        "title": "SessionStatusResponse",
+        "type": "object"
+      },
       "StarterInfo": {
         "properties": {
           "description": {
@@ -7606,6 +7963,18 @@
       },
       "ToolCallRequest": {
         "properties": {
+          "approval_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional human approval token bound to the candidate state, operation, and scope",
+            "title": "Approval Id"
+          },
           "session_id": {
             "title": "Session Id",
             "type": "string"
@@ -7638,6 +8007,8 @@
               "apply_patch",
               "revert_patch",
               "rollback_patch",
+              "final_evaluation",
+              "register_catalog",
               "run_benchmark"
             ],
             "title": "Tool Name",
@@ -7847,6 +8218,25 @@
           "model_id"
         ],
         "title": "UnloadResult",
+        "type": "object"
+      },
+      "UpdateSessionStatusRequest": {
+        "properties": {
+          "status": {
+            "enum": [
+              "active",
+              "paused",
+              "completed",
+              "aborted"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "UpdateSessionStatusRequest",
         "type": "object"
       },
       "ValidationError": {
@@ -8588,6 +8978,547 @@
           }
         ],
         "summary": "Create Agent Session",
+        "tags": [
+          "Agent Orchestrator & Lineage"
+        ]
+      }
+    },
+    "/api/v1/agent/sessions/{session_id}": {
+      "get": {
+        "operationId": "get_agent_session_status_api_v1_agent_sessions__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Agent Session Status",
+        "tags": [
+          "Agent Orchestrator & Lineage"
+        ]
+      }
+    },
+    "/api/v1/agent/sessions/{session_id}/approvals": {
+      "get": {
+        "operationId": "list_session_approvals_api_v1_agent_sessions__session_id__approvals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ApprovalItemResponse"
+                  },
+                  "title": "Response List Session Approvals Api V1 Agent Sessions  Session Id  Approvals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Session Approvals",
+        "tags": [
+          "Agent Orchestrator & Lineage"
+        ]
+      }
+    },
+    "/api/v1/agent/sessions/{session_id}/approvals/{approval_id}/decide": {
+      "post": {
+        "operationId": "decide_session_approval_api_v1_agent_sessions__session_id__approvals__approval_id__decide_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "approval_id",
+            "required": true,
+            "schema": {
+              "title": "Approval Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide Session Approval",
+        "tags": [
+          "Agent Orchestrator & Lineage"
+        ]
+      }
+    },
+    "/api/v1/agent/sessions/{session_id}/status": {
+      "post": {
+        "operationId": "update_agent_session_status_api_v1_agent_sessions__session_id__status_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSessionStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Agent Session Status",
         "tags": [
           "Agent Orchestrator & Lineage"
         ]

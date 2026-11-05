@@ -45,6 +45,14 @@ export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
         max_forward_passes: 512,
         max_sequences: 1024,
         max_input_tokens: 32768,
+        max_wall_clock_seconds: 600,
+        max_gpu_seconds: 600,
+        max_evaluation_calls: 16,
+        max_candidate_attempts: 16,
+        evidence_policy: "output_access",
+        search_mode: "iterative_search",
+        require_approval_for: [],
+        publication_permission: "local_export_only",
       });
       onSessionCreated(res.session_id);
       setToolCallsRemaining(res.remaining_calls);
@@ -164,6 +172,8 @@ export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
               <option value="apply_patch">apply_patch</option>
               <option value="revert_patch">revert_patch</option>
               <option value="rollback_patch">rollback_patch</option>
+              <option value="final_evaluation">final_evaluation</option>
+              <option value="register_catalog">register_catalog</option>
               <option value="run_benchmark">run_benchmark</option>
             </select>
           </div>

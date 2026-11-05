@@ -17,6 +17,8 @@ from weightforge.activations.intervention_schemas import (
 )
 from weightforge.activations.real_tracer import RealTraceRequest, RealTraceResult
 from weightforge.benchmarks.benchmark_runner import BenchmarkRunRequest
+from weightforge.catalog.catalog_models import CatalogRegistrationRequest
+from weightforge.evaluation.contamination import FinalEvaluationRequest
 from weightforge.evaluation.schemas import EvaluationRequest, EvaluationResult
 from weightforge.hardware.schemas import InspectTensorRequest, ModelArchitectureManifest, TensorSpectralSummary
 from weightforge.runtime.schemas import LoadModelRequest, ModelInfo, UnloadResult
@@ -160,6 +162,11 @@ class GetEvaluationToolInput(StrictToolInput):
     evaluation_id: str = Field(..., pattern=r"^[0-9a-f]{32}$", description="Stored evaluation report handle")
 
 
+class RegisterCatalogToolInput(CatalogRegistrationRequest):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    publication_scope: Literal["local_mutation", "local_export", "external_publication"] = "local_mutation"
+
+
 class ToolDefinitionDescriptor(BaseModel):
     name: str
     description: str
@@ -271,6 +278,16 @@ TOOL_SCHEMA_MODELS: dict[str, tuple[type[BaseModel], str, bool]] = {
     "rollback_patch": (
         RollbackPatchToolInput,
         "Roll back a parameter patch to baseline and verify state_id and content_digest.",
+        True,
+    ),
+    "final_evaluation": (
+        FinalEvaluationRequest,
+        "Run a locked-test final evaluation using a frozen confirmatory protocol (consumes locked-test exposure; can require human approval).",
+        True,
+    ),
+    "register_catalog": (
+        RegisterCatalogToolInput,
+        "Register a verified weight patch from a passed off-target regression report into the catalog (can require human approval).",
         True,
     ),
     "run_benchmark": (

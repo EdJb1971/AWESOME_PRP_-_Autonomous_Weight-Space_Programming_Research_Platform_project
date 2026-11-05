@@ -32,6 +32,42 @@ def upgrade() -> None:
         _ensure_column(
             inspector, "agent_sessions", sa.Column("input_tokens_processed", sa.Integer(), server_default="0")
         )
+        _ensure_column(
+            inspector,
+            "agent_sessions",
+            sa.Column("evidence_policy", sa.String(length=32), server_default="output_access"),
+        )
+        _ensure_column(
+            inspector,
+            "agent_sessions",
+            sa.Column("search_mode", sa.String(length=32), server_default="iterative_search"),
+        )
+        _ensure_column(inspector, "agent_sessions", sa.Column("require_approval_for", sa.JSON(), nullable=True))
+        _ensure_column(
+            inspector,
+            "agent_sessions",
+            sa.Column("publication_permission", sa.String(length=32), server_default="local_export_only"),
+        )
+        _ensure_column(
+            inspector, "agent_sessions", sa.Column("max_wall_clock_seconds", sa.Float(), server_default="600.0")
+        )
+        _ensure_column(
+            inspector, "agent_sessions", sa.Column("wall_clock_seconds_used", sa.Float(), server_default="0.0")
+        )
+        _ensure_column(inspector, "agent_sessions", sa.Column("max_gpu_seconds", sa.Float(), server_default="600.0"))
+        _ensure_column(inspector, "agent_sessions", sa.Column("gpu_seconds_used", sa.Float(), server_default="0.0"))
+        _ensure_column(
+            inspector, "agent_sessions", sa.Column("max_evaluation_calls", sa.Integer(), server_default="16")
+        )
+        _ensure_column(
+            inspector, "agent_sessions", sa.Column("evaluation_calls_used", sa.Integer(), server_default="0")
+        )
+        _ensure_column(
+            inspector, "agent_sessions", sa.Column("max_candidate_attempts", sa.Integer(), server_default="16")
+        )
+        _ensure_column(
+            inspector, "agent_sessions", sa.Column("candidate_attempts_used", sa.Integer(), server_default="0")
+        )
     if "experiment_lineage_steps" in inspector.get_table_names():
         _ensure_column(
             inspector, "experiment_lineage_steps", sa.Column("parent_step_id", sa.String(length=64), nullable=True)

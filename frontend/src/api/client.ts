@@ -50,6 +50,10 @@ export type VerificationReport = Schemas["VerificationReport"];
 export type BenchmarkRunRequest = Schemas["BenchmarkRunRequest"];
 export type CreateSessionRequest = Schemas["CreateSessionRequest"];
 export type CreateSessionResponse = Schemas["CreateSessionResponse"];
+export type SessionStatusResponse = Schemas["SessionStatusResponse"];
+export type UpdateSessionStatusRequest = Schemas["UpdateSessionStatusRequest"];
+export type ApprovalItemResponse = Schemas["ApprovalItemResponse"];
+export type ApprovalDecisionRequest = Schemas["ApprovalDecisionRequest"];
 export type ToolCallRequest = Schemas["ToolCallRequest"];
 export type ToolName = ToolCallRequest["tool_name"];
 export type ToolCallResponse = Schemas["ToolCallResponse"];
@@ -205,6 +209,23 @@ export const apiClient = {
   runBenchmark: (body: BenchmarkRunRequest) => unwrap(http.POST("/api/v1/benchmarks/run", { body })),
 
   createAgentSession: (body: CreateSessionRequest) => unwrap(http.POST("/api/v1/agent/session", { body })),
+
+  getAgentSession: (sessionId: string) =>
+    unwrap(http.GET("/api/v1/agent/sessions/{session_id}", { params: { path: { session_id: sessionId } } })),
+
+  updateAgentSessionStatus: (sessionId: string, body: UpdateSessionStatusRequest) =>
+    unwrap(http.POST("/api/v1/agent/sessions/{session_id}/status", { params: { path: { session_id: sessionId } }, body })),
+
+  listSessionApprovals: (sessionId: string) =>
+    unwrap(http.GET("/api/v1/agent/sessions/{session_id}/approvals", { params: { path: { session_id: sessionId } } })),
+
+  decideSessionApproval: (sessionId: string, approvalId: string, body: ApprovalDecisionRequest) =>
+    unwrap(
+      http.POST("/api/v1/agent/sessions/{session_id}/approvals/{approval_id}/decide", {
+        params: { path: { session_id: sessionId, approval_id: approvalId } },
+        body,
+      }),
+    ),
 
   executeAgentTool: (body: ToolCallRequest) => unwrap(http.POST("/api/v1/agent/tool_call", { body })),
 

@@ -55,6 +55,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agent/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Agent Session Status */
+        get: operations["get_agent_session_status_api_v1_agent_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/sessions/{session_id}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Session Approvals */
+        get: operations["list_session_approvals_api_v1_agent_sessions__session_id__approvals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/sessions/{session_id}/approvals/{approval_id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Session Approval */
+        post: operations["decide_session_approval_api_v1_agent_sessions__session_id__approvals__approval_id__decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/sessions/{session_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update Agent Session Status */
+        post: operations["update_agent_session_status_api_v1_agent_sessions__session_id__status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agent/tool_call": {
         parameters: {
             query?: never;
@@ -1091,6 +1159,49 @@ export interface components {
              */
             std: number;
         };
+        /** ApprovalDecisionRequest */
+        ApprovalDecisionRequest: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approved" | "denied";
+            /** Reason */
+            reason?: string | null;
+        };
+        /** ApprovalItemResponse */
+        ApprovalItemResponse: {
+            /** Action Digest */
+            action_digest: string;
+            /** Approval Id */
+            approval_id: string;
+            /** Consumed At */
+            consumed_at?: string | null;
+            /** Content Digest Before */
+            content_digest_before?: string | null;
+            /** Created At */
+            created_at: string;
+            /** Decided At */
+            decided_at?: string | null;
+            /** Model Id */
+            model_id: string;
+            /** Operation */
+            operation: string;
+            /** Reason */
+            reason?: string | null;
+            /** Scope */
+            scope: string;
+            /** Session Id */
+            session_id: string;
+            /** State Id Before */
+            state_id_before?: string | null;
+            /** Status */
+            status: string;
+            /** Tool Arguments */
+            tool_arguments?: {
+                [key: string]: unknown;
+            };
+        };
         /** BaselineRegressionRequest */
         BaselineRegressionRequest: {
             measurement: components["schemas"]["EvaluationRequest"];
@@ -1127,6 +1238,31 @@ export interface components {
         /** BudgetSpentInfo */
         BudgetSpentInfo: {
             /**
+             * Candidate Attempts Remaining
+             * @default 16
+             */
+            candidate_attempts_remaining: number;
+            /**
+             * Candidate Attempts Used
+             * @default 0
+             */
+            candidate_attempts_used: number;
+            /**
+             * Evaluation Calls Remaining
+             * @default 16
+             */
+            evaluation_calls_remaining: number;
+            /**
+             * Evaluation Calls Used
+             * @default 0
+             */
+            evaluation_calls_used: number;
+            /**
+             * Evidence Policy
+             * @default output_access
+             */
+            evidence_policy: string;
+            /**
              * Forward Passes Remaining
              * @default 512
              */
@@ -1137,6 +1273,16 @@ export interface components {
              */
             forward_passes_used: number;
             /**
+             * Gpu Seconds Remaining
+             * @default 600
+             */
+            gpu_seconds_remaining: number;
+            /**
+             * Gpu Seconds Used
+             * @default 0
+             */
+            gpu_seconds_used: number;
+            /**
              * Input Tokens Processed
              * @default 0
              */
@@ -1146,6 +1292,11 @@ export interface components {
              * @default 32768
              */
             input_tokens_remaining: number;
+            /**
+             * Search Mode
+             * @default iterative_search
+             */
+            search_mode: string;
             /**
              * Sequences Processed
              * @default 0
@@ -1163,6 +1314,16 @@ export interface components {
             tokens_consumed: number;
             /** Tool Calls Remaining */
             tool_calls_remaining: number;
+            /**
+             * Wall Clock Seconds Remaining
+             * @default 600
+             */
+            wall_clock_seconds_remaining: number;
+            /**
+             * Wall Clock Seconds Used
+             * @default 0
+             */
+            wall_clock_seconds_used: number;
         };
         /** CandidateMethodSpec */
         CandidateMethodSpec: {
@@ -1647,16 +1808,41 @@ export interface components {
         /** CreateSessionRequest */
         CreateSessionRequest: {
             /**
+             * Evidence Policy
+             * @description Permitted model evidence access policy enforced at tool dispatch
+             * @default output_access
+             * @enum {string}
+             */
+            evidence_policy: "weights_only" | "attention_only" | "activation_access" | "output_access";
+            /**
              * Hypothesis
              * @description Scientific hypothesis guiding the research session
              */
             hypothesis: string;
+            /**
+             * Max Candidate Attempts
+             * @description Maximum committed candidate weight edits allowed in this session
+             * @default 16
+             */
+            max_candidate_attempts: number;
+            /**
+             * Max Evaluation Calls
+             * @description Maximum evaluation feedback calls allowed in this session
+             * @default 16
+             */
+            max_evaluation_calls: number;
             /**
              * Max Forward Passes
              * @description Maximum model forward passes allowed in this session
              * @default 512
              */
             max_forward_passes: number;
+            /**
+             * Max Gpu Seconds
+             * @description Maximum GPU execution time in seconds
+             * @default 600
+             */
+            max_gpu_seconds: number;
             /**
              * Max Input Tokens
              * @description Maximum input tokens processed across forward passes
@@ -1682,17 +1868,59 @@ export interface components {
              */
             max_tool_calls: number;
             /**
+             * Max Wall Clock Seconds
+             * @description Maximum wall-clock execution time in seconds
+             * @default 600
+             */
+            max_wall_clock_seconds: number;
+            /**
              * Model Id
              * @description Target model identifier
              */
             model_id: string;
+            /**
+             * Publication Permission
+             * @description Permitted artifact export/publication scope
+             * @default local_export_only
+             * @enum {string}
+             */
+            publication_permission: "none" | "local_export_only" | "external_publication";
+            /**
+             * Require Approval For
+             * @description Mutating operations that require state-bound human approval
+             */
+            require_approval_for?: ("apply_patch" | "final_evaluation" | "register_catalog")[];
+            /**
+             * Search Mode
+             * @description One-shot vs iterative candidate search mode
+             * @default iterative_search
+             * @enum {string}
+             */
+            search_mode: "one_shot" | "iterative_search";
         };
         /** CreateSessionResponse */
         CreateSessionResponse: {
             /** Created At */
             created_at: string;
+            /**
+             * Evidence Policy
+             * @default output_access
+             */
+            evidence_policy: string;
+            /**
+             * Publication Permission
+             * @default local_export_only
+             */
+            publication_permission: string;
             /** Remaining Calls */
             remaining_calls: number;
+            /** Require Approval For */
+            require_approval_for?: string[];
+            /**
+             * Search Mode
+             * @default iterative_search
+             */
+            search_mode: string;
             /** Session Id */
             session_id: string;
             /** Status */
@@ -2098,12 +2326,32 @@ export interface components {
         ExperimentLineageResponse: {
             /** Branches */
             branches?: components["schemas"]["ExperimentBranch"][];
+            /**
+             * Evidence Policy
+             * @default output_access
+             */
+            evidence_policy: string;
             /** Head Run Id */
             head_run_id?: string | null;
             /** Hypothesis */
             hypothesis: string;
+            /**
+             * Publication Permission
+             * @default local_export_only
+             */
+            publication_permission: string;
+            /**
+             * Search Mode
+             * @default iterative_search
+             */
+            search_mode: string;
             /** Session Id */
             session_id: string;
+            /**
+             * Status
+             * @default active
+             */
+            status: string;
             /** Steps */
             steps: components["schemas"]["LineageStepNode"][];
         };
@@ -3703,6 +3951,24 @@ export interface components {
              */
             verification: "merged_model_r1" | "parameter_postimages_r1";
         };
+        /** SessionStatusResponse */
+        SessionStatusResponse: {
+            budget_spent: components["schemas"]["BudgetSpentInfo"];
+            /** Evidence Policy */
+            evidence_policy: string;
+            /** Model Id */
+            model_id: string;
+            /** Publication Permission */
+            publication_permission: string;
+            /** Require Approval For */
+            require_approval_for: string[];
+            /** Search Mode */
+            search_mode: string;
+            /** Session Id */
+            session_id: string;
+            /** Status */
+            status: string;
+        };
         /** StarterInfo */
         StarterInfo: {
             /** Description */
@@ -3991,6 +4257,11 @@ export interface components {
         };
         /** ToolCallRequest */
         ToolCallRequest: {
+            /**
+             * Approval Id
+             * @description Optional human approval token bound to the candidate state, operation, and scope
+             */
+            approval_id?: string | null;
             /** Session Id */
             session_id: string;
             /** Tool Arguments */
@@ -4001,7 +4272,7 @@ export interface components {
              * Tool Name
              * @enum {string}
              */
-            tool_name: "load_model" | "list_models" | "get_model_info" | "unload_model" | "get_model_structure" | "inspect_model" | "inspect_tensor" | "trace_module" | "trace_tokens" | "get_trace" | "intervene" | "sweep_interventions" | "create_vector" | "get_vector" | "evaluate" | "get_evaluation" | "trace_activations" | "causal_intervene" | "apply_patch" | "revert_patch" | "rollback_patch" | "run_benchmark";
+            tool_name: "load_model" | "list_models" | "get_model_info" | "unload_model" | "get_model_structure" | "inspect_model" | "inspect_tensor" | "trace_module" | "trace_tokens" | "get_trace" | "intervene" | "sweep_interventions" | "create_vector" | "get_vector" | "evaluate" | "get_evaluation" | "trace_activations" | "causal_intervene" | "apply_patch" | "revert_patch" | "rollback_patch" | "final_evaluation" | "register_catalog" | "run_benchmark";
         };
         /** ToolCallResponse */
         ToolCallResponse: {
@@ -4107,6 +4378,14 @@ export interface components {
              * @constant
              */
             unloaded: true;
+        };
+        /** UpdateSessionStatusRequest */
+        UpdateSessionStatusRequest: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "paused" | "completed" | "aborted";
         };
         /** ValidationError */
         ValidationError: {
@@ -4471,6 +4750,427 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreateSessionResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_agent_session_status_api_v1_agent_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionStatusResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_session_approvals_api_v1_agent_sessions__session_id__approvals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalItemResponse"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    decide_session_approval_api_v1_agent_sessions__session_id__approvals__approval_id__decide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                approval_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalItemResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_agent_session_status_api_v1_agent_sessions__session_id__status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSessionStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionStatusResponse"];
                 };
             };
             /** @description Bad Request */

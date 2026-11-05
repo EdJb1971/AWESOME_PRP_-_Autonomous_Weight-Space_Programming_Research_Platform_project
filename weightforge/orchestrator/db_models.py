@@ -19,6 +19,10 @@ class SessionRecord(Base):
     hypothesis = Column(Text, nullable=False)
     model_id = Column(String(128), nullable=False)
     status = Column(String(32), default="active")
+    evidence_policy = Column(String(32), default="output_access")
+    search_mode = Column(String(32), default="iterative_search")
+    require_approval_for = Column(JSON, default=list)
+    publication_permission = Column(String(32), default="local_export_only")
     max_tool_calls = Column(Integer, default=20)
     tool_calls_used = Column(Integer, default=0)
     max_token_budget = Column(Integer, default=16000)
@@ -29,10 +33,37 @@ class SessionRecord(Base):
     sequences_processed = Column(Integer, default=0)
     max_input_tokens = Column(Integer, default=32768)
     input_tokens_processed = Column(Integer, default=0)
+    max_wall_clock_seconds = Column(Float, default=600.0)
+    wall_clock_seconds_used = Column(Float, default=0.0)
+    max_gpu_seconds = Column(Float, default=600.0)
+    gpu_seconds_used = Column(Float, default=0.0)
+    max_evaluation_calls = Column(Integer, default=16)
+    evaluation_calls_used = Column(Integer, default=0)
+    max_candidate_attempts = Column(Integer, default=16)
+    candidate_attempts_used = Column(Integer, default=0)
     head_run_id = Column(String(64), nullable=True)
     spec_json = Column(JSON, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
     updated_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
+
+
+class ApprovalRecord(Base):
+    __tablename__ = "agent_approvals"
+
+    approval_id = Column(String(64), primary_key=True, index=True)
+    session_id = Column(String(64), index=True, nullable=False)
+    model_id = Column(String(128), index=True, nullable=False)
+    operation = Column(String(64), nullable=False)
+    scope = Column(String(32), default="local_mutation", nullable=False)
+    state_id_before = Column(String(64), nullable=True)
+    content_digest_before = Column(String(64), nullable=True)
+    action_digest = Column(String(64), nullable=False)
+    tool_arguments = Column(JSON, default=dict)
+    status = Column(String(32), default="pending", nullable=False)
+    reason = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=lambda: datetime.datetime.now(datetime.UTC))
+    decided_at = Column(DateTime, nullable=True)
+    consumed_at = Column(DateTime, nullable=True)
 
 
 class LineageStepRecord(Base):
@@ -215,11 +246,36 @@ def run_migrations_sync() -> None:
                     ("sequences_processed", 0),
                     ("max_input_tokens", 32768),
                     ("input_tokens_processed", 0),
+                    ("max_evaluation_calls", 16),
+                    ("evaluation_calls_used", 0),
+                    ("max_candidate_attempts", 16),
+                    ("candidate_attempts_used", 0),
                 ):
                     if col_name not in cols:
                         conn.execute(
                             text(f"ALTER TABLE agent_sessions ADD COLUMN {col_name} INTEGER DEFAULT {default_val}")
                         )
+                for col_name, default_val in (
+                    ("max_wall_clock_seconds", 600.0),
+                    ("wall_clock_seconds_used", 0.0),
+                    ("max_gpu_seconds", 600.0),
+                    ("gpu_seconds_used", 0.0),
+                ):
+                    if col_name not in cols:
+                        conn.execute(
+                            text(f"ALTER TABLE agent_sessions ADD COLUMN {col_name} FLOAT DEFAULT {default_val}")
+                        )
+                for col_name, default_str in (
+                    ("evidence_policy", "'output_access'"),
+                    ("search_mode", "'iterative_search'"),
+                    ("publication_permission", "'local_export_only'"),
+                ):
+                    if col_name not in cols:
+                        conn.execute(
+                            text(f"ALTER TABLE agent_sessions ADD COLUMN {col_name} VARCHAR(32) DEFAULT {default_str}")
+                        )
+                if "require_approval_for" not in cols:
+                    conn.execute(text("ALTER TABLE agent_sessions ADD COLUMN require_approval_for JSON DEFAULT '[]'"))
             if "experiment_lineage_steps" in inspector.get_table_names():
                 cols = {c["name"] for c in inspector.get_columns("experiment_lineage_steps")}
                 for col_name in (

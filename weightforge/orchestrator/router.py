@@ -7,12 +7,18 @@ from fastapi import APIRouter, Depends, Response
 from weightforge.core.auth import require_token
 from weightforge.core.errors import ERROR_RESPONSES, NotFound
 from weightforge.orchestrator.agent_protocol import (
+    ApprovalDecisionRequest,
+    ApprovalItemResponse,
+    BudgetSpentInfo,
     CreateSessionRequest,
     CreateSessionResponse,
+    SessionStatusResponse,
     ToolCallRequest,
     ToolCallResponse,
+    UpdateSessionStatusRequest,
     get_agent_protocol,
 )
+from weightforge.orchestrator.budget_manager import get_budget_manager
 from weightforge.orchestrator.lineage_tracker import ExperimentLineageResponse, get_lineage_tracker
 from weightforge.orchestrator.mcp_server import MCPJsonRpcRequest, get_mcp_server
 from weightforge.orchestrator.tool_schemas import ToolDefinitionDescriptor, list_tool_definitions
@@ -61,15 +67,110 @@ async def create_agent_session(req: CreateSessionRequest):
         max_forward_passes=req.max_forward_passes,
         max_sequences=req.max_sequences,
         max_input_tokens=req.max_input_tokens,
+        max_wall_clock_seconds=req.max_wall_clock_seconds,
+        max_gpu_seconds=req.max_gpu_seconds,
+        max_evaluation_calls=req.max_evaluation_calls,
+        max_candidate_attempts=req.max_candidate_attempts,
+        evidence_policy=req.evidence_policy,
+        search_mode=req.search_mode,
+        require_approval_for=list(req.require_approval_for),
+        publication_permission=req.publication_permission,
     )
     return CreateSessionResponse(
         session_id=session.session_id,
         status=session.status or "active",
         remaining_calls=session.max_tool_calls,
+        evidence_policy=session.evidence_policy or "output_access",
+        search_mode=session.search_mode or "iterative_search",
+        require_approval_for=list(session.require_approval_for or []),
+        publication_permission=session.publication_permission or "local_export_only",
         created_at=session.created_at.isoformat()
         if session.created_at
         else datetime.datetime.now(datetime.UTC).isoformat(),
     )
+
+
+def _format_approval_item(rec) -> ApprovalItemResponse:
+    return ApprovalItemResponse(
+        approval_id=rec.approval_id,
+        session_id=rec.session_id,
+        model_id=rec.model_id,
+        operation=rec.operation,
+        scope=rec.scope,
+        state_id_before=rec.state_id_before,
+        content_digest_before=rec.content_digest_before,
+        action_digest=rec.action_digest,
+        tool_arguments=rec.tool_arguments if isinstance(rec.tool_arguments, dict) else {},
+        status=rec.status,
+        reason=rec.reason,
+        created_at=rec.created_at.isoformat()
+        if isinstance(rec.created_at, datetime.datetime)
+        else str(rec.created_at or ""),
+        decided_at=rec.decided_at.isoformat()
+        if isinstance(rec.decided_at, datetime.datetime)
+        else (str(rec.decided_at) if rec.decided_at else None),
+        consumed_at=rec.consumed_at.isoformat()
+        if isinstance(rec.consumed_at, datetime.datetime)
+        else (str(rec.consumed_at) if rec.consumed_at else None),
+    )
+
+
+@router.get("/agent/sessions/{session_id}", response_model=SessionStatusResponse)
+async def get_agent_session_status(session_id: str):
+    tracker = get_lineage_tracker()
+    session = await tracker.get_session(session_id)
+    if not session:
+        raise NotFound(f"Session '{session_id}' not found")
+    snap = get_budget_manager().format_budget_snapshot(session)
+    return SessionStatusResponse(
+        session_id=session.session_id,
+        model_id=session.model_id,
+        status=session.status or "active",
+        evidence_policy=session.evidence_policy or "output_access",
+        search_mode=session.search_mode or "iterative_search",
+        require_approval_for=list(session.require_approval_for or []),
+        publication_permission=session.publication_permission or "local_export_only",
+        budget_spent=BudgetSpentInfo(**snap),
+    )
+
+
+@router.post("/agent/sessions/{session_id}/status", response_model=SessionStatusResponse)
+async def update_agent_session_status(session_id: str, req: UpdateSessionStatusRequest):
+    tracker = get_lineage_tracker()
+    session = await tracker.update_session_status(session_id, req.status)
+    snap = get_budget_manager().format_budget_snapshot(session)
+    return SessionStatusResponse(
+        session_id=session.session_id,
+        model_id=session.model_id,
+        status=session.status or "active",
+        evidence_policy=session.evidence_policy or "output_access",
+        search_mode=session.search_mode or "iterative_search",
+        require_approval_for=list(session.require_approval_for or []),
+        publication_permission=session.publication_permission or "local_export_only",
+        budget_spent=BudgetSpentInfo(**snap),
+    )
+
+
+@router.get("/agent/sessions/{session_id}/approvals", response_model=list[ApprovalItemResponse])
+async def list_session_approvals(session_id: str):
+    tracker = get_lineage_tracker()
+    session = await tracker.get_session(session_id)
+    if not session:
+        raise NotFound(f"Session '{session_id}' not found")
+    approvals = await tracker.list_approvals(session_id)
+    return [_format_approval_item(a) for a in approvals]
+
+
+@router.post("/agent/sessions/{session_id}/approvals/{approval_id}/decide", response_model=ApprovalItemResponse)
+async def decide_session_approval(session_id: str, approval_id: str, req: ApprovalDecisionRequest):
+    tracker = get_lineage_tracker()
+    rec = await tracker.decide_approval(
+        session_id=session_id,
+        approval_id=approval_id,
+        decision=req.decision,
+        reason=req.reason,
+    )
+    return _format_approval_item(rec)
 
 
 @router.post("/agent/tool_call", response_model=ToolCallResponse)

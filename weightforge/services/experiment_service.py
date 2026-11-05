@@ -2,6 +2,7 @@
 
 import hashlib
 import re
+import time
 import uuid
 from dataclasses import dataclass
 from typing import Any
@@ -55,7 +56,12 @@ from weightforge.evaluation.schemas import EvaluationRequest, EvaluationResult
 from weightforge.hardware.schemas import ModelArchitectureManifest, TensorSpectralSummary
 from weightforge.inspection.model_loader import get_model_inspector
 from weightforge.inspection.tensor_analyzer import get_tensor_analyzer
-from weightforge.orchestrator.budget_manager import BudgetExceededError, get_budget_manager
+from weightforge.orchestrator.budget_manager import (
+    BudgetExceededError,
+    compute_action_digest,
+    get_budget_manager,
+    sanitize_tool_arguments_for_lineage,
+)
 from weightforge.orchestrator.db_models import SessionRecord
 from weightforge.orchestrator.lineage_tracker import get_lineage_tracker
 from weightforge.runtime.models import get_model_runtime
@@ -84,7 +90,7 @@ def scratch_session_id(model_id: str | None) -> str:
 class ExperimentContext:
     session: SessionRecord
     enforce_budget: bool = False
-    budget_info: dict[str, int] | None = None
+    budget_info: dict[str, Any] | None = None
     step_id: str = ""
 
 
@@ -145,6 +151,119 @@ class ExperimentService:
                 return step.step_id
         return None
 
+    def _is_gpu_model(self, model_id: str | None) -> bool:
+        if not model_id:
+            return False
+        from weightforge.hardware.tensor_loader import get_tensor_loader
+
+        handle = get_tensor_loader().runtime_handle(model_id)
+        if handle is None:
+            return False
+        try:
+            param = next(handle.module.parameters())
+            return str(param.device) != "cpu"
+        except StopIteration:
+            return False
+
+    async def _check_and_enforce_approval(
+        self,
+        *,
+        session: SessionRecord,
+        action: str,
+        model_id: str | None,
+        state_before: str | None,
+        digest_before: str | None,
+        tool_arguments: dict[str, Any],
+        approval_id: str | None = None,
+    ) -> None:
+        required_ops = set(session.require_approval_for or [])
+        op_aliases = {action}
+        if action == "run_final_evaluation":
+            op_aliases.add("final_evaluation")
+        elif action == "final_evaluation":
+            op_aliases.add("run_final_evaluation")
+
+        pub_scope = str(tool_arguments.get("publication_scope", "local_mutation"))
+        if action in {"register_catalog", "export_wfpatch"}:
+            perm = session.publication_permission or "local_export_only"
+            if perm == "none":
+                raise BudgetExceededError(
+                    f"Session '{session.session_id}' publication_permission is 'none'; catalog/export operations are forbidden."
+                )
+            if pub_scope == "external_publication" and perm != "external_publication":
+                raise BudgetExceededError(
+                    f"Session '{session.session_id}' permits only '{perm}', not 'external_publication'."
+                )
+
+        if not (op_aliases & required_ops):
+            return
+
+        if action == "apply_patch" and tool_arguments.get("dry_run", False):
+            return
+
+        canonical_op = "final_evaluation" if action in {"final_evaluation", "run_final_evaluation"} else action
+        target_model = model_id or session.model_id or "global"
+        action_digest = compute_action_digest(
+            session_id=session.session_id,
+            model_id=target_model,
+            operation=canonical_op,
+            scope=pub_scope,
+            state_id_before=state_before,
+            content_digest_before=digest_before,
+            tool_arguments=tool_arguments,
+        )
+        if not approval_id:
+            pending = await self.tracker.create_approval(
+                session_id=session.session_id,
+                model_id=target_model,
+                operation=canonical_op,
+                scope=pub_scope,
+                state_id_before=state_before,
+                content_digest_before=digest_before,
+                action_digest=action_digest,
+                tool_arguments=tool_arguments,
+            )
+            await self.tracker.append_step(
+                session_id=session.session_id,
+                step_id=f"appr-req-{uuid.uuid4().hex[:8]}",
+                phase="approval_gate",
+                action=f"{canonical_op}:approval_required",
+                metrics={"approval_id": pending.approval_id, "action_digest": action_digest},
+                tool_arguments=tool_arguments,
+                output_summary={
+                    "status": "approval_required",
+                    "approval_id": pending.approval_id,
+                    "operation": canonical_op,
+                    "scope": pub_scope,
+                    "state_id_before": state_before,
+                    "content_digest_before": digest_before,
+                    "action_digest": action_digest,
+                },
+                tokens_used=0,
+                tool_calls_delta=0,
+                next_head_run_id=session.head_run_id,
+                state_id_before=state_before,
+                state_id_after=state_before,
+                content_digest_before=digest_before,
+                content_digest_after=digest_before,
+                status="approval_required",
+            )
+            raise BudgetExceededError(
+                f"Operation '{canonical_op}' requires human approval (approval_id='{pending.approval_id}', "
+                f"state_id='{state_before}', action_digest='{action_digest[:16]}')."
+            )
+
+        await self.tracker.verify_and_consume_approval(
+            approval_id=approval_id,
+            session_id=session.session_id,
+            model_id=target_model,
+            operation=canonical_op,
+            scope=pub_scope,
+            state_id_before=state_before,
+            content_digest_before=digest_before,
+            action_digest=action_digest,
+        )
+
     async def _execute(
         self,
         *,
@@ -155,37 +274,73 @@ class ExperimentService:
         enforce_budget: bool,
         tool_arguments: dict[str, Any],
         operation,
+        approval_id: str | None = None,
     ) -> tuple[BaseModel, ExperimentContext]:
         ctx = await self.resolve_context(session_id=session_id, model_id=model_id, enforce_budget=enforce_budget)
         ctx.step_id = f"call-{uuid.uuid4().hex[:8]}"
+        state_before, digest_before = self._state_snapshot(model_id or ctx.session.model_id)
         raw_args_tokens = self.budget_mgr.estimate_tokens_for_payload(tool_arguments)
+        reserved_output_tokens = self.budget_mgr.estimate_max_output_tokens(action)
+        reserved_total_tokens = raw_args_tokens + reserved_output_tokens
         reservation = self.budget_mgr.estimate_worst_case_execution(action, tool_arguments)
+
         if ctx.enforce_budget:
-            self.budget_mgr.check_preflight_reservation(ctx.session, reservation)
-            ctx.budget_info = self.budget_mgr.check_and_deduct_budget(
+            self.budget_mgr.validate_session_active(ctx.session)
+            self.budget_mgr.validate_session_model_scope(ctx.session, action, model_id)
+            self.budget_mgr.enforce_evidence_policy(ctx.session, action, tool_arguments)
+            await self._check_and_enforce_approval(
                 session=ctx.session,
-                estimated_tokens=raw_args_tokens,
-                increment_call=True,
+                action=action,
+                model_id=model_id,
+                state_before=state_before,
+                digest_before=digest_before,
+                tool_arguments=tool_arguments,
+                approval_id=approval_id,
             )
-        state_before, digest_before = self._state_snapshot(model_id)
+            await self.tracker.reserve_budget_atomic(
+                session_id=ctx.session.session_id,
+                reserved_calls=1,
+                reserved_tokens=reserved_total_tokens,
+                reservation=reservation,
+            )
+
+        t0 = time.perf_counter()
+        is_gpu = self._is_gpu_model(model_id or ctx.session.model_id)
         try:
             response_model = await operation()
-            actual_counts = self.budget_mgr.extract_actual_execution_counts(response_model)
+            elapsed_sec = max(0.0, time.perf_counter() - t0)
+            gpu_sec = elapsed_sec if is_gpu else 0.0
+            actual_counts = self.budget_mgr.extract_actual_execution_counts(
+                response_model,
+                action=action,
+                dry_run=bool(tool_arguments.get("dry_run", False)),
+            )
             safe_output = self.leakage_guard.project_response(response_model)
             output_tokens = self.budget_mgr.estimate_tokens_for_payload(safe_output)
+            actual_total_tokens = raw_args_tokens + output_tokens
+
             if ctx.enforce_budget:
-                self.budget_mgr.charge_actual_execution(ctx.session, actual_counts)
-                ctx.budget_info = self.budget_mgr.check_and_deduct_budget(
-                    session=ctx.session,
-                    estimated_tokens=output_tokens,
-                    increment_call=False,
-                )
-            total_tokens = raw_args_tokens + output_tokens
+                calls_delta = 0
+                tokens_delta = actual_total_tokens - reserved_total_tokens
+                fwds_delta = actual_counts.forward_passes - reservation.forward_passes
+                seqs_delta = actual_counts.sequences - reservation.sequences
+                in_toks_delta = actual_counts.input_tokens - reservation.input_tokens
+                evals_delta = actual_counts.evaluation_calls - reservation.evaluation_calls
+                cands_delta = actual_counts.candidate_attempts - reservation.candidate_attempts
+            else:
+                calls_delta = 1
+                tokens_delta = actual_total_tokens
+                fwds_delta = actual_counts.forward_passes
+                seqs_delta = actual_counts.sequences
+                in_toks_delta = actual_counts.input_tokens
+                evals_delta = actual_counts.evaluation_calls
+                cands_delta = actual_counts.candidate_attempts
+
             metrics = safe_output.get("metrics", {}) if isinstance(safe_output.get("metrics"), dict) else {}
             for key in ("delta_norm", "relative_norm", "delta_target_logit", "delta_logit_difference", "decision"):
                 if key in safe_output and key not in metrics:
                     metrics[key] = safe_output[key]
-            state_after, digest_after = self._state_snapshot(model_id)
+            state_after, digest_after = self._state_snapshot(model_id or ctx.session.model_id)
             if not state_after:
                 state_after = (
                     safe_output.get("state_id")
@@ -216,11 +371,15 @@ class ExperimentService:
                 metrics=metrics,
                 tool_arguments=tool_arguments,
                 output_summary=safe_output,
-                tokens_used=total_tokens,
-                tool_calls_delta=1,
-                forward_passes_delta=actual_counts.forward_passes,
-                sequences_delta=actual_counts.sequences,
-                input_tokens_delta=actual_counts.input_tokens,
+                tokens_used=tokens_delta,
+                tool_calls_delta=calls_delta,
+                forward_passes_delta=fwds_delta,
+                sequences_delta=seqs_delta,
+                input_tokens_delta=in_toks_delta,
+                evaluation_calls_delta=evals_delta,
+                candidate_attempts_delta=cands_delta,
+                wall_clock_seconds_delta=elapsed_sec,
+                gpu_seconds_delta=gpu_sec,
                 next_head_run_id=next_head,
                 state_id_before=state_before,
                 state_id_after=state_after,
@@ -228,6 +387,11 @@ class ExperimentService:
                 content_digest_after=digest_after,
                 status="completed",
             )
+            if ctx.enforce_budget:
+                refreshed = await self.tracker.get_session(ctx.session.session_id)
+                if refreshed is not None:
+                    ctx.session = refreshed
+                    ctx.budget_info = self.budget_mgr.format_budget_snapshot(refreshed)
             if action == "apply_patch" and safe_output.get("patch_id"):
                 await self.tracker.record_patch(
                     patch_id=str(safe_output["patch_id"]),
@@ -241,7 +405,7 @@ class ExperimentService:
                     delta_l2=float(safe_output.get("delta_norm", 0.0)),
                     state_id_after=state_after,
                     content_digest_after=digest_after,
-                    manifest_json=tool_arguments,
+                    manifest_json=sanitize_tool_arguments_for_lineage(tool_arguments),
                 )
             elif phase in {"evaluation", "controlled_evaluation", "regression_suite", "final_evaluation"}:
                 eval_id = (
@@ -268,7 +432,29 @@ class ExperimentService:
         except BudgetExceededError:
             raise
         except Exception as exc:
-            state_after, digest_after = self._state_snapshot(model_id)
+            elapsed_sec = max(0.0, time.perf_counter() - t0)
+            gpu_sec = elapsed_sec if is_gpu else 0.0
+            state_after, digest_after = self._state_snapshot(model_id or ctx.session.model_id)
+            if ctx.enforce_budget:
+                calls_delta = 0
+                tokens_delta = raw_args_tokens - reserved_total_tokens
+                fwds_delta = -reservation.forward_passes
+                seqs_delta = -reservation.sequences
+                in_toks_delta = -reservation.input_tokens
+                evals_delta = -reservation.evaluation_calls
+                cands_delta = (
+                    0
+                    if (action == "apply_patch" and not tool_arguments.get("dry_run", False))
+                    else -reservation.candidate_attempts
+                )
+            else:
+                calls_delta = 1
+                tokens_delta = raw_args_tokens
+                fwds_delta = 0
+                seqs_delta = 0
+                in_toks_delta = 0
+                evals_delta = 0
+                cands_delta = 0
             await self.tracker.append_step(
                 session_id=ctx.session.session_id,
                 step_id=ctx.step_id,
@@ -277,8 +463,15 @@ class ExperimentService:
                 metrics={"error": type(exc).__name__},
                 tool_arguments=tool_arguments,
                 output_summary={"error": str(exc)},
-                tokens_used=raw_args_tokens,
-                tool_calls_delta=1,
+                tokens_used=tokens_delta,
+                tool_calls_delta=calls_delta,
+                forward_passes_delta=fwds_delta,
+                sequences_delta=seqs_delta,
+                input_tokens_delta=in_toks_delta,
+                evaluation_calls_delta=evals_delta,
+                candidate_attempts_delta=cands_delta,
+                wall_clock_seconds_delta=elapsed_sec,
+                gpu_seconds_delta=gpu_sec,
                 next_head_run_id=ctx.session.head_run_id,
                 state_id_before=state_before,
                 state_id_after=state_after,
@@ -391,7 +584,7 @@ class ExperimentService:
             handle = await run_in_threadpool(get_model_runtime().load, request)
             return handle.info()
 
-        return await self._execute(
+        res, ctx = await self._execute(
             phase="runtime",
             action="load_model",
             model_id=request.checkpoint_path or request.hf_id,
@@ -400,6 +593,9 @@ class ExperimentService:
             tool_arguments=args,
             operation=_op,
         )
+        if session_id and getattr(res, "model_id", None):
+            await self.tracker.bind_session_model(session_id, res.model_id)
+        return res, ctx
 
     async def get_model_info(
         self,
@@ -686,6 +882,7 @@ class ExperimentService:
         session_id: str | None = None,
         enforce_budget: bool = False,
         tool_arguments: dict[str, Any] | None = None,
+        approval_id: str | None = None,
     ) -> tuple[PatchApplicationResult, ExperimentContext]:
         args = tool_arguments if tool_arguments is not None else manifest.model_dump(mode="json", exclude_none=True)
 
@@ -705,6 +902,7 @@ class ExperimentService:
             enforce_budget=enforce_budget,
             tool_arguments=args,
             operation=_op,
+            approval_id=approval_id,
         )
 
     async def rollback_patch(
@@ -873,18 +1071,51 @@ class ExperimentService:
         request: FinalEvaluationRequest,
         *,
         session_id: str | None = None,
+        enforce_budget: bool = False,
+        tool_arguments: dict[str, Any] | None = None,
+        approval_id: str | None = None,
     ) -> tuple[FinalEvaluationReport, ExperimentContext]:
+        args = tool_arguments if tool_arguments is not None else request.model_dump(mode="json")
+
         async def _op():
             return await run_in_threadpool(get_contamination_service().run_final, request)
 
         return await self._execute(
             phase="final_evaluation",
-            action="run_final_evaluation",
+            action="final_evaluation",
             model_id=request.model_id,
             session_id=session_id,
-            enforce_budget=False,
-            tool_arguments=request.model_dump(mode="json"),
+            enforce_budget=enforce_budget,
+            tool_arguments=args,
             operation=_op,
+            approval_id=approval_id,
+        )
+
+    async def register_catalog(
+        self,
+        request,
+        *,
+        session_id: str | None = None,
+        enforce_budget: bool = False,
+        tool_arguments: dict[str, Any] | None = None,
+        approval_id: str | None = None,
+    ):
+        from weightforge.catalog.catalog_service import get_catalog_service
+
+        args = tool_arguments if tool_arguments is not None else request.model_dump(mode="json", exclude_none=True)
+
+        async def _op():
+            return await get_catalog_service().register_patch(request)
+
+        return await self._execute(
+            phase="catalog_registration",
+            action="register_catalog",
+            model_id=None,
+            session_id=session_id,
+            enforce_budget=enforce_budget,
+            tool_arguments=args,
+            operation=_op,
+            approval_id=approval_id,
         )
 
 

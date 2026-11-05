@@ -127,13 +127,15 @@ class MCPServer:
 
             args_copy = dict(arguments)
             session_id = str(args_copy.pop("session_id", DEFAULT_MCP_SESSION_ID))
-            model_hint = args_copy.get("model_id") or args_copy.get("model_handle")
+            approval_id_val = args_copy.pop("approval_id", None)
+            model_hint = None if name == "load_model" else args_copy.get("model_id")
             await self._ensure_session(session_id, model_id=str(model_hint) if model_hint else None)
 
             req = ToolCallRequest(
                 session_id=session_id,
                 tool_name=name,  # type: ignore[arg-type]
                 tool_arguments=args_copy,
+                approval_id=str(approval_id_val) if approval_id_val else None,
             )
             resp = await get_agent_protocol().handle_tool_call(req)
             compact_payload = {
