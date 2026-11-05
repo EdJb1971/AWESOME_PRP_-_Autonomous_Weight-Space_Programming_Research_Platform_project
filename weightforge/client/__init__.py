@@ -29,6 +29,28 @@ from weightforge.hardware.schemas import (
 )
 from weightforge.runtime.schemas import LoadModelRequest, ModelInfo, UnloadResult
 from weightforge.runtime.structure import ModelStructure, ModuleTraceRequest, ModuleTraceResult
+from weightforge.services.frontier import (
+    AttributionPatchingRequest,
+    AttributionPatchingResult,
+    CheckpointComparisonReport,
+    CheckpointComparisonRequest,
+    CircuitBuildRequest,
+    CircuitGraphResult,
+    LinearProbeResult,
+    LinearProbeTrainRequest,
+    RankOneEditRequest,
+    RankOneEditResult,
+    SAEDecomposeRequest,
+    SAEDecomposeResult,
+    SAEFeatureInterventionRequest,
+    SAEFeatureInterventionResult,
+    SAEInfo,
+    SAERegisterRequest,
+    SelectiveRestoreRequest,
+    SelectiveRestoreResult,
+    TaskArithmeticRequest,
+    TaskArithmeticResult,
+)
 from weightforge.transforms.manifest_validator import PatchApplicationResult, PatchManifest, VerificationReport
 from weightforge.transforms.stack_schemas import PatchStack
 
@@ -230,6 +252,114 @@ class WeightForgeClient:
         )
         return ExportResult.model_validate(
             self._request("POST", "/api/v1/models/export", json=spec.model_dump(mode="json", exclude_none=True))
+        )
+
+    def attribution_patching(
+        self, model_id: str, request: AttributionPatchingRequest | dict[str, Any]
+    ) -> AttributionPatchingResult:
+        parsed = AttributionPatchingRequest.model_validate(request)
+        return AttributionPatchingResult.model_validate(
+            self._request(
+                "POST",
+                f"/api/v1/models/{model_id}/attribution",
+                json=parsed.model_dump(mode="json", exclude_none=True),
+            )
+        )
+
+    def train_linear_probes(
+        self, model_id: str, request: LinearProbeTrainRequest | dict[str, Any]
+    ) -> LinearProbeResult:
+        parsed = LinearProbeTrainRequest.model_validate(request)
+        return LinearProbeResult.model_validate(
+            self._request(
+                "POST",
+                f"/api/v1/models/{model_id}/probes/train",
+                json=parsed.model_dump(mode="json", exclude_none=True),
+            )
+        )
+
+    def register_sae(self, model_id: str, request: SAERegisterRequest | dict[str, Any]) -> SAEInfo:
+        parsed = SAERegisterRequest.model_validate(request)
+        return SAEInfo.model_validate(
+            self._request(
+                "POST",
+                f"/api/v1/models/{model_id}/saes",
+                json=parsed.model_dump(mode="json", exclude_none=True),
+            )
+        )
+
+    def decompose_sae(self, model_id: str, request: SAEDecomposeRequest | dict[str, Any]) -> SAEDecomposeResult:
+        parsed = SAEDecomposeRequest.model_validate(request)
+        return SAEDecomposeResult.model_validate(
+            self._request(
+                "POST",
+                f"/api/v1/models/{model_id}/saes/decompose",
+                json=parsed.model_dump(mode="json", exclude_none=True),
+            )
+        )
+
+    def intervene_sae(
+        self, model_id: str, request: SAEFeatureInterventionRequest | dict[str, Any]
+    ) -> SAEFeatureInterventionResult:
+        parsed = SAEFeatureInterventionRequest.model_validate(request)
+        return SAEFeatureInterventionResult.model_validate(
+            self._request(
+                "POST",
+                f"/api/v1/models/{model_id}/saes/intervene",
+                json=parsed.model_dump(mode="json", exclude_none=True),
+            )
+        )
+
+    def rank_one_edit(self, model_id: str, request: RankOneEditRequest | dict[str, Any]) -> RankOneEditResult:
+        parsed = RankOneEditRequest.model_validate(request)
+        return RankOneEditResult.model_validate(
+            self._request(
+                "POST",
+                f"/api/v1/models/{model_id}/rome",
+                json=parsed.model_dump(mode="json", exclude_none=True),
+            )
+        )
+
+    def task_arithmetic(self, model_id: str, request: TaskArithmeticRequest | dict[str, Any]) -> TaskArithmeticResult:
+        parsed = TaskArithmeticRequest.model_validate(request)
+        return TaskArithmeticResult.model_validate(
+            self._request(
+                "POST",
+                f"/api/v1/models/{model_id}/task-arithmetic",
+                json=parsed.model_dump(mode="json", exclude_none=True),
+            )
+        )
+
+    def build_circuit(self, model_id: str, request: CircuitBuildRequest | dict[str, Any]) -> CircuitGraphResult:
+        parsed = CircuitBuildRequest.model_validate(request)
+        return CircuitGraphResult.model_validate(
+            self._request(
+                "POST",
+                f"/api/v1/models/{model_id}/circuits",
+                json=parsed.model_dump(mode="json", exclude_none=True),
+            )
+        )
+
+    def compare_checkpoints(self, request: CheckpointComparisonRequest | dict[str, Any]) -> CheckpointComparisonReport:
+        parsed = CheckpointComparisonRequest.model_validate(request)
+        return CheckpointComparisonReport.model_validate(
+            self._request(
+                "POST",
+                "/api/v1/models/compare-checkpoints",
+                json=parsed.model_dump(mode="json", exclude_none=True),
+            )
+        )
+
+    def selective_restore(
+        self, model_id: str, request: SelectiveRestoreRequest | dict[str, Any]
+    ) -> SelectiveRestoreResult:
+        parsed = SelectiveRestoreRequest.model_validate(request)
+        return SelectiveRestoreResult.model_validate(
+            self._request(
+                "POST",
+                f"/api/v1/models/{model_id}/selective-restore",
+                json=parsed.model_dump(mode="json", exclude_none=True),
+            )
         )
 
 

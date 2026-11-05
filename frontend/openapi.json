@@ -948,6 +948,212 @@
         "title": "ApprovalItemResponse",
         "type": "object"
       },
+      "AttributionCell": {
+        "additionalProperties": false,
+        "properties": {
+          "hook_point": {
+            "title": "Hook Point",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "hook_point",
+          "position",
+          "score"
+        ],
+        "title": "AttributionCell",
+        "type": "object"
+      },
+      "AttributionPatchingRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "contrast_token": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contrast Token"
+          },
+          "contrast_token_id": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contrast Token Id"
+          },
+          "donor_prompt": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Donor Prompt",
+            "type": "string"
+          },
+          "hook_points": {
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Hook Points",
+            "type": "array"
+          },
+          "output_position": {
+            "default": -1,
+            "maximum": 127.0,
+            "minimum": -1.0,
+            "title": "Output Position",
+            "type": "integer"
+          },
+          "prompt": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "target_token": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Token"
+          },
+          "target_token_id": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Token Id"
+          }
+        },
+        "required": [
+          "prompt",
+          "donor_prompt",
+          "hook_points"
+        ],
+        "title": "AttributionPatchingRequest",
+        "type": "object"
+      },
+      "AttributionPatchingResult": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/TokenMetrics"
+          },
+          "content_digest": {
+            "title": "Content Digest",
+            "type": "string"
+          },
+          "contrast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ForwardCounts"
+          },
+          "donor": {
+            "$ref": "#/components/schemas/TokenMetrics"
+          },
+          "experiment_id": {
+            "title": "Experiment Id",
+            "type": "string"
+          },
+          "hook_points": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hook Points",
+            "type": "array"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "positions": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "scores": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Scores",
+            "type": "array"
+          },
+          "state_id": {
+            "title": "State Id",
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/TokenRef"
+          },
+          "top_cells": {
+            "items": {
+              "$ref": "#/components/schemas/AttributionCell"
+            },
+            "title": "Top Cells",
+            "type": "array"
+          }
+        },
+        "required": [
+          "experiment_id",
+          "model_id",
+          "state_id",
+          "content_digest",
+          "hook_points",
+          "positions",
+          "scores",
+          "top_cells",
+          "target",
+          "baseline",
+          "donor",
+          "counts"
+        ],
+        "title": "AttributionPatchingResult",
+        "type": "object"
+      },
       "BackgroundJobStatusResponse": {
         "properties": {
           "completed_steps": {
@@ -2083,6 +2289,379 @@
           "intervention_type"
         ],
         "title": "CausalInterventionSpec",
+        "type": "object"
+      },
+      "CheckpointComparisonReport": {
+        "additionalProperties": false,
+        "properties": {
+          "behavioural_evaluation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "candidate_content_digest": {
+            "title": "Candidate Content Digest",
+            "type": "string"
+          },
+          "candidate_model_id": {
+            "title": "Candidate Model Id",
+            "type": "string"
+          },
+          "candidate_state_id": {
+            "title": "Candidate State Id",
+            "type": "string"
+          },
+          "changed_parameter_count": {
+            "default": 0,
+            "title": "Changed Parameter Count",
+            "type": "integer"
+          },
+          "comparison_id": {
+            "title": "Comparison Id",
+            "type": "string"
+          },
+          "config_compatible": {
+            "default": true,
+            "title": "Config Compatible",
+            "type": "boolean"
+          },
+          "evidence_limitations": {
+            "title": "Evidence Limitations",
+            "type": "string"
+          },
+          "guaranteed_recovery_claim": {
+            "const": false,
+            "default": false,
+            "title": "Guaranteed Recovery Claim",
+            "type": "boolean"
+          },
+          "intent_inferred_claim": {
+            "const": false,
+            "default": false,
+            "title": "Intent Inferred Claim",
+            "type": "boolean"
+          },
+          "investigation_mode": {
+            "enum": [
+              "trusted_original",
+              "related_reference",
+              "no_reference"
+            ],
+            "title": "Investigation Mode",
+            "type": "string"
+          },
+          "parameter_deltas": {
+            "items": {
+              "$ref": "#/components/schemas/ParameterDeltaSummary"
+            },
+            "title": "Parameter Deltas",
+            "type": "array"
+          },
+          "reference_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Fingerprint"
+          },
+          "structural_compatible": {
+            "title": "Structural Compatible",
+            "type": "boolean"
+          },
+          "structural_differences": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Structural Differences",
+            "type": "array"
+          },
+          "tampering_detected_claim": {
+            "const": false,
+            "default": false,
+            "title": "Tampering Detected Claim",
+            "type": "boolean"
+          },
+          "tokenizer_compatible": {
+            "default": true,
+            "title": "Tokenizer Compatible",
+            "type": "boolean"
+          },
+          "total_delta_l2": {
+            "default": 0.0,
+            "title": "Total Delta L2",
+            "type": "number"
+          }
+        },
+        "required": [
+          "comparison_id",
+          "investigation_mode",
+          "candidate_model_id",
+          "candidate_state_id",
+          "candidate_content_digest",
+          "structural_compatible",
+          "evidence_limitations"
+        ],
+        "title": "CheckpointComparisonReport",
+        "type": "object"
+      },
+      "CheckpointComparisonRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "behavioural_protocol": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationProtocol"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "candidate_model_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Candidate Model Id",
+            "type": "string"
+          },
+          "investigation_mode": {
+            "default": "related_reference",
+            "enum": [
+              "trusted_original",
+              "related_reference",
+              "no_reference"
+            ],
+            "title": "Investigation Mode",
+            "type": "string"
+          },
+          "reference_checkpoint_path": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Checkpoint Path"
+          },
+          "reference_model_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Model Id"
+          }
+        },
+        "required": [
+          "candidate_model_id"
+        ],
+        "title": "CheckpointComparisonRequest",
+        "type": "object"
+      },
+      "CircuitBuildRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "donor_prompt": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Donor Prompt",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "target_token": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Token"
+          },
+          "target_token_id": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Token Id"
+          },
+          "threshold": {
+            "default": 0.01,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Threshold",
+            "type": "number"
+          }
+        },
+        "required": [
+          "prompt",
+          "donor_prompt"
+        ],
+        "title": "CircuitBuildRequest",
+        "type": "object"
+      },
+      "CircuitEdge": {
+        "additionalProperties": false,
+        "properties": {
+          "source_node_id": {
+            "title": "Source Node Id",
+            "type": "string"
+          },
+          "target_node_id": {
+            "title": "Target Node Id",
+            "type": "string"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "number"
+          }
+        },
+        "required": [
+          "source_node_id",
+          "target_node_id",
+          "weight"
+        ],
+        "title": "CircuitEdge",
+        "type": "object"
+      },
+      "CircuitGraphResult": {
+        "additionalProperties": false,
+        "properties": {
+          "circuit_id": {
+            "title": "Circuit Id",
+            "type": "string"
+          },
+          "content_digest": {
+            "title": "Content Digest",
+            "type": "string"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/CircuitEdge"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/CircuitNode"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "state_id": {
+            "title": "State Id",
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/TokenRef"
+          }
+        },
+        "required": [
+          "circuit_id",
+          "model_id",
+          "state_id",
+          "content_digest",
+          "target",
+          "nodes",
+          "edges"
+        ],
+        "title": "CircuitGraphResult",
+        "type": "object"
+      },
+      "CircuitNode": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution_score": {
+            "title": "Attribution Score",
+            "type": "number"
+          },
+          "component": {
+            "title": "Component",
+            "type": "string"
+          },
+          "hook_point": {
+            "title": "Hook Point",
+            "type": "string"
+          },
+          "layer_index": {
+            "title": "Layer Index",
+            "type": "integer"
+          },
+          "node_id": {
+            "title": "Node Id",
+            "type": "string"
+          },
+          "verified_causal_effect": {
+            "title": "Verified Causal Effect",
+            "type": "number"
+          }
+        },
+        "required": [
+          "node_id",
+          "hook_point",
+          "layer_index",
+          "component",
+          "attribution_score",
+          "verified_causal_effect"
+        ],
+        "title": "CircuitNode",
         "type": "object"
       },
       "ComparisonRequest": {
@@ -5322,6 +5901,41 @@
         "title": "LayerInfo",
         "type": "object"
       },
+      "LayerProbeMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "direction_l2_norm": {
+            "title": "Direction L2 Norm",
+            "type": "number"
+          },
+          "hook_point": {
+            "title": "Hook Point",
+            "type": "string"
+          },
+          "train_accuracy": {
+            "title": "Train Accuracy",
+            "type": "number"
+          },
+          "vector_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vector Id"
+          }
+        },
+        "required": [
+          "hook_point",
+          "train_accuracy",
+          "direction_l2_norm"
+        ],
+        "title": "LayerProbeMetrics",
+        "type": "object"
+      },
       "LensLayer": {
         "properties": {
           "hook_point": {
@@ -5501,6 +6115,147 @@
           "timestamp"
         ],
         "title": "LineageStepNode",
+        "type": "object"
+      },
+      "LinearProbeResult": {
+        "additionalProperties": false,
+        "properties": {
+          "content_digest": {
+            "title": "Content Digest",
+            "type": "string"
+          },
+          "exported_vector": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VectorInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/LayerProbeMetrics"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "probe_id": {
+            "title": "Probe Id",
+            "type": "string"
+          },
+          "sample_count": {
+            "title": "Sample Count",
+            "type": "integer"
+          },
+          "state_id": {
+            "title": "State Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "probe_id",
+          "model_id",
+          "state_id",
+          "content_digest",
+          "sample_count",
+          "layers"
+        ],
+        "title": "LinearProbeResult",
+        "type": "object"
+      },
+      "LinearProbeSample": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "enum": [
+              0,
+              1
+            ],
+            "title": "Label",
+            "type": "integer"
+          },
+          "position": {
+            "default": -1,
+            "maximum": 127.0,
+            "minimum": -1.0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "prompt_index": {
+            "default": 0,
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Prompt Index",
+            "type": "integer"
+          },
+          "trace_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Trace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trace_id",
+          "label"
+        ],
+        "title": "LinearProbeSample",
+        "type": "object"
+      },
+      "LinearProbeTrainRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "export_vector_for_hook": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Export Vector For Hook"
+          },
+          "hook_points": {
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Hook Points",
+            "type": "array"
+          },
+          "l2_reg": {
+            "default": 0.01,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "L2 Reg",
+            "type": "number"
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/LinearProbeSample"
+            },
+            "maxItems": 128,
+            "minItems": 2,
+            "title": "Samples",
+            "type": "array"
+          }
+        },
+        "required": [
+          "hook_points",
+          "samples"
+        ],
+        "title": "LinearProbeTrainRequest",
         "type": "object"
       },
       "LoadModelRequest": {
@@ -6419,6 +7174,81 @@
         "title": "PanelResult",
         "type": "object"
       },
+      "ParameterDeltaSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "changed_elements": {
+            "title": "Changed Elements",
+            "type": "integer"
+          },
+          "delta_l2": {
+            "title": "Delta L2",
+            "type": "number"
+          },
+          "delta_linf": {
+            "title": "Delta Linf",
+            "type": "number"
+          },
+          "dtype": {
+            "title": "Dtype",
+            "type": "string"
+          },
+          "parameter_name": {
+            "title": "Parameter Name",
+            "type": "string"
+          },
+          "relative_l2": {
+            "title": "Relative L2",
+            "type": "number"
+          },
+          "shape": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Shape",
+            "type": "array"
+          },
+          "sparse_coordinates": {
+            "description": "Exact coordinates if changed_elements <= 64",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Sparse Coordinates",
+            "type": "array"
+          },
+          "tied_aliases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tied Aliases",
+            "type": "array"
+          },
+          "total_elements": {
+            "title": "Total Elements",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "parameter_name",
+          "shape",
+          "dtype",
+          "changed",
+          "delta_l2",
+          "delta_linf",
+          "relative_l2",
+          "changed_elements",
+          "total_elements"
+        ],
+        "title": "ParameterDeltaSummary",
+        "type": "object"
+      },
       "ParameterInfo": {
         "properties": {
           "device": {
@@ -7259,6 +8089,127 @@
           "prompt"
         ],
         "title": "PublicExample",
+        "type": "object"
+      },
+      "RankOneEditRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "layer_index": {
+            "anyOf": [
+              {
+                "maximum": 127.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional layer; auto-localized via attribution if omitted",
+            "title": "Layer Index"
+          },
+          "max_delta_l2": {
+            "default": 10.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000.0,
+            "title": "Max Delta L2",
+            "type": "number"
+          },
+          "prompt": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "strength": {
+            "default": 1.5,
+            "exclusiveMinimum": 0.0,
+            "maximum": 50.0,
+            "title": "Strength",
+            "type": "number"
+          },
+          "target_token": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Token"
+          },
+          "target_token_id": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Token Id"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "title": "RankOneEditRequest",
+        "type": "object"
+      },
+      "RankOneEditResult": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline_target_logit": {
+            "title": "Baseline Target Logit",
+            "type": "number"
+          },
+          "delta_target_logit": {
+            "title": "Delta Target Logit",
+            "type": "number"
+          },
+          "localized_layer_index": {
+            "title": "Localized Layer Index",
+            "type": "integer"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "patch_result": {
+            "$ref": "#/components/schemas/PatchApplicationResult"
+          },
+          "post_edit_target_logit": {
+            "title": "Post Edit Target Logit",
+            "type": "number"
+          },
+          "target_parameter": {
+            "title": "Target Parameter",
+            "type": "string"
+          },
+          "target_token": {
+            "$ref": "#/components/schemas/TokenRef"
+          }
+        },
+        "required": [
+          "model_id",
+          "localized_layer_index",
+          "target_parameter",
+          "target_token",
+          "baseline_target_logit",
+          "post_edit_target_logit",
+          "delta_target_logit",
+          "patch_result"
+        ],
+        "title": "RankOneEditResult",
         "type": "object"
       },
       "RealTraceRequest": {
@@ -8193,6 +9144,378 @@
         "title": "RollbackRequest",
         "type": "object"
       },
+      "SAEDecomposeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "prompts": {
+            "items": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Prompts",
+            "type": "array"
+          },
+          "sae_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Sae Id",
+            "type": "string"
+          },
+          "top_k_features": {
+            "default": 8,
+            "maximum": 64.0,
+            "minimum": 1.0,
+            "title": "Top K Features",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sae_id",
+          "prompts"
+        ],
+        "title": "SAEDecomposeRequest",
+        "type": "object"
+      },
+      "SAEDecomposeResult": {
+        "additionalProperties": false,
+        "properties": {
+          "active_features_per_token": {
+            "title": "Active Features Per Token",
+            "type": "number"
+          },
+          "content_digest": {
+            "title": "Content Digest",
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ForwardCounts"
+          },
+          "explained_variance": {
+            "title": "Explained Variance",
+            "type": "number"
+          },
+          "hook_point": {
+            "title": "Hook Point",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "reconstruction_mse": {
+            "title": "Reconstruction Mse",
+            "type": "number"
+          },
+          "sae_id": {
+            "title": "Sae Id",
+            "type": "string"
+          },
+          "state_id": {
+            "title": "State Id",
+            "type": "string"
+          },
+          "top_features": {
+            "items": {
+              "$ref": "#/components/schemas/SAEFeatureActivation"
+            },
+            "title": "Top Features",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sae_id",
+          "model_id",
+          "state_id",
+          "content_digest",
+          "hook_point",
+          "reconstruction_mse",
+          "explained_variance",
+          "active_features_per_token",
+          "top_features",
+          "counts"
+        ],
+        "title": "SAEDecomposeResult",
+        "type": "object"
+      },
+      "SAEFeatureActivation": {
+        "additionalProperties": false,
+        "properties": {
+          "activation": {
+            "title": "Activation",
+            "type": "number"
+          },
+          "feature_index": {
+            "title": "Feature Index",
+            "type": "integer"
+          },
+          "top_position": {
+            "title": "Top Position",
+            "type": "integer"
+          },
+          "top_prompt_index": {
+            "title": "Top Prompt Index",
+            "type": "integer"
+          },
+          "top_token": {
+            "title": "Top Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "feature_index",
+          "activation",
+          "top_prompt_index",
+          "top_position",
+          "top_token"
+        ],
+        "title": "SAEFeatureActivation",
+        "type": "object"
+      },
+      "SAEFeatureInterventionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "alpha": {
+            "default": 1.0,
+            "maximum": 100.0,
+            "minimum": -100.0,
+            "title": "Alpha",
+            "type": "number"
+          },
+          "feature_index": {
+            "maximum": 16383.0,
+            "minimum": 0.0,
+            "title": "Feature Index",
+            "type": "integer"
+          },
+          "operation": {
+            "enum": [
+              "ablate_feature",
+              "steer_feature"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "sae_id": {
+            "pattern": "^[0-9a-f]{32}$",
+            "title": "Sae Id",
+            "type": "string"
+          },
+          "target_token": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Token"
+          },
+          "target_token_id": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Token Id"
+          }
+        },
+        "required": [
+          "sae_id",
+          "feature_index",
+          "operation",
+          "prompt"
+        ],
+        "title": "SAEFeatureInterventionRequest",
+        "type": "object"
+      },
+      "SAEFeatureInterventionResult": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline_target_logit": {
+            "title": "Baseline Target Logit",
+            "type": "number"
+          },
+          "content_digest": {
+            "title": "Content Digest",
+            "type": "string"
+          },
+          "delta_target_logit": {
+            "title": "Delta Target Logit",
+            "type": "number"
+          },
+          "exported_vector_id": {
+            "title": "Exported Vector Id",
+            "type": "string"
+          },
+          "feature_index": {
+            "title": "Feature Index",
+            "type": "integer"
+          },
+          "hook_point": {
+            "title": "Hook Point",
+            "type": "string"
+          },
+          "intervened_target_logit": {
+            "title": "Intervened Target Logit",
+            "type": "number"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "operation": {
+            "title": "Operation",
+            "type": "string"
+          },
+          "sae_id": {
+            "title": "Sae Id",
+            "type": "string"
+          },
+          "state_id": {
+            "title": "State Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sae_id",
+          "model_id",
+          "state_id",
+          "content_digest",
+          "hook_point",
+          "feature_index",
+          "operation",
+          "baseline_target_logit",
+          "intervened_target_logit",
+          "delta_target_logit",
+          "exported_vector_id"
+        ],
+        "title": "SAEFeatureInterventionResult",
+        "type": "object"
+      },
+      "SAEInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "base_fingerprint": {
+            "title": "Base Fingerprint",
+            "type": "string"
+          },
+          "d_model": {
+            "title": "D Model",
+            "type": "integer"
+          },
+          "hook_point": {
+            "title": "Hook Point",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "n_features": {
+            "title": "N Features",
+            "type": "integer"
+          },
+          "sae_digest": {
+            "title": "Sae Digest",
+            "type": "string"
+          },
+          "sae_id": {
+            "title": "Sae Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sae_id",
+          "model_id",
+          "base_fingerprint",
+          "hook_point",
+          "d_model",
+          "n_features",
+          "sae_digest"
+        ],
+        "title": "SAEInfo",
+        "type": "object"
+      },
+      "SAERegisterRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "b_dec": {
+            "description": "Decoder bias [d_model]",
+            "items": {
+              "type": "number"
+            },
+            "title": "B Dec",
+            "type": "array"
+          },
+          "b_enc": {
+            "description": "Encoder bias [n_features]",
+            "items": {
+              "type": "number"
+            },
+            "title": "B Enc",
+            "type": "array"
+          },
+          "hook_point": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Hook Point",
+            "type": "string"
+          },
+          "n_features": {
+            "maximum": 16384.0,
+            "minimum": 1.0,
+            "title": "N Features",
+            "type": "integer"
+          },
+          "w_dec": {
+            "description": "Decoder matrix [n_features, d_model]",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "W Dec",
+            "type": "array"
+          },
+          "w_enc": {
+            "description": "Encoder matrix [d_model, n_features]",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "W Enc",
+            "type": "array"
+          }
+        },
+        "required": [
+          "hook_point",
+          "n_features",
+          "w_enc",
+          "b_enc",
+          "w_dec",
+          "b_dec"
+        ],
+        "title": "SAERegisterRequest",
+        "type": "object"
+      },
       "SaveCheckpointRequest": {
         "additionalProperties": false,
         "properties": {
@@ -8315,6 +9638,128 @@
           "verification"
         ],
         "title": "SavedCheckpoint",
+        "type": "object"
+      },
+      "SelectiveRestoreRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "coordinates": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "minimum": 0.0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                "maxItems": 65536,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional sparse coordinates to restore; restores full parameter if omitted",
+            "title": "Coordinates"
+          },
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "investigation_mode": {
+            "default": "related_reference",
+            "enum": [
+              "trusted_original",
+              "related_reference"
+            ],
+            "title": "Investigation Mode",
+            "type": "string"
+          },
+          "max_delta_l2": {
+            "default": 100.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 10000.0,
+            "title": "Max Delta L2",
+            "type": "number"
+          },
+          "reference_checkpoint_path": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Reference Checkpoint Path",
+            "type": "string"
+          },
+          "target_layer": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Target Layer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference_checkpoint_path",
+          "target_layer"
+        ],
+        "title": "SelectiveRestoreRequest",
+        "type": "object"
+      },
+      "SelectiveRestoreResult": {
+        "additionalProperties": false,
+        "properties": {
+          "claim_limitation": {
+            "title": "Claim Limitation",
+            "type": "string"
+          },
+          "content_digest_after": {
+            "title": "Content Digest After",
+            "type": "string"
+          },
+          "content_digest_before": {
+            "title": "Content Digest Before",
+            "type": "string"
+          },
+          "investigation_mode": {
+            "title": "Investigation Mode",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "patch_result": {
+            "$ref": "#/components/schemas/PatchApplicationResult"
+          },
+          "reference_fingerprint": {
+            "title": "Reference Fingerprint",
+            "type": "string"
+          },
+          "state_id_after": {
+            "title": "State Id After",
+            "type": "string"
+          },
+          "state_id_before": {
+            "title": "State Id Before",
+            "type": "string"
+          },
+          "target_layer": {
+            "title": "Target Layer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "investigation_mode",
+          "reference_fingerprint",
+          "target_layer",
+          "state_id_before",
+          "content_digest_before",
+          "state_id_after",
+          "content_digest_after",
+          "patch_result",
+          "claim_limitation"
+        ],
+        "title": "SelectiveRestoreResult",
         "type": "object"
       },
       "SessionStatusResponse": {
@@ -9092,6 +10537,109 @@
           "threshold_exceeded"
         ],
         "title": "SystemResourceResponse",
+        "type": "object"
+      },
+      "TaskArithmeticRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "alpha": {
+            "default": 1.0,
+            "description": "Scaling factor or interpolation weight in [0, 1]",
+            "maximum": 10.0,
+            "minimum": -10.0,
+            "title": "Alpha",
+            "type": "number"
+          },
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "max_delta_l2": {
+            "default": 100.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 10000.0,
+            "title": "Max Delta L2",
+            "type": "number"
+          },
+          "operation": {
+            "enum": [
+              "apply_task_vector",
+              "negate_task_vector",
+              "interpolate"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "reference_checkpoint_path": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Reference Checkpoint Path",
+            "type": "string"
+          },
+          "target_layers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 64,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Layers"
+          }
+        },
+        "required": [
+          "reference_checkpoint_path",
+          "operation"
+        ],
+        "title": "TaskArithmeticRequest",
+        "type": "object"
+      },
+      "TaskArithmeticResult": {
+        "additionalProperties": false,
+        "properties": {
+          "alpha": {
+            "title": "Alpha",
+            "type": "number"
+          },
+          "applied_patches": {
+            "items": {
+              "$ref": "#/components/schemas/PatchApplicationResult"
+            },
+            "title": "Applied Patches",
+            "type": "array"
+          },
+          "content_digest_after": {
+            "title": "Content Digest After",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "operation": {
+            "title": "Operation",
+            "type": "string"
+          },
+          "state_id_after": {
+            "title": "State Id After",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "operation",
+          "alpha",
+          "applied_patches",
+          "state_id_after",
+          "content_digest_after"
+        ],
+        "title": "TaskArithmeticResult",
         "type": "object"
       },
       "TensorSpectralSummary": {
@@ -16622,6 +18170,132 @@
         ]
       }
     },
+    "/api/v1/models/compare-checkpoints": {
+      "post": {
+        "operationId": "compare_model_checkpoints_api_v1_models_compare_checkpoints_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckpointComparisonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckpointComparisonReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Compare Model Checkpoints",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
     "/api/v1/models/export": {
       "post": {
         "operationId": "export_model_api_v1_models_export_post",
@@ -17560,6 +19234,280 @@
         ]
       }
     },
+    "/api/v1/models/{model_id}/attribution": {
+      "post": {
+        "operationId": "attribution_patching_api_v1_models__model_id__attribution_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttributionPatchingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttributionPatchingResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Attribution Patching",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
+    "/api/v1/models/{model_id}/circuits": {
+      "post": {
+        "operationId": "build_model_circuit_api_v1_models__model_id__circuits_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CircuitBuildRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CircuitGraphResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Build Model Circuit",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
     "/api/v1/models/{model_id}/interventions": {
       "post": {
         "operationId": "run_intervention_api_v1_models__model_id__interventions_post",
@@ -18419,6 +20367,143 @@
         ]
       }
     },
+    "/api/v1/models/{model_id}/probes/train": {
+      "post": {
+        "operationId": "train_model_probes_api_v1_models__model_id__probes_train_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinearProbeTrainRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinearProbeResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Train Model Probes",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
     "/api/v1/models/{model_id}/reset": {
       "post": {
         "operationId": "reset_model_api_v1_models__model_id__reset_post",
@@ -18551,6 +20636,554 @@
           }
         ],
         "summary": "Reset Model",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
+    "/api/v1/models/{model_id}/rome": {
+      "post": {
+        "operationId": "rank_one_edit_api_v1_models__model_id__rome_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RankOneEditRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankOneEditResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rank One Edit",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
+    "/api/v1/models/{model_id}/saes": {
+      "post": {
+        "operationId": "register_model_sae_api_v1_models__model_id__saes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SAERegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SAEInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Register Model Sae",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
+    "/api/v1/models/{model_id}/saes/decompose": {
+      "post": {
+        "operationId": "decompose_model_sae_api_v1_models__model_id__saes_decompose_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SAEDecomposeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SAEDecomposeResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decompose Model Sae",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
+    "/api/v1/models/{model_id}/saes/intervene": {
+      "post": {
+        "operationId": "intervene_model_sae_api_v1_models__model_id__saes_intervene_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SAEFeatureInterventionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SAEFeatureInterventionResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Intervene Model Sae",
         "tags": [
           "Model runtime"
         ]
@@ -18693,6 +21326,143 @@
         ]
       }
     },
+    "/api/v1/models/{model_id}/selective-restore": {
+      "post": {
+        "operationId": "selective_restore_checkpoint_api_v1_models__model_id__selective_restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectiveRestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectiveRestoreResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Selective Restore Checkpoint",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
     "/api/v1/models/{model_id}/structure": {
       "get": {
         "operationId": "get_structure_api_v1_models__model_id__structure_get",
@@ -18815,6 +21585,143 @@
           }
         ],
         "summary": "Get Structure",
+        "tags": [
+          "Model runtime"
+        ]
+      }
+    },
+    "/api/v1/models/{model_id}/task-arithmetic": {
+      "post": {
+        "operationId": "task_arithmetic_api_v1_models__model_id__task_arithmetic_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskArithmeticRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskArithmeticResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Task Arithmetic",
         "tags": [
           "Model runtime"
         ]

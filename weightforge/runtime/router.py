@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, Query
+from starlette.concurrency import run_in_threadpool
 
 from weightforge.activations.intervention_schemas import (
     InterventionRequest,
@@ -25,6 +26,38 @@ from weightforge.runtime.structure import (
     ModuleTraceRequest,
     ModuleTraceResult,
     model_structure,
+)
+from weightforge.services.frontier import (
+    AttributionPatchingRequest,
+    AttributionPatchingResult,
+    CheckpointComparisonReport,
+    CheckpointComparisonRequest,
+    CircuitBuildRequest,
+    CircuitGraphResult,
+    LinearProbeResult,
+    LinearProbeTrainRequest,
+    RankOneEditRequest,
+    RankOneEditResult,
+    SAEDecomposeRequest,
+    SAEDecomposeResult,
+    SAEFeatureInterventionRequest,
+    SAEFeatureInterventionResult,
+    SAEInfo,
+    SAERegisterRequest,
+    SelectiveRestoreRequest,
+    SelectiveRestoreResult,
+    TaskArithmeticRequest,
+    TaskArithmeticResult,
+    build_circuit_graph,
+    compare_checkpoints,
+    decompose_with_sae,
+    intervene_with_sae_feature,
+    register_sae,
+    run_attribution_patching,
+    run_rank_one_edit,
+    run_selective_restoration,
+    run_task_arithmetic,
+    train_linear_probes,
 )
 from weightforge.transforms.journals import JournalSummary, list_journals
 from weightforge.transforms.manifest_validator import VerificationReport
@@ -205,3 +238,53 @@ def verify_model(model_id: str, request: VerifyRequest):
 @router.post("/{model_id}/reset", response_model=VerificationReport)
 def reset_model(model_id: str, request: ResetRequest):
     return get_rollback_manager().reset(model_id, request.recover_corruption)
+
+
+@router.post("/{model_id}/attribution", response_model=AttributionPatchingResult)
+def attribution_patching(model_id: str, request: AttributionPatchingRequest):
+    return run_attribution_patching(model_id, request)
+
+
+@router.post("/{model_id}/probes/train", response_model=LinearProbeResult)
+def train_model_probes(model_id: str, request: LinearProbeTrainRequest):
+    return train_linear_probes(model_id, request)
+
+
+@router.post("/{model_id}/saes", response_model=SAEInfo)
+def register_model_sae(model_id: str, request: SAERegisterRequest):
+    return register_sae(model_id, request)
+
+
+@router.post("/{model_id}/saes/decompose", response_model=SAEDecomposeResult)
+def decompose_model_sae(model_id: str, request: SAEDecomposeRequest):
+    return decompose_with_sae(model_id, request)
+
+
+@router.post("/{model_id}/saes/intervene", response_model=SAEFeatureInterventionResult)
+def intervene_model_sae(model_id: str, request: SAEFeatureInterventionRequest):
+    return intervene_with_sae_feature(model_id, request)
+
+
+@router.post("/{model_id}/rome", response_model=RankOneEditResult)
+async def rank_one_edit(model_id: str, request: RankOneEditRequest):
+    return await run_rank_one_edit(model_id, request)
+
+
+@router.post("/{model_id}/task-arithmetic", response_model=TaskArithmeticResult)
+async def task_arithmetic(model_id: str, request: TaskArithmeticRequest):
+    return await run_task_arithmetic(model_id, request)
+
+
+@router.post("/{model_id}/circuits", response_model=CircuitGraphResult)
+def build_model_circuit(model_id: str, request: CircuitBuildRequest):
+    return build_circuit_graph(model_id, request)
+
+
+@router.post("/compare-checkpoints", response_model=CheckpointComparisonReport)
+async def compare_model_checkpoints(request: CheckpointComparisonRequest):
+    return await run_in_threadpool(compare_checkpoints, request)
+
+
+@router.post("/{model_id}/selective-restore", response_model=SelectiveRestoreResult)
+async def selective_restore_checkpoint(model_id: str, request: SelectiveRestoreRequest):
+    return await run_selective_restoration(model_id, request)
