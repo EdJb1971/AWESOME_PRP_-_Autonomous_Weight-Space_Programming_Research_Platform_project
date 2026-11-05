@@ -8,15 +8,15 @@
 
 ## Where we are
 
-> **Last updated:** 2026-11-05 · **Phase:** 5 (Shell & UX foundations complete; next is 5.2 Model explorer)
+> **Last updated:** 2026-11-05 · **Phase:** 5 (Model explorer complete; next is 5.3 Activation lab)
 >
-> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify · 2.2 Durable journals/restart restore · 2.3 Hardened edits/budgets/preview/uploads · 2.4 Verified checkpoint saving · 3.1 Dataset registry · 3.2 Evaluation engine · 3.3 Controls/statistics · 3.4 Off-target regression suite · 3.5 Contamination controls · 4.1 One service layer · 4.2 Typed experiment DAG · 4.3 Catalog v2: reproducible artifacts · 5.1 Shell & UX foundations
+> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify · 2.2 Durable journals/restart restore · 2.3 Hardened edits/budgets/preview/uploads · 2.4 Verified checkpoint saving · 3.1 Dataset registry · 3.2 Evaluation engine · 3.3 Controls/statistics · 3.4 Off-target regression suite · 3.5 Contamination controls · 4.1 One service layer · 4.2 Typed experiment DAG · 4.3 Catalog v2: reproducible artifacts · 5.1 Shell & UX foundations · 5.2 Model explorer
 >
-> **Next:** **5.2 Model explorer.** Virtualised module tree, sortable/filterable parameter table, and tensor inspector with value histogram, log-scale SVD spectrum, norm heatmaps and patched-cells overlay.
+> **Next:** **5.3 Activation lab.** Token strip with per-token heat colouring, logit-lens grid, patching-sweep heatmaps with cell drill-down, steering playground and attention pattern viewer.
 >
-> **Research alignment (2026-11-05):** Generic objectives, analysis-only experiments, conversational/relational evaluation, external-checkpoint comparison and selective restoration are explicit planned requirements. See [experiment design](docs/experiment-design.md). Phase 4 and Slice 5.1 Shell & UX foundations are complete.
+> **Research alignment (2026-11-05):** Generic objectives, analysis-only experiments, conversational/relational evaluation, external-checkpoint comparison and selective restoration are explicit planned requirements. See [experiment design](docs/experiment-design.md). Phase 4 and Slices 5.1–5.2 are complete.
 >
-> **State of the build:** Through 5.1, the workbench includes a dark/light design token system, `Cmd/Ctrl+K` command palette with keyboard navigation, provenance toasts linking directly to `state_id` / `content_digest` lineage, a persistent Explorer pane layout toggle, and a header model switcher. Local T1 900 passed / 11 skips and all 18 browser tests passed. Next is 5.2. [Implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main/frontend/src/App.tsx), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain).
+> **State of the build:** Through 5.2, the workbench includes a dark/light design token system, `Cmd/Ctrl+K` command palette, provenance toasts, persistent pane layout, header model switcher, virtualised `ModuleTree` with hook filtering, sortable/rank-filterable `ParameterTable`, and a `TensorInspector` displaying 16-bin value histograms, log-scale SVD spectra, row/column L2 norm heatmaps and active patched-cells overlays. Local T1 900 passed / 11 skips and all 18 browser tests passed. Next is 5.3. [Implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main/frontend/src/components/ModelExplorer), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain).
 >
 > Update this block at the end of every slice. Conventions and gotchas: [AGENTS.md](AGENTS.md).
 
@@ -532,8 +532,10 @@ By now the UI works end to end, because each slice added minimal wiring. This ph
 
 > **As built (5.1):** Added CSS design tokens with persistent dark/light theme switching (`data-theme`), a `Cmd/Ctrl+K` `CommandPalette` with keyboard navigation (`ArrowUp`/`ArrowDown`/`Enter`/`Esc`) across views, layout modes and loaded models, `ToastProvider` notifications displaying verified `state_id`/`content_digest` with click-through provenance navigation, a header active-model switcher, and a persistent Explorer pane layout selector (`balanced`, `wide-tree`, `wide-inspector`). All 18 Playwright E2E browser tests pass.
 
-### - [ ] 5.2 Model explorer (M)
+### - [x] 5.2 Model explorer (M) ✅ 2026-11-05
 - **Scope:** a virtualised module tree (thousands of params), a parameter table with sort/filter, and a tensor inspector with a value histogram, SVD spectrum (log-scale), norm-by-row/col heatmaps, and a "patched cells" overlay.
+
+> **As built (5.2):** Extended `UniversalTensorAnalyzer.analyze_tensor` and `TensorSpectralSummary` to compute a 16-bin value histogram (`histogram_counts`, `histogram_edges`), bucketed row/column L2 norms (`row_norms`, `col_norms`), and active sparse patch coordinates (`patched_elements`, `patched_coordinates`). Upgraded `ModuleTree` with virtualized scrolling and path/class/hookable filtering, `ParameterTable` with name/element-count sorting and rank filtering (`1D`/`2D+`), and `TensorInspector` with a log-scale SVD spectrum toggle, value histogram, row/col norm heatmaps and patched-cells coordinate badges. All 18 Playwright E2E browser tests pass.
 
 ### - [ ] 5.3 Activation lab (L)
 - **Scope:** a token strip with per-token heat colouring, logit-lens grid (layer × position, top token and prob), patching-sweep heatmaps (click a cell to drill in), steering playground (vector picker, α slider, live generation side-by-side) and attention pattern viewer.

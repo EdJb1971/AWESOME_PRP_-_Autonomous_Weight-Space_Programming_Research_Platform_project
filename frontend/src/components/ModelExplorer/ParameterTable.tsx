@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import type { ModelStructure } from "../../api/client";
-import { Layers, Search, ChevronRight, Box } from "lucide-react";
+import { Layers, Search, ChevronRight, Box, ArrowUpDown } from "lucide-react";
 
 interface ParameterTableProps {
   layers: ModelStructure["parameters"];
@@ -18,10 +18,24 @@ export const ParameterTable: React.FC<ParameterTableProps> = ({
   onSelectTensor,
 }) => {
   const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState<"default" | "name" | "numel-desc" | "numel-asc">("default");
+  const [rankFilter, setRankFilter] = useState<"all" | "1d" | "2d+">("all");
 
-  const filtered = layers.filter((l) =>
-    l.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = useMemo(() => {
+    const subset = layers.filter((l) => {
+      if (rankFilter === "1d" && l.shape.length !== 1) return false;
+      if (rankFilter === "2d+" && l.shape.length < 2) return false;
+      if (!search.trim()) return true;
+      const q = search.toLowerCase();
+      return l.name.toLowerCase().includes(q) || l.owner_module.toLowerCase().includes(q);
+    });
+    if (sortBy === "default") return subset;
+    return [...subset].sort((a, b) => {
+      if (sortBy === "numel-desc") return b.numel - a.numel;
+      if (sortBy === "numel-asc") return a.numel - b.numel;
+      return a.name.localeCompare(b.name);
+    });
+  }, [layers, search, sortBy, rankFilter]);
 
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col h-full">
@@ -37,20 +51,45 @@ export const ParameterTable: React.FC<ParameterTableProps> = ({
         </span>
       </div>
 
-      <div className="relative mb-3">
-        <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search parameter tensor..."
-          className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
-        />
+      <div className="flex flex-wrap gap-2 mb-3">
+        <div className="relative flex-1 min-w-36">
+          <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search parameter tensor..."
+            className="w-full bg-slate-950 border border-slate-800 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
+          />
+        </div>
+        <select
+          aria-label="Sort parameters"
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+          className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-300"
+        >
+          <option value="default">Sort: Model order</option>
+          <option value="name">Sort: Name</option>
+          <option value="numel-desc">Sort: Largest first</option>
+          <option value="numel-asc">Sort: Smallest first</option>
+        </select>
+        <select
+          aria-label="Filter tensor rank"
+          value={rankFilter}
+          onChange={(e) => setRankFilter(e.target.value as typeof rankFilter)}
+          className="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-300"
+        >
+          <option value="all">All ranks</option>
+          <option value="2d+">Matrices (2D+)</option>
+          <option value="1d">Vectors (1D)</option>
+        </select>
       </div>
 
-      <div className="text-xs text-slate-400 mb-2 font-mono flex justify-between">
+      <div className="text-xs text-slate-400 mb-2 font-mono flex justify-between items-center">
         <span>Model: {modelId || "None Loaded"}</span>
-        <span>{filtered.length} tensors</span>
+        <span className="inline-flex items-center gap-1">
+          <ArrowUpDown className="w-3 h-3" /> {filtered.length} tensors
+        </span>
       </div>
 
       <div className="overflow-y-auto flex-1 pr-1 space-y-1.5 custom-scrollbar">

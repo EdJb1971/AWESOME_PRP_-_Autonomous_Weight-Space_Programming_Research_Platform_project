@@ -52,6 +52,14 @@ class TensorSpectralSummary(BaseModel):
     l2_norm: float = Field(..., description="Frobenius / L2 norm of parameter values")
     outlier_ratio: float = Field(0.0, description="Fraction of values exceeding 3 standard deviations")
     singular_values: list[float] = Field(default_factory=list, description="Dominant singular values")
+    histogram_counts: list[int] = Field(default_factory=list, description="16-bin value distribution counts")
+    histogram_edges: list[float] = Field(default_factory=list, description="17 bin edges for the value histogram")
+    row_norms: list[float] = Field(default_factory=list, description="Sampled/grouped L2 norms across rows")
+    col_norms: list[float] = Field(default_factory=list, description="Sampled/grouped L2 norms across columns")
+    patched_elements: int = Field(0, description="Total elements touched by active patches on this parameter")
+    patched_coordinates: list[list[int]] = Field(
+        default_factory=list, description="Sampled coordinates modified by active patches (up to 64)"
+    )
     compact_summary_tokens: str = Field(
         ..., description="Character-capped numeric text summary; token count is estimated"
     )

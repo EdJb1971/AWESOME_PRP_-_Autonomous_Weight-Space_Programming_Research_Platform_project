@@ -1,7 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "../../api/client";
-import { BarChart2, Activity, Zap, CheckCircle2, AlertCircle } from "lucide-react";
+import { BarChart2, Activity, Zap, CheckCircle2, AlertCircle, Grid } from "lucide-react";
 
 interface TensorInspectorProps {
   modelId: string;
@@ -12,6 +12,7 @@ export const TensorInspector: React.FC<TensorInspectorProps> = ({
   modelId,
   selectedTensor,
 }) => {
+  const [svdLogScale, setSvdLogScale] = useState(true);
   const query = useQuery({
     queryKey: ["tensor", modelId, selectedTensor],
     queryFn: () => apiClient.inspectTensor(modelId, selectedTensor!, 8),
@@ -19,6 +20,12 @@ export const TensorInspector: React.FC<TensorInspectorProps> = ({
   });
   const summary = query.data ?? null;
   const singularValues = summary?.singular_values ?? [];
+  const histCounts = summary?.histogram_counts ?? [];
+  const histEdges = summary?.histogram_edges ?? [];
+  const rowNorms = summary?.row_norms ?? [];
+  const colNorms = summary?.col_norms ?? [];
+  const patchedElements = summary?.patched_elements ?? 0;
+  const patchedCoords = summary?.patched_coordinates ?? [];
   const loading = query.isFetching;
   const error = query.isError ? query.error.message || "Failed to analyze tensor" : null;
 
@@ -84,16 +91,26 @@ export const TensorInspector: React.FC<TensorInspectorProps> = ({
           </div>
 
           {singularValues.length > 0 && (
-            <div className="bg-slate-950 p-3 rounded-lg border border-slate-800">
+            <div className="bg-slate-950 p-3 rounded-lg border border-slate-800" aria-label="SVD spectrum">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-medium text-slate-300">Top Singular Values (SVD Spectrum)</span>
-                <span className="text-[10px] font-mono text-slate-500">Dominant eigenvalues</span>
+                <label className="flex items-center gap-1 text-[10px] font-mono text-slate-400 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={svdLogScale}
+                    onChange={(e) => setSvdLogScale(e.target.checked)}
+                  />
+                  Log-scale
+                </label>
               </div>
               <div className="flex items-end gap-1.5 h-20 pt-2 px-1 border-b border-slate-800">
                 {(() => {
-                  const maxVal = Math.max(...singularValues, 1e-4);
+                  const scaled = singularValues.map((v) =>
+                    svdLogScale ? Math.log10(Math.max(v, 1e-6) + 1) : v,
+                  );
+                  const maxVal = Math.max(...scaled, 1e-4);
                   return singularValues.map((val, idx) => {
-                    const heightPct = Math.max(8, (val / maxVal) * 100);
+                    const heightPct = Math.max(8, (scaled[idx] / maxVal) * 100);
                     return (
                       <div key={idx} className="flex-1 flex flex-col items-center gap-1 group">
                         <div
@@ -108,6 +125,104 @@ export const TensorInspector: React.FC<TensorInspectorProps> = ({
               </div>
             </div>
           )}
+
+          {histCounts.length > 0 && (
+            <div className="bg-slate-950 p-3 rounded-lg border border-slate-800" aria-label="Value histogram">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-medium text-slate-300">Value Distribution Histogram</span>
+                <span className="text-[10px] font-mono text-slate-500">
+                  [{histEdges[0]?.toFixed(3)} .. {histEdges[histEdges.length - 1]?.toFixed(3)}]
+                </span>
+              </div>
+              <div className="flex items-end gap-1 h-16 pt-1 px-1 border-b border-slate-800">
+                {(() => {
+                  const maxCount = Math.max(...histCounts, 1);
+                  return histCounts.map((count, idx) => {
+                    const heightPct = count === 0 ? 4 : Math.max(8, (count / maxCount) * 100);
+                    return (
+                      <div
+                        key={idx}
+                        title={`Bin ${idx + 1}: ${count} elements`}
+                        style={{ height: `${heightPct}%` }}
+                        className="flex-1 bg-emerald-600/80 hover:bg-emerald-400 rounded-t transition-all"
+                      />
+                    );
+                  });
+                })()}
+              </div>
+            </div>
+          )}
+
+          {(rowNorms.length > 0 || colNorms.length > 0) && (
+            <div className="bg-slate-950 p-3 rounded-lg border border-slate-800 space-y-2" aria-label="Norm heatmaps">
+              <span className="text-xs font-medium text-slate-300 block">Row & Column L2 Norm Heatmaps</span>
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2 text-[10px] font-mono text-slate-400">
+                  <span className="w-12">Rows</span>
+                  <div className="flex-1 flex gap-0.5 h-3">
+                    {(() => {
+                      const maxRow = Math.max(...rowNorms, 1e-6);
+                      return rowNorms.map((v, i) => (
+                        <div
+                          key={i}
+                          title={`Row bucket ${i}: L2=${v.toFixed(4)}`}
+                          style={{ opacity: Math.max(0.15, v / maxRow) }}
+                          className="flex-1 bg-indigo-500 rounded-xs"
+                        />
+                      ));
+                    })()}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 text-[10px] font-mono text-slate-400">
+                  <span className="w-12">Cols</span>
+                  <div className="flex-1 flex gap-0.5 h-3">
+                    {(() => {
+                      const maxCol = Math.max(...colNorms, 1e-6);
+                      return colNorms.map((v, i) => (
+                        <div
+                          key={i}
+                          title={`Col bucket ${i}: L2=${v.toFixed(4)}`}
+                          style={{ opacity: Math.max(0.15, v / maxCol) }}
+                          className="flex-1 bg-cyan-500 rounded-xs"
+                        />
+                      ));
+                    })()}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="bg-slate-950 p-3 rounded-lg border border-slate-800 space-y-1.5" aria-label="Patched cells overlay">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+                <Grid className="w-3.5 h-3.5 text-amber-400" />
+                Patched Cells Overlay
+              </span>
+              <span className="text-[10px] font-mono text-amber-300">
+                {patchedElements} active patched elements
+              </span>
+            </div>
+            {patchedCoords.length > 0 ? (
+              <div className="flex flex-wrap gap-1 pt-1">
+                {patchedCoords.slice(0, 16).map((coord, idx) => (
+                  <span
+                    key={idx}
+                    className="px-1.5 py-0.5 text-[10px] font-mono rounded bg-amber-950/70 border border-amber-700/80 text-amber-200"
+                  >
+                    [{coord.join(", ")}]
+                  </span>
+                ))}
+                {patchedCoords.length > 16 && (
+                  <span className="text-[10px] font-mono text-slate-400">
+                    +{patchedCoords.length - 16} more
+                  </span>
+                )}
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-500">No active sparse patches on this tensor.</p>
+            )}
+          </div>
 
           <div className="bg-slate-950 p-3 rounded-lg border border-slate-800">
             <div className="flex items-center justify-between mb-1">

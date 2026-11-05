@@ -7334,10 +7334,34 @@
       },
       "TensorSpectralSummary": {
         "properties": {
+          "col_norms": {
+            "description": "Sampled/grouped L2 norms across columns",
+            "items": {
+              "type": "number"
+            },
+            "title": "Col Norms",
+            "type": "array"
+          },
           "compact_summary_tokens": {
             "description": "Character-capped numeric text summary; token count is estimated",
             "title": "Compact Summary Tokens",
             "type": "string"
+          },
+          "histogram_counts": {
+            "description": "16-bin value distribution counts",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Histogram Counts",
+            "type": "array"
+          },
+          "histogram_edges": {
+            "description": "17 bin edges for the value histogram",
+            "items": {
+              "type": "number"
+            },
+            "title": "Histogram Edges",
+            "type": "array"
           },
           "l1_norm": {
             "description": "L1 norm of parameter values",
@@ -7354,6 +7378,31 @@
             "description": "Fraction of values exceeding 3 standard deviations",
             "title": "Outlier Ratio",
             "type": "number"
+          },
+          "patched_coordinates": {
+            "description": "Sampled coordinates modified by active patches (up to 64)",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Patched Coordinates",
+            "type": "array"
+          },
+          "patched_elements": {
+            "default": 0,
+            "description": "Total elements touched by active patches on this parameter",
+            "title": "Patched Elements",
+            "type": "integer"
+          },
+          "row_norms": {
+            "description": "Sampled/grouped L2 norms across rows",
+            "items": {
+              "type": "number"
+            },
+            "title": "Row Norms",
+            "type": "array"
           },
           "shape": {
             "description": "Tensor shape dimensions",

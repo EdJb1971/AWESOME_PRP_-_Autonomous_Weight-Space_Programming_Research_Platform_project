@@ -3801,10 +3801,25 @@ export interface components {
         /** TensorSpectralSummary */
         TensorSpectralSummary: {
             /**
+             * Col Norms
+             * @description Sampled/grouped L2 norms across columns
+             */
+            col_norms?: number[];
+            /**
              * Compact Summary Tokens
              * @description Character-capped numeric text summary; token count is estimated
              */
             compact_summary_tokens: string;
+            /**
+             * Histogram Counts
+             * @description 16-bin value distribution counts
+             */
+            histogram_counts?: number[];
+            /**
+             * Histogram Edges
+             * @description 17 bin edges for the value histogram
+             */
+            histogram_edges?: number[];
             /**
              * L1 Norm
              * @description L1 norm of parameter values
@@ -3821,6 +3836,22 @@ export interface components {
              * @default 0
              */
             outlier_ratio: number;
+            /**
+             * Patched Coordinates
+             * @description Sampled coordinates modified by active patches (up to 64)
+             */
+            patched_coordinates?: number[][];
+            /**
+             * Patched Elements
+             * @description Total elements touched by active patches on this parameter
+             * @default 0
+             */
+            patched_elements: number;
+            /**
+             * Row Norms
+             * @description Sampled/grouped L2 norms across rows
+             */
+            row_norms?: number[];
             /**
              * Shape
              * @description Tensor shape dimensions

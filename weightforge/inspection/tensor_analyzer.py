@@ -1,6 +1,6 @@
 import torch
 
-from weightforge.core.errors import Invalid
+from weightforge.core.errors import DomainError, Invalid
 from weightforge.core.singletons import singleton
 from weightforge.hardware.memory_guard import get_memory_guard
 from weightforge.hardware.schemas import TensorSpectralSummary
@@ -39,18 +39,70 @@ class UniversalTensorAnalyzer:
             outlier_ratio = 0.0
 
         singular_values: list[float] = []
-        try:
-            if tensor_f.ndim == 1:
-                mat = tensor_f.unsqueeze(0)
-            elif tensor_f.ndim > 2:
-                mat = tensor_f.reshape(tensor_f.shape[0], -1)
-            else:
-                mat = tensor_f
+        if tensor_f.ndim == 1:
+            mat = tensor_f.unsqueeze(0)
+        elif tensor_f.ndim > 2:
+            mat = tensor_f.reshape(tensor_f.shape[0], -1)
+        else:
+            mat = tensor_f
 
+        try:
             svd_res = torch.linalg.svdvals(mat)
             singular_values = [round(float(v), 4) for v in svd_res[:max_svd].tolist()]
         except (torch.linalg.LinAlgError, RuntimeError):
             singular_values = []
+
+        # Value histogram (16 bins)
+        flat = tensor_f.reshape(-1)
+        min_v = float(flat.min().item())
+        max_v = float(flat.max().item())
+        if max_v <= min_v:
+            min_v -= 0.5
+            max_v += 0.5
+        hist_counts = [int(c) for c in torch.histc(flat, bins=16, min=min_v, max=max_v).tolist()]
+        step = (max_v - min_v) / 16.0
+        hist_edges = [round(min_v + i * step, 5) for i in range(17)]
+
+        # Row and column L2 norm heatmaps (up to 16 buckets each)
+        def _bucket_norms(norms_1d: torch.Tensor, max_buckets: int = 16) -> list[float]:
+            n = int(norms_1d.numel())
+            if n == 0:
+                return []
+            if n <= max_buckets:
+                return [round(float(v), 4) for v in norms_1d.tolist()]
+            chunks = torch.chunk(norms_1d, max_buckets)
+            return [round(float(c.mean().item()), 4) for c in chunks if c.numel() > 0]
+
+        row_norms = _bucket_norms(torch.linalg.vector_norm(mat, ord=2, dim=1))
+        col_norms = _bucket_norms(torch.linalg.vector_norm(mat, ord=2, dim=0))
+
+        # Patched cells overlay from active patch stack
+        patched_elements = 0
+        patched_coordinates: list[list[int]] = []
+        try:
+            import numpy as np
+
+            from weightforge.transforms.payloads import load_payload
+            from weightforge.transforms.rollback_manager import get_rollback_manager
+
+            canonical = self.loader.canonical_name(model_id, tensor_name)
+            stack = get_rollback_manager().stack(model_id)
+            seen_coords: set[tuple[int, ...]] = set()
+            for rec in stack.patches:
+                if rec.target_layer == canonical:
+                    patched_elements += rec.touched_elements
+                    if rec.storage == "sparse" and len(seen_coords) < 64:
+                        payload = load_payload(rec)
+                        idx_arr = payload["indices"].numpy()[: 64 - len(seen_coords)]
+                        if rec.shape:
+                            coords = np.stack(np.unravel_index(idx_arr, rec.shape), axis=1).tolist()
+                            for c in coords:
+                                tup = tuple(int(x) for x in c)
+                                if tup not in seen_coords and len(seen_coords) < 64:
+                                    seen_coords.add(tup)
+                                    patched_coordinates.append(list(tup))
+        except (DomainError, RuntimeError, ValueError, KeyError):
+            pass
 
         compact_summary = self.summary_generator.generate_compact_tokens(
             tensor_name=tensor_name,
@@ -70,6 +122,12 @@ class UniversalTensorAnalyzer:
             l2_norm=round(l2_norm, 4),
             outlier_ratio=round(outlier_ratio, 4),
             singular_values=singular_values,
+            histogram_counts=hist_counts,
+            histogram_edges=hist_edges,
+            row_norms=row_norms,
+            col_norms=col_norms,
+            patched_elements=patched_elements,
+            patched_coordinates=patched_coordinates,
             compact_summary_tokens=compact_summary,
         )
 

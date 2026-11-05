@@ -261,7 +261,28 @@ test("command palette, theme toggle, persistent pane layout and provenance toast
   await page.getByRole("link", { name: "Model Explorer" }).click();
   const loader = page.getByRole("region", { name: "Model runtime" });
   await loader.getByLabel("Checkpoint path or Hub ID").fill("browser-tiny");
+  const loaded = page.waitForResponse(response => response.url().endsWith("/models/load") && response.request().method() === "POST");
   await loader.getByRole("button", { name: "Load model", exact: true }).click();
+  const model = await (await loaded).json();
   await expect(page.getByRole("region", { name: "Provenance notifications" })).toContainText("Loaded gpt2");
   await expect(page.getByLabel("Active model switcher")).toBeVisible();
+
+  // Apply a sparse patch to lm_head.weight, then inspect it in TensorInspector to verify histogram, norm heatmaps, and patched cells overlay
+  await request.post("/api/v1/transforms/apply", {
+    headers: auth,
+    data: {
+      model_id: model.model_id,
+      target_layer: "lm_head.weight",
+      operation: "sparse_edit",
+      indices: [[6, 0], [6, 1]],
+      values: [0.5, -0.5],
+    },
+  });
+  await page.getByLabel("Sort parameters").selectOption("numel-desc");
+  await page.getByPlaceholder("Search parameter tensor...").fill("lm_head.weight");
+  await page.getByRole("button", { name: /lm_head\.weight/ }).first().click();
+  await expect(page.getByText("Value Distribution Histogram")).toBeVisible();
+  await expect(page.getByText("Row & Column L2 Norm Heatmaps")).toBeVisible();
+  await expect(page.getByText("2 active patched elements")).toBeVisible();
+  await expect(page.getByText("[6, 0]")).toBeVisible();
 });
