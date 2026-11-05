@@ -1,6 +1,13 @@
-import React, { useState } from "react";
-import { apiClient, type ToolCallResponse, type ToolName } from "../../api/client";
-import { Terminal, Play, Zap } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import {
+  apiClient,
+  getAuthToken,
+  type ApprovalItemResponse,
+  type ToolCallResponse,
+  type ToolName,
+  type TranscriptEntry,
+} from "../../api/client";
+import { Terminal, Play, Zap, Pause, RotateCcw, OctagonX, CheckCircle2, XCircle, Radio } from "lucide-react";
 
 interface AgentLiveStreamProps {
   modelId: string;
@@ -25,12 +32,80 @@ export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
   );
 
   const [transcripts, setTranscripts] = useState<ToolCallResponse[]>([]);
+  const [liveEvents, setLiveEvents] = useState<TranscriptEntry[]>([]);
+  const [approvals, setApprovals] = useState<ApprovalItemResponse[]>([]);
+  const [sessionStatus, setSessionStatus] = useState<string>("active");
   const [toolCallsRemaining, setToolCallsRemaining] = useState<number | null>(null);
   const [tokensConsumed, setTokensConsumed] = useState<number>(0);
   const [forwardsUsed, setForwardsUsed] = useState<number>(0);
   const [forwardsRemaining, setForwardsRemaining] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const refreshSessionAndStream = async (sid: string) => {
+    try {
+      const [statusRes, apprRes, transRes] = await Promise.all([
+        apiClient.getAgentSession(sid),
+        apiClient.listSessionApprovals(sid),
+        apiClient.getAgentTranscript(sid),
+      ]);
+      setSessionStatus(statusRes.status);
+      setToolCallsRemaining(statusRes.budget_spent.tool_calls_remaining);
+      setTokensConsumed(statusRes.budget_spent.tokens_consumed);
+      setForwardsUsed(statusRes.budget_spent.forward_passes_used ?? 0);
+      setForwardsRemaining(statusRes.budget_spent.forward_passes_remaining ?? null);
+      setApprovals(apprRes);
+      setLiveEvents(transRes);
+
+      // Consume SSE endpoint to verify live event-stream delivery
+      const token = getAuthToken();
+      await fetch(`/api/v1/agent/sessions/${encodeURIComponent(sid)}/stream`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+    } catch {
+      // ignore background poll errors
+    }
+  };
+
+  useEffect(() => {
+    if (activeSessionId) {
+      void refreshSessionAndStream(activeSessionId);
+    }
+  }, [activeSessionId]);
+
+  const handleStatusChange = async (nextStatus: "active" | "paused" | "completed" | "aborted") => {
+    if (!activeSessionId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const updated = await apiClient.updateAgentSessionStatus(activeSessionId, { status: nextStatus });
+      setSessionStatus(updated.status);
+      await refreshSessionAndStream(activeSessionId);
+      onStepLogged();
+    } catch (err: any) {
+      setError(err.message || "Failed to update session status");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleApprovalDecision = async (approvalId: string, decision: "approved" | "denied") => {
+    if (!activeSessionId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      await apiClient.decideSessionApproval(activeSessionId, approvalId, {
+        decision,
+        reason: `Inline ${decision} via Workbench`,
+      });
+      await refreshSessionAndStream(activeSessionId);
+      onStepLogged();
+    } catch (err: any) {
+      setError(err.message || "Failed to record approval decision");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleStartSession = async () => {
     if (!sessionModelId.trim()) { setError("Enter a model ID from checkpoint inspection, or toy for the explicit demo."); return; }
@@ -84,9 +159,11 @@ export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
       setTokensConsumed(resp.budget_spent.tokens_consumed);
       setForwardsUsed(resp.budget_spent.forward_passes_used ?? 0);
       setForwardsRemaining(resp.budget_spent.forward_passes_remaining ?? null);
+      await refreshSessionAndStream(activeSessionId);
       onStepLogged();
     } catch (err: any) {
       setError(err.message || "Tool call execution failed");
+      await refreshSessionAndStream(activeSessionId);
     } finally {
       setLoading(false);
     }
@@ -141,10 +218,51 @@ export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
         </div>
       ) : (
         <div className="p-3 bg-slate-950 rounded-lg border border-slate-800 mb-3">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-mono text-slate-400 truncate max-w-[280px]">
-              Session: {activeSessionId}
-            </span>
+          <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-mono text-slate-400 truncate max-w-[220px]">
+                Session: {activeSessionId}
+              </span>
+              <span
+                data-testid="agent-session-status"
+                className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                  sessionStatus === "active"
+                    ? "bg-emerald-950/60 border-emerald-800 text-emerald-300"
+                    : sessionStatus === "paused"
+                    ? "bg-amber-950/60 border-amber-800 text-amber-300"
+                    : "bg-slate-900 border-slate-700 text-slate-400"
+                }`}
+              >
+                {sessionStatus}
+              </span>
+              {sessionStatus === "active" && (
+                <button
+                  type="button"
+                  onClick={() => void handleStatusChange("paused")}
+                  className="px-2 py-0.5 rounded bg-amber-950/50 hover:bg-amber-900/60 border border-amber-800 text-amber-200 text-[10px] font-mono flex items-center gap-1"
+                >
+                  <Pause className="w-3 h-3" /> Pause
+                </button>
+              )}
+              {sessionStatus === "paused" && (
+                <button
+                  type="button"
+                  onClick={() => void handleStatusChange("active")}
+                  className="px-2 py-0.5 rounded bg-emerald-950/50 hover:bg-emerald-900/60 border border-emerald-800 text-emerald-200 text-[10px] font-mono flex items-center gap-1"
+                >
+                  <RotateCcw className="w-3 h-3" /> Resume
+                </button>
+              )}
+              {sessionStatus !== "aborted" && sessionStatus !== "completed" && (
+                <button
+                  type="button"
+                  onClick={() => void handleStatusChange("aborted")}
+                  className="px-2 py-0.5 rounded bg-rose-950/50 hover:bg-rose-900/60 border border-rose-800 text-rose-200 text-[10px] font-mono flex items-center gap-1"
+                >
+                  <OctagonX className="w-3 h-3" /> Abort
+                </button>
+              )}
+            </div>
             <select
               aria-label="Agent tool selector"
               value={toolName}
@@ -199,6 +317,58 @@ export const AgentLiveStream: React.FC<AgentLiveStreamProps> = ({
       {error && (
         <div className="p-2.5 bg-rose-950/40 border border-rose-800 rounded text-rose-300 text-xs mb-3">
           {error}
+        </div>
+      )}
+
+      {approvals.some((a) => a.status === "pending") && (
+        <div
+          data-testid="pending-approvals-panel"
+          className="p-2.5 bg-amber-950/30 border border-amber-800/80 rounded-lg text-xs mb-3 space-y-2"
+        >
+          <span className="text-[10px] font-mono uppercase text-amber-300 block">
+            Pending Human Approvals
+          </span>
+          {approvals
+            .filter((a) => a.status === "pending")
+            .map((a) => (
+              <div key={a.approval_id} className="flex items-center justify-between gap-2 bg-slate-950 p-2 rounded border border-slate-800 font-mono text-[11px]">
+                <div>
+                  <div className="text-amber-200 font-semibold">{a.operation} ({a.scope})</div>
+                  <div className="text-[10px] text-slate-400">
+                    ID: {a.approval_id} · State: {a.state_id_before ? a.state_id_before.slice(0, 12) : "base"}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleApprovalDecision(a.approval_id, "approved")}
+                    className="px-2 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px] flex items-center gap-1"
+                  >
+                    <CheckCircle2 className="w-3 h-3" /> Approve
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleApprovalDecision(a.approval_id, "denied")}
+                    className="px-2 py-1 rounded bg-rose-800 hover:bg-rose-700 text-white text-[10px] flex items-center gap-1"
+                  >
+                    <XCircle className="w-3 h-3" /> Deny
+                  </button>
+                </div>
+              </div>
+            ))}
+        </div>
+      )}
+
+      {liveEvents.length > 0 && (
+        <div data-testid="agent-sse-transcript" className="mb-3 p-2.5 bg-slate-950 rounded border border-slate-800 max-h-36 overflow-y-auto space-y-1">
+          <span className="text-[10px] text-indigo-400 font-mono uppercase flex items-center gap-1">
+            <Radio className="w-3 h-3" /> Live SSE Agent Stream ({liveEvents.length} events)
+          </span>
+          {liveEvents.map((ev, idx) => (
+            <div key={idx} className="text-[10px] font-mono text-slate-300 truncate">
+              [{ev.role}] {JSON.stringify(ev.content)}
+            </div>
+          ))}
         </div>
       )}
 

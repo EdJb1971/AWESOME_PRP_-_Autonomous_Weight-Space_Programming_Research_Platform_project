@@ -355,6 +355,81 @@ class ResearchAgentRunner:
         self.tracker = get_lineage_tracker()
         self.protocol = get_agent_protocol()
         self.budget_mgr = get_budget_manager()
+        self._stream_events: dict[str, list[dict[str, Any]]] = {}
+
+    def emit_event(self, session_id: str, event_type: str, data: dict[str, Any]) -> dict[str, Any]:
+        buf = self._stream_events.setdefault(session_id, [])
+        event = {
+            "event_id": len(buf) + 1,
+            "session_id": session_id,
+            "event": event_type,
+            "data": data,
+            "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
+        }
+        buf.append(event)
+        return event
+
+    async def get_sse_payload(self, session_id: str, *, since_id: int = 0) -> str:
+        session = await self.tracker.get_session(session_id)
+        if not session:
+            raise NotFound(f"Session '{session_id}' not found")
+        buf = self._stream_events.get(session_id, [])
+        if not buf:
+            # Hydrate from persisted transcript and lineage steps if available
+            persisted = await self.get_transcript(session_id)
+            for idx, entry in enumerate(persisted, start=1):
+                buf.append(
+                    {
+                        "event_id": idx,
+                        "session_id": session_id,
+                        "event": entry.role,
+                        "data": entry.model_dump(mode="json"),
+                        "timestamp": entry.timestamp,
+                    }
+                )
+            if not buf:
+                lineage = await self.tracker.get_experiment_lineage(session_id)
+                if lineage:
+                    for idx, step in enumerate(lineage.steps, start=1):
+                        buf.append(
+                            {
+                                "event_id": idx,
+                                "session_id": session_id,
+                                "event": step.phase,
+                                "data": step.model_dump(mode="json"),
+                                "timestamp": step.timestamp,
+                            }
+                        )
+            self._stream_events[session_id] = buf
+
+        selected = [ev for ev in buf if int(ev["event_id"]) > since_id]
+        lines: list[str] = []
+        for ev in selected:
+            lines.append(f"id: {ev['event_id']}")
+            lines.append(f"event: {ev['event']}")
+            lines.append(f"data: {json.dumps(ev, ensure_ascii=False)}")
+            lines.append("")
+        # Always append a terminal session_status event so SSE clients know current state and pending approvals
+        approvals = await self.tracker.list_approvals(session_id)
+        status_ev = {
+            "session_id": session_id,
+            "status": session.status or "active",
+            "pending_approvals": [
+                {
+                    "approval_id": a.approval_id,
+                    "operation": a.operation,
+                    "scope": a.scope,
+                    "status": a.status,
+                    "state_id_before": a.state_id_before,
+                }
+                for a in approvals
+                if a.status == "pending"
+            ],
+        }
+        lines.append("event: session_status")
+        lines.append(f"data: {json.dumps(status_ev, ensure_ascii=False)}")
+        lines.append("")
+        return "\n".join(lines) + "\n"
 
     def _resolve_provider(self, req: AgentRunRequest) -> tuple[BaseAgentLLMProvider, str]:
         settings = get_settings()
@@ -419,6 +494,9 @@ class ResearchAgentRunner:
         final_conclusion: AgentConclusion | None = None
         run_status: Literal["completed", "paused_for_approval", "budget_exhausted", "failed"] = "completed"
         turns_executed = 0
+
+        for item in transcript:
+            self.emit_event(session_id, item.role, item.model_dump(mode="json"))
 
         for turn_idx in range(req.max_turns):
             turns_executed = turn_idx + 1
@@ -652,6 +730,16 @@ class ResearchAgentRunner:
             conclusion=final_conclusion,
             transcript=transcript,
         )
+        self._stream_events[session_id] = [
+            {
+                "event_id": idx + 1,
+                "session_id": session_id,
+                "event": entry.role,
+                "data": entry.model_dump(mode="json"),
+                "timestamp": entry.timestamp,
+            }
+            for idx, entry in enumerate(transcript)
+        ]
 
         refreshed = await self.tracker.get_session(session_id)
         assert refreshed is not None

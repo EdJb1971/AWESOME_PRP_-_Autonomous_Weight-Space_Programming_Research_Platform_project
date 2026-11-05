@@ -131,6 +131,287 @@
         "title": "AgentConclusion",
         "type": "object"
       },
+      "AgentHarnessTrialRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_config_name": {
+            "default": "default-agent",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Agent Config Name",
+            "type": "string"
+          },
+          "claimed_coordinate": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 8,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claimed Coordinate"
+          },
+          "claimed_hook_point": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claimed Hook Point"
+          },
+          "claimed_layer": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claimed Layer"
+          },
+          "provider": {
+            "default": "scripted_mock",
+            "enum": [
+              "gemini",
+              "local",
+              "scripted_mock"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "scripted_turns": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AgentProviderTurn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scripted Turns"
+          },
+          "task_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id"
+        ],
+        "title": "AgentHarnessTrialRequest",
+        "type": "object"
+      },
+      "AgentHarnessTrialResult": {
+        "properties": {
+          "agent_config_name": {
+            "title": "Agent Config Name",
+            "type": "string"
+          },
+          "agent_outcome": {
+            "title": "Agent Outcome",
+            "type": "string"
+          },
+          "claimed_coordinate": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claimed Coordinate"
+          },
+          "claimed_hook_point": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claimed Hook Point"
+          },
+          "claimed_layer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Claimed Layer"
+          },
+          "exact_match": {
+            "title": "Exact Match",
+            "type": "boolean"
+          },
+          "false_positive_claim": {
+            "title": "False Positive Claim",
+            "type": "boolean"
+          },
+          "forward_passes_used": {
+            "title": "Forward Passes Used",
+            "type": "integer"
+          },
+          "ground_truth_coordinate": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ground Truth Coordinate",
+            "type": "array"
+          },
+          "ground_truth_hook": {
+            "title": "Ground Truth Hook",
+            "type": "string"
+          },
+          "ground_truth_layer": {
+            "title": "Ground Truth Layer",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "planted_patch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planted Patch Id"
+          },
+          "score": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "number"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "task_type": {
+            "enum": [
+              "locate_planted_circuit",
+              "characterize_secret_edit"
+            ],
+            "title": "Task Type",
+            "type": "string"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "tokens_consumed": {
+            "title": "Tokens Consumed",
+            "type": "integer"
+          },
+          "trial_id": {
+            "title": "Trial Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trial_id",
+          "task_id",
+          "task_type",
+          "agent_config_name",
+          "session_id",
+          "model_id",
+          "ground_truth_hook",
+          "ground_truth_layer",
+          "ground_truth_coordinate",
+          "agent_outcome",
+          "exact_match",
+          "score",
+          "false_positive_claim",
+          "forward_passes_used",
+          "tokens_consumed",
+          "timestamp"
+        ],
+        "title": "AgentHarnessTrialResult",
+        "type": "object"
+      },
+      "AgentLeaderboardEntry": {
+        "properties": {
+          "agent_config_name": {
+            "title": "Agent Config Name",
+            "type": "string"
+          },
+          "false_positive_rate": {
+            "title": "False Positive Rate",
+            "type": "number"
+          },
+          "mean_forward_passes": {
+            "title": "Mean Forward Passes",
+            "type": "number"
+          },
+          "mean_score": {
+            "title": "Mean Score",
+            "type": "number"
+          },
+          "mean_tokens_consumed": {
+            "title": "Mean Tokens Consumed",
+            "type": "number"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/AgentHarnessTrialResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "success_rate": {
+            "title": "Success Rate",
+            "type": "number"
+          },
+          "trials_run": {
+            "title": "Trials Run",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "agent_config_name",
+          "trials_run",
+          "success_rate",
+          "mean_score",
+          "false_positive_rate",
+          "mean_forward_passes",
+          "mean_tokens_consumed",
+          "results"
+        ],
+        "title": "AgentLeaderboardEntry",
+        "type": "object"
+      },
       "AgentPlannedToolCall": {
         "additionalProperties": false,
         "properties": {
@@ -6444,6 +6725,62 @@
         "title": "PatchStack",
         "type": "object"
       },
+      "PlantedTaskSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "ground_truth_coordinate": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ground Truth Coordinate",
+            "type": "array"
+          },
+          "ground_truth_delta": {
+            "title": "Ground Truth Delta",
+            "type": "number"
+          },
+          "ground_truth_hook": {
+            "title": "Ground Truth Hook",
+            "type": "string"
+          },
+          "ground_truth_layer": {
+            "title": "Ground Truth Layer",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "task_type": {
+            "enum": [
+              "locate_planted_circuit",
+              "characterize_secret_edit"
+            ],
+            "title": "Task Type",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "task_type",
+          "title",
+          "description",
+          "ground_truth_hook",
+          "ground_truth_layer",
+          "ground_truth_coordinate",
+          "ground_truth_delta"
+        ],
+        "title": "PlantedTaskSpec",
+        "type": "object"
+      },
       "PreservationSuite": {
         "additionalProperties": false,
         "properties": {
@@ -9420,6 +9757,380 @@
         ]
       }
     },
+    "/api/v1/agent/harness/leaderboard": {
+      "get": {
+        "operationId": "get_agent_harness_leaderboard_api_v1_agent_harness_leaderboard_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "agent_config_name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent Config Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AgentLeaderboardEntry"
+                  },
+                  "title": "Response Get Agent Harness Leaderboard Api V1 Agent Harness Leaderboard Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Agent Harness Leaderboard",
+        "tags": [
+          "Agent Orchestrator & Lineage"
+        ]
+      }
+    },
+    "/api/v1/agent/harness/run": {
+      "post": {
+        "operationId": "run_agent_harness_trial_api_v1_agent_harness_run_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentHarnessTrialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentHarnessTrialResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Run Agent Harness Trial",
+        "tags": [
+          "Agent Orchestrator & Lineage"
+        ]
+      }
+    },
+    "/api/v1/agent/harness/tasks": {
+      "get": {
+        "operationId": "list_agent_harness_tasks_api_v1_agent_harness_tasks_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlantedTaskSpec"
+                  },
+                  "title": "Response List Agent Harness Tasks Api V1 Agent Harness Tasks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Agent Harness Tasks",
+        "tags": [
+          "Agent Orchestrator & Lineage"
+        ]
+      }
+    },
     "/api/v1/agent/recipes": {
       "get": {
         "operationId": "get_agent_recipe_templates_api_v1_agent_recipes_get",
@@ -10318,6 +11029,146 @@
           }
         ],
         "summary": "Update Agent Session Status",
+        "tags": [
+          "Agent Orchestrator & Lineage"
+        ]
+      }
+    },
+    "/api/v1/agent/sessions/{session_id}/stream": {
+      "get": {
+        "operationId": "stream_agent_session_events_api_v1_agent_sessions__session_id__stream_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since_id",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Since Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Server-Sent Events (SSE) stream of agent thoughts, tool calls, results, and approvals"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stream Agent Session Events",
         "tags": [
           "Agent Orchestrator & Lineage"
         ]

@@ -62,6 +62,10 @@ export type RecipeTemplate = Schemas["RecipeTemplate"];
 export type AgentRunRequest = Schemas["AgentRunRequest"];
 export type AgentRunReport = Schemas["AgentRunReport"];
 export type TranscriptEntry = Schemas["TranscriptEntry"];
+export type PlantedTaskSpec = Schemas["PlantedTaskSpec"];
+export type AgentHarnessTrialRequest = Schemas["AgentHarnessTrialRequest"];
+export type AgentHarnessTrialResult = Schemas["AgentHarnessTrialResult"];
+export type AgentLeaderboardEntry = Schemas["AgentLeaderboardEntry"];
 export type LineageStepNode = Schemas["LineageStepNode"];
 export type ExperimentLineageResponse = Schemas["ExperimentLineageResponse"];
 export type CatalogEntryItem = Schemas["CatalogEntryItem"];
@@ -241,6 +245,17 @@ export const apiClient = {
 
   getAgentTranscript: (sessionId: string) =>
     unwrap(http.GET("/api/v1/agent/sessions/{session_id}/transcript", { params: { path: { session_id: sessionId } } })),
+
+  listAgentHarnessTasks: () => unwrap(http.GET("/api/v1/agent/harness/tasks")),
+
+  runAgentHarnessTrial: (body: AgentHarnessTrialRequest) => unwrap(http.POST("/api/v1/agent/harness/run", { body })),
+
+  getAgentHarnessLeaderboard: (agentConfigName?: string) =>
+    unwrap(
+      http.GET("/api/v1/agent/harness/leaderboard", {
+        params: { query: agentConfigName ? { agent_config_name: agentConfigName } : {} },
+      }),
+    ),
 
   getSessionLineage: (sessionId: string) =>
     unwrap(http.GET("/api/v1/experiments/{session_id}/lineage", { params: { path: { session_id: sessionId } } })),

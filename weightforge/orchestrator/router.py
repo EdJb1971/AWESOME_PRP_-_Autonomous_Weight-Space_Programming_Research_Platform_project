@@ -19,6 +19,13 @@ from weightforge.orchestrator.agent_protocol import (
     get_agent_protocol,
 )
 from weightforge.orchestrator.budget_manager import get_budget_manager
+from weightforge.orchestrator.eval_harness import (
+    AgentHarnessTrialRequest,
+    AgentHarnessTrialResult,
+    AgentLeaderboardEntry,
+    PlantedTaskSpec,
+    get_agent_eval_harness,
+)
 from weightforge.orchestrator.lineage_tracker import ExperimentLineageResponse, get_lineage_tracker
 from weightforge.orchestrator.mcp_server import MCPJsonRpcRequest, get_mcp_server
 from weightforge.orchestrator.research_agent import (
@@ -54,6 +61,21 @@ async def get_agent_recipe_templates():
     return list_recipe_templates()
 
 
+@router.get("/agent/harness/tasks", response_model=list[PlantedTaskSpec])
+async def list_agent_harness_tasks():
+    return get_agent_eval_harness().list_tasks()
+
+
+@router.post("/agent/harness/run", response_model=AgentHarnessTrialResult)
+async def run_agent_harness_trial(req: AgentHarnessTrialRequest):
+    return await get_agent_eval_harness().run_trial(req)
+
+
+@router.get("/agent/harness/leaderboard", response_model=list[AgentLeaderboardEntry])
+async def get_agent_harness_leaderboard(agent_config_name: str | None = None):
+    return get_agent_eval_harness().get_leaderboard(agent_config_name=agent_config_name)
+
+
 @router.post("/agent/run", response_model=AgentRunReport)
 async def run_research_agent(req: AgentRunRequest):
     return await get_research_agent_runner().run(req)
@@ -62,6 +84,26 @@ async def run_research_agent(req: AgentRunRequest):
 @router.get("/agent/sessions/{session_id}/transcript", response_model=list[TranscriptEntry])
 async def get_agent_session_transcript(session_id: str):
     return await get_research_agent_runner().get_transcript(session_id)
+
+
+@router.get(
+    "/agent/sessions/{session_id}/stream",
+    openapi_extra={
+        "responses": {
+            "200": {
+                "description": "Server-Sent Events (SSE) stream of agent thoughts, tool calls, results, and approvals",
+                "content": {"text/event-stream": {"schema": {"type": "string"}}},
+            }
+        }
+    },
+)
+async def stream_agent_session_events(session_id: str, since_id: int = 0):
+    payload = await get_research_agent_runner().get_sse_payload(session_id, since_id=since_id)
+    return Response(
+        content=payload,
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.post("/mcp", response_model=dict[str, Any])

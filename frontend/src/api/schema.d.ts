@@ -38,6 +38,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agent/harness/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Agent Harness Leaderboard */
+        get: operations["get_agent_harness_leaderboard_api_v1_agent_harness_leaderboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/harness/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Agent Harness Trial */
+        post: operations["run_agent_harness_trial_api_v1_agent_harness_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/harness/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Agent Harness Tasks */
+        get: operations["list_agent_harness_tasks_api_v1_agent_harness_tasks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agent/recipes": {
         parameters: {
             query?: never;
@@ -151,6 +202,23 @@ export interface paths {
         put?: never;
         /** Update Agent Session Status */
         post: operations["update_agent_session_status_api_v1_agent_sessions__session_id__status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/sessions/{session_id}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stream Agent Session Events */
+        get: operations["stream_agent_session_events_api_v1_agent_sessions__session_id__stream_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1230,6 +1298,95 @@ export interface components {
             selected_state_id?: string | null;
             /** Summary */
             summary: string;
+        };
+        /** AgentHarnessTrialRequest */
+        AgentHarnessTrialRequest: {
+            /**
+             * Agent Config Name
+             * @default default-agent
+             */
+            agent_config_name: string;
+            /** Claimed Coordinate */
+            claimed_coordinate?: number[] | null;
+            /** Claimed Hook Point */
+            claimed_hook_point?: string | null;
+            /** Claimed Layer */
+            claimed_layer?: string | null;
+            /**
+             * Provider
+             * @default scripted_mock
+             * @enum {string}
+             */
+            provider: "gemini" | "local" | "scripted_mock";
+            /** Scripted Turns */
+            scripted_turns?: components["schemas"]["AgentProviderTurn"][] | null;
+            /** Task Id */
+            task_id: string;
+        };
+        /** AgentHarnessTrialResult */
+        AgentHarnessTrialResult: {
+            /** Agent Config Name */
+            agent_config_name: string;
+            /** Agent Outcome */
+            agent_outcome: string;
+            /** Claimed Coordinate */
+            claimed_coordinate?: number[] | null;
+            /** Claimed Hook Point */
+            claimed_hook_point?: string | null;
+            /** Claimed Layer */
+            claimed_layer?: string | null;
+            /** Exact Match */
+            exact_match: boolean;
+            /** False Positive Claim */
+            false_positive_claim: boolean;
+            /** Forward Passes Used */
+            forward_passes_used: number;
+            /** Ground Truth Coordinate */
+            ground_truth_coordinate: number[];
+            /** Ground Truth Hook */
+            ground_truth_hook: string;
+            /** Ground Truth Layer */
+            ground_truth_layer: string;
+            /** Model Id */
+            model_id: string;
+            /** Planted Patch Id */
+            planted_patch_id?: string | null;
+            /** Score */
+            score: number;
+            /** Session Id */
+            session_id: string;
+            /** Task Id */
+            task_id: string;
+            /**
+             * Task Type
+             * @enum {string}
+             */
+            task_type: "locate_planted_circuit" | "characterize_secret_edit";
+            /** Timestamp */
+            timestamp: string;
+            /** Tokens Consumed */
+            tokens_consumed: number;
+            /** Trial Id */
+            trial_id: string;
+        };
+        /** AgentLeaderboardEntry */
+        AgentLeaderboardEntry: {
+            /** Agent Config Name */
+            agent_config_name: string;
+            /** False Positive Rate */
+            false_positive_rate: number;
+            /** Mean Forward Passes */
+            mean_forward_passes: number;
+            /** Mean Score */
+            mean_score: number;
+            /** Mean Tokens Consumed */
+            mean_tokens_consumed: number;
+            /** Results */
+            results: components["schemas"]["AgentHarnessTrialResult"][];
+            /** Success Rate */
+            success_rate: number;
+            /** Trials Run */
+            trials_run: number;
         };
         /** AgentPlannedToolCall */
         AgentPlannedToolCall: {
@@ -3752,6 +3909,28 @@ export interface components {
             /** State Id */
             state_id: string | null;
         };
+        /** PlantedTaskSpec */
+        PlantedTaskSpec: {
+            /** Description */
+            description: string;
+            /** Ground Truth Coordinate */
+            ground_truth_coordinate: number[];
+            /** Ground Truth Delta */
+            ground_truth_delta: number;
+            /** Ground Truth Hook */
+            ground_truth_hook: string;
+            /** Ground Truth Layer */
+            ground_truth_layer: string;
+            /** Task Id */
+            task_id: string;
+            /**
+             * Task Type
+             * @enum {string}
+             */
+            task_type: "locate_planted_circuit" | "characterize_secret_edit";
+            /** Title */
+            title: string;
+        };
         /** PreservationSuite */
         PreservationSuite: {
             /** Checks */
@@ -4991,6 +5170,306 @@ export interface operations {
             };
         };
     };
+    get_agent_harness_leaderboard_api_v1_agent_harness_leaderboard_get: {
+        parameters: {
+            query?: {
+                agent_config_name?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentLeaderboardEntry"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    run_agent_harness_trial_api_v1_agent_harness_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentHarnessTrialRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentHarnessTrialResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_agent_harness_tasks_api_v1_agent_harness_tasks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlantedTaskSpec"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_agent_recipe_templates_api_v1_agent_recipes_get: {
         parameters: {
             query?: never;
@@ -5629,6 +6108,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionStatusResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    stream_agent_session_events_api_v1_agent_sessions__session_id__stream_get: {
+        parameters: {
+            query?: {
+                since_id?: number;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-Sent Events (SSE) stream of agent thoughts, tool calls, results, and approvals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/event-stream": string;
                 };
             };
             /** @description Bad Request */
