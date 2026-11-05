@@ -21,6 +21,14 @@ from weightforge.orchestrator.agent_protocol import (
 from weightforge.orchestrator.budget_manager import get_budget_manager
 from weightforge.orchestrator.lineage_tracker import ExperimentLineageResponse, get_lineage_tracker
 from weightforge.orchestrator.mcp_server import MCPJsonRpcRequest, get_mcp_server
+from weightforge.orchestrator.research_agent import (
+    AgentRunReport,
+    AgentRunRequest,
+    RecipeTemplate,
+    TranscriptEntry,
+    get_research_agent_runner,
+    list_recipe_templates,
+)
 from weightforge.orchestrator.tool_schemas import ToolDefinitionDescriptor, list_tool_definitions
 from weightforge.services.experiment_spec import (
     ExperimentSpec,
@@ -39,6 +47,21 @@ router = APIRouter(
 @router.get("/agent/tools", response_model=list[ToolDefinitionDescriptor])
 async def get_agent_tool_schemas():
     return list_tool_definitions()
+
+
+@router.get("/agent/recipes", response_model=list[RecipeTemplate])
+async def get_agent_recipe_templates():
+    return list_recipe_templates()
+
+
+@router.post("/agent/run", response_model=AgentRunReport)
+async def run_research_agent(req: AgentRunRequest):
+    return await get_research_agent_runner().run(req)
+
+
+@router.get("/agent/sessions/{session_id}/transcript", response_model=list[TranscriptEntry])
+async def get_agent_session_transcript(session_id: str):
+    return await get_research_agent_runner().get_transcript(session_id)
 
 
 @router.post("/mcp", response_model=dict[str, Any])

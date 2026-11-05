@@ -88,6 +88,18 @@ class Settings(BaseSettings):
     max_wfpatch_compression_ratio: float = Field(
         50.0, ge=1.0, le=1000.0, description="Maximum zip compression ratio (zip-bomb guard)"
     )
+    gemini_api_key: str | None = Field(
+        None, description="Optional Gemini API key for the built-in research agent (WEIGHTFORGE_GEMINI_API_KEY)"
+    )
+    gemini_model: str = Field(
+        "gemini-2.5-pro", min_length=1, max_length=128, description="Default Gemini model for the research agent"
+    )
+    local_llm_url: str | None = Field(
+        None, description="Optional localhost OpenAI/Ollama-compatible endpoint for local-model agent execution"
+    )
+    local_llm_model: str = Field(
+        "local-model", min_length=1, max_length=128, description="Model name when using local_llm_url"
+    )
 
     @field_validator("auth_token")
     @classmethod

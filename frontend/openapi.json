@@ -64,6 +64,472 @@
         "title": "ActivationPositions",
         "type": "object"
       },
+      "AgentConclusion": {
+        "additionalProperties": false,
+        "properties": {
+          "limitations": {
+            "default": "Observed behavioural measurements on finite prompts do not establish complete off-target preservation.",
+            "maxLength": 1024,
+            "title": "Limitations",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "supported",
+              "negative",
+              "inconclusive",
+              "paused_for_approval",
+              "budget_exhausted"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "selected_content_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Content Digest"
+          },
+          "selected_patch_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Patch Id"
+          },
+          "selected_state_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected State Id"
+          },
+          "summary": {
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "summary"
+        ],
+        "title": "AgentConclusion",
+        "type": "object"
+      },
+      "AgentPlannedToolCall": {
+        "additionalProperties": false,
+        "properties": {
+          "approval_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Id"
+          },
+          "rationale": {
+            "default": "",
+            "maxLength": 512,
+            "title": "Rationale",
+            "type": "string"
+          },
+          "tool_arguments": {
+            "additionalProperties": true,
+            "title": "Tool Arguments",
+            "type": "object"
+          },
+          "tool_name": {
+            "enum": [
+              "load_model",
+              "list_models",
+              "get_model_info",
+              "unload_model",
+              "get_model_structure",
+              "inspect_model",
+              "inspect_tensor",
+              "trace_module",
+              "trace_tokens",
+              "get_trace",
+              "intervene",
+              "sweep_interventions",
+              "create_vector",
+              "get_vector",
+              "evaluate",
+              "get_evaluation",
+              "trace_activations",
+              "causal_intervene",
+              "apply_patch",
+              "revert_patch",
+              "rollback_patch",
+              "final_evaluation",
+              "register_catalog",
+              "run_benchmark"
+            ],
+            "title": "Tool Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool_name"
+        ],
+        "title": "AgentPlannedToolCall",
+        "type": "object"
+      },
+      "AgentProviderTurn": {
+        "additionalProperties": false,
+        "description": "Structured output returned by an LLM provider for one turn of the research loop.",
+        "properties": {
+          "conclusion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentConclusion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hypothesis": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hypothesis"
+          },
+          "interim_notes": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interim Notes"
+          },
+          "plan": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 16,
+            "title": "Plan",
+            "type": "array"
+          },
+          "tool_calls": {
+            "items": {
+              "$ref": "#/components/schemas/AgentPlannedToolCall"
+            },
+            "maxItems": 8,
+            "title": "Tool Calls",
+            "type": "array"
+          }
+        },
+        "title": "AgentProviderTurn",
+        "type": "object"
+      },
+      "AgentRunReport": {
+        "properties": {
+          "attempted_patch_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Attempted Patch Ids",
+            "type": "array"
+          },
+          "budget_spent": {
+            "$ref": "#/components/schemas/BudgetSpentInfo"
+          },
+          "conclusion": {
+            "$ref": "#/components/schemas/AgentConclusion"
+          },
+          "goal": {
+            "title": "Goal",
+            "type": "string"
+          },
+          "hypothesis": {
+            "title": "Hypothesis",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "pending_approval_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Approval Id"
+          },
+          "provider": {
+            "enum": [
+              "gemini",
+              "local",
+              "scripted_mock"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "provider_model": {
+            "title": "Provider Model",
+            "type": "string"
+          },
+          "recipe": {
+            "enum": [
+              "locate_fact",
+              "find_steering_direction",
+              "design_edit",
+              "validate_edit",
+              "custom"
+            ],
+            "title": "Recipe",
+            "type": "string"
+          },
+          "selection_rule": {
+            "title": "Selection Rule",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "paused_for_approval",
+              "budget_exhausted",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "stopping_rule": {
+            "title": "Stopping Rule",
+            "type": "string"
+          },
+          "transcript": {
+            "items": {
+              "$ref": "#/components/schemas/TranscriptEntry"
+            },
+            "title": "Transcript",
+            "type": "array"
+          },
+          "turns_executed": {
+            "title": "Turns Executed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id",
+          "model_id",
+          "recipe",
+          "provider",
+          "provider_model",
+          "status",
+          "hypothesis",
+          "goal",
+          "selection_rule",
+          "stopping_rule",
+          "turns_executed",
+          "conclusion",
+          "transcript",
+          "budget_spent"
+        ],
+        "title": "AgentRunReport",
+        "type": "object"
+      },
+      "AgentRunRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_policy": {
+            "default": "output_access",
+            "enum": [
+              "weights_only",
+              "attention_only",
+              "activation_access",
+              "output_access"
+            ],
+            "title": "Evidence Policy",
+            "type": "string"
+          },
+          "goal": {
+            "default": "Test hypothesis with bounded tools and record evidence",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Goal",
+            "type": "string"
+          },
+          "hypothesis": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Hypothesis",
+            "type": "string"
+          },
+          "max_forward_passes": {
+            "default": 512,
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Max Forward Passes",
+            "type": "integer"
+          },
+          "max_token_budget": {
+            "default": 16000,
+            "maximum": 128000.0,
+            "minimum": 500.0,
+            "title": "Max Token Budget",
+            "type": "integer"
+          },
+          "max_tool_calls": {
+            "default": 20,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Max Tool Calls",
+            "type": "integer"
+          },
+          "max_turns": {
+            "default": 5,
+            "maximum": 16.0,
+            "minimum": 1.0,
+            "title": "Max Turns",
+            "type": "integer"
+          },
+          "model_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Model Id",
+            "type": "string"
+          },
+          "provider": {
+            "default": "gemini",
+            "enum": [
+              "gemini",
+              "local",
+              "scripted_mock"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "provider_model": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Model"
+          },
+          "recipe": {
+            "default": "locate_fact",
+            "enum": [
+              "locate_fact",
+              "find_steering_direction",
+              "design_edit",
+              "validate_edit",
+              "custom"
+            ],
+            "title": "Recipe",
+            "type": "string"
+          },
+          "require_approval_for": {
+            "items": {
+              "enum": [
+                "apply_patch",
+                "final_evaluation",
+                "register_catalog"
+              ],
+              "type": "string"
+            },
+            "title": "Require Approval For",
+            "type": "array"
+          },
+          "scripted_turns": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/AgentProviderTurn"
+                },
+                "maxItems": 16,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Deterministic scripted provider turns (required when provider='scripted_mock')",
+            "title": "Scripted Turns"
+          },
+          "search_mode": {
+            "default": "iterative_search",
+            "enum": [
+              "one_shot",
+              "iterative_search"
+            ],
+            "title": "Search Mode",
+            "type": "string"
+          },
+          "selection_rule": {
+            "default": "Select candidate only if target metric improves without budget or off-target violation; otherwise retain baseline.",
+            "maxLength": 512,
+            "title": "Selection Rule",
+            "type": "string"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "stopping_rule": {
+            "default": "Stop when conclusion is reached, human approval is required, or session budget is exhausted.",
+            "maxLength": 512,
+            "title": "Stopping Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_id",
+          "hypothesis"
+        ],
+        "title": "AgentRunRequest",
+        "type": "object"
+      },
       "ApprovalDecisionRequest": {
         "properties": {
           "decision": {
@@ -6209,6 +6675,54 @@
         "title": "RealTraceResult",
         "type": "object"
       },
+      "RecipeTemplate": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "enum": [
+              "locate_fact",
+              "find_steering_direction",
+              "design_edit",
+              "validate_edit",
+              "custom"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "stopping_rule": {
+            "title": "Stopping Rule",
+            "type": "string"
+          },
+          "suggested_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggested Tools",
+            "type": "array"
+          },
+          "system_prompt": {
+            "title": "System Prompt",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "description",
+          "system_prompt",
+          "suggested_tools",
+          "stopping_rule"
+        ],
+        "title": "RecipeTemplate",
+        "type": "object"
+      },
       "RegressionCell": {
         "additionalProperties": false,
         "properties": {
@@ -8190,6 +8704,55 @@
         "title": "TraceResult",
         "type": "object"
       },
+      "TranscriptEntry": {
+        "properties": {
+          "content": {
+            "additionalProperties": true,
+            "title": "Content",
+            "type": "object"
+          },
+          "role": {
+            "enum": [
+              "system",
+              "agent_plan",
+              "tool_call",
+              "tool_result",
+              "interim_note",
+              "approval_pause",
+              "conclusion"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "step_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Id"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "turn_index": {
+            "title": "Turn Index",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "turn_index",
+          "role",
+          "content",
+          "timestamp"
+        ],
+        "title": "TranscriptEntry",
+        "type": "object"
+      },
       "TransformOperation": {
         "enum": [
           "sparse_edit",
@@ -8857,6 +9420,242 @@
         ]
       }
     },
+    "/api/v1/agent/recipes": {
+      "get": {
+        "operationId": "get_agent_recipe_templates_api_v1_agent_recipes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecipeTemplate"
+                  },
+                  "title": "Response Get Agent Recipe Templates Api V1 Agent Recipes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Agent Recipe Templates",
+        "tags": [
+          "Agent Orchestrator & Lineage"
+        ]
+      }
+    },
+    "/api/v1/agent/run": {
+      "post": {
+        "operationId": "run_research_agent_api_v1_agent_run_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRunReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Run Research Agent",
+        "tags": [
+          "Agent Orchestrator & Lineage"
+        ]
+      }
+    },
     "/api/v1/agent/session": {
       "post": {
         "operationId": "create_agent_session_api_v1_agent_session_post",
@@ -9519,6 +10318,137 @@
           }
         ],
         "summary": "Update Agent Session Status",
+        "tags": [
+          "Agent Orchestrator & Lineage"
+        ]
+      }
+    },
+    "/api/v1/agent/sessions/{session_id}/transcript": {
+      "get": {
+        "operationId": "get_agent_session_transcript_api_v1_agent_sessions__session_id__transcript_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TranscriptEntry"
+                  },
+                  "title": "Response Get Agent Session Transcript Api V1 Agent Sessions  Session Id  Transcript Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Agent Session Transcript",
         "tags": [
           "Agent Orchestrator & Lineage"
         ]

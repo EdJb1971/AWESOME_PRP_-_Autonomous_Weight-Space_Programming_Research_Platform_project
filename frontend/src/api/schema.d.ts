@@ -38,6 +38,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agent/recipes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Agent Recipe Templates */
+        get: operations["get_agent_recipe_templates_api_v1_agent_recipes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Research Agent */
+        post: operations["run_research_agent_api_v1_agent_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agent/session": {
         parameters: {
             query?: never;
@@ -117,6 +151,23 @@ export interface paths {
         put?: never;
         /** Update Agent Session Status */
         post: operations["update_agent_session_status_api_v1_agent_sessions__session_id__status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/sessions/{session_id}/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Agent Session Transcript */
+        get: operations["get_agent_session_transcript_api_v1_agent_sessions__session_id__transcript_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1158,6 +1209,180 @@ export interface components {
              * @description Population standard deviation over unpadded activations
              */
             std: number;
+        };
+        /** AgentConclusion */
+        AgentConclusion: {
+            /**
+             * Limitations
+             * @default Observed behavioural measurements on finite prompts do not establish complete off-target preservation.
+             */
+            limitations: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "supported" | "negative" | "inconclusive" | "paused_for_approval" | "budget_exhausted";
+            /** Selected Content Digest */
+            selected_content_digest?: string | null;
+            /** Selected Patch Id */
+            selected_patch_id?: string | null;
+            /** Selected State Id */
+            selected_state_id?: string | null;
+            /** Summary */
+            summary: string;
+        };
+        /** AgentPlannedToolCall */
+        AgentPlannedToolCall: {
+            /** Approval Id */
+            approval_id?: string | null;
+            /**
+             * Rationale
+             * @default
+             */
+            rationale: string;
+            /** Tool Arguments */
+            tool_arguments?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Tool Name
+             * @enum {string}
+             */
+            tool_name: "load_model" | "list_models" | "get_model_info" | "unload_model" | "get_model_structure" | "inspect_model" | "inspect_tensor" | "trace_module" | "trace_tokens" | "get_trace" | "intervene" | "sweep_interventions" | "create_vector" | "get_vector" | "evaluate" | "get_evaluation" | "trace_activations" | "causal_intervene" | "apply_patch" | "revert_patch" | "rollback_patch" | "final_evaluation" | "register_catalog" | "run_benchmark";
+        };
+        /**
+         * AgentProviderTurn
+         * @description Structured output returned by an LLM provider for one turn of the research loop.
+         */
+        AgentProviderTurn: {
+            conclusion?: components["schemas"]["AgentConclusion"] | null;
+            /** Hypothesis */
+            hypothesis?: string | null;
+            /** Interim Notes */
+            interim_notes?: string | null;
+            /** Plan */
+            plan?: string[];
+            /** Tool Calls */
+            tool_calls?: components["schemas"]["AgentPlannedToolCall"][];
+        };
+        /** AgentRunReport */
+        AgentRunReport: {
+            /** Attempted Patch Ids */
+            attempted_patch_ids?: string[];
+            budget_spent: components["schemas"]["BudgetSpentInfo"];
+            conclusion: components["schemas"]["AgentConclusion"];
+            /** Goal */
+            goal: string;
+            /** Hypothesis */
+            hypothesis: string;
+            /** Model Id */
+            model_id: string;
+            /** Pending Approval Id */
+            pending_approval_id?: string | null;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "gemini" | "local" | "scripted_mock";
+            /** Provider Model */
+            provider_model: string;
+            /**
+             * Recipe
+             * @enum {string}
+             */
+            recipe: "locate_fact" | "find_steering_direction" | "design_edit" | "validate_edit" | "custom";
+            /** Selection Rule */
+            selection_rule: string;
+            /** Session Id */
+            session_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "completed" | "paused_for_approval" | "budget_exhausted" | "failed";
+            /** Stopping Rule */
+            stopping_rule: string;
+            /** Transcript */
+            transcript: components["schemas"]["TranscriptEntry"][];
+            /** Turns Executed */
+            turns_executed: number;
+        };
+        /** AgentRunRequest */
+        AgentRunRequest: {
+            /**
+             * Evidence Policy
+             * @default output_access
+             * @enum {string}
+             */
+            evidence_policy: "weights_only" | "attention_only" | "activation_access" | "output_access";
+            /**
+             * Goal
+             * @default Test hypothesis with bounded tools and record evidence
+             */
+            goal: string;
+            /** Hypothesis */
+            hypothesis: string;
+            /**
+             * Max Forward Passes
+             * @default 512
+             */
+            max_forward_passes: number;
+            /**
+             * Max Token Budget
+             * @default 16000
+             */
+            max_token_budget: number;
+            /**
+             * Max Tool Calls
+             * @default 20
+             */
+            max_tool_calls: number;
+            /**
+             * Max Turns
+             * @default 5
+             */
+            max_turns: number;
+            /** Model Id */
+            model_id: string;
+            /**
+             * Provider
+             * @default gemini
+             * @enum {string}
+             */
+            provider: "gemini" | "local" | "scripted_mock";
+            /** Provider Model */
+            provider_model?: string | null;
+            /**
+             * Recipe
+             * @default locate_fact
+             * @enum {string}
+             */
+            recipe: "locate_fact" | "find_steering_direction" | "design_edit" | "validate_edit" | "custom";
+            /** Require Approval For */
+            require_approval_for?: ("apply_patch" | "final_evaluation" | "register_catalog")[];
+            /**
+             * Scripted Turns
+             * @description Deterministic scripted provider turns (required when provider='scripted_mock')
+             */
+            scripted_turns?: components["schemas"]["AgentProviderTurn"][] | null;
+            /**
+             * Search Mode
+             * @default iterative_search
+             * @enum {string}
+             */
+            search_mode: "one_shot" | "iterative_search";
+            /**
+             * Selection Rule
+             * @default Select candidate only if target metric improves without budget or off-target violation; otherwise retain baseline.
+             */
+            selection_rule: string;
+            /** Session Id */
+            session_id?: string | null;
+            /**
+             * Stopping Rule
+             * @default Stop when conclusion is reached, human approval is required, or session budget is exhausted.
+             */
+            stopping_rule: string;
         };
         /** ApprovalDecisionRequest */
         ApprovalDecisionRequest: {
@@ -3624,6 +3849,24 @@ export interface components {
             /** Trace Id */
             trace_id: string;
         };
+        /** RecipeTemplate */
+        RecipeTemplate: {
+            /** Description */
+            description: string;
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "locate_fact" | "find_steering_direction" | "design_edit" | "validate_edit" | "custom";
+            /** Stopping Rule */
+            stopping_rule: string;
+            /** Suggested Tools */
+            suggested_tools: string[];
+            /** System Prompt */
+            system_prompt: string;
+            /** Title */
+            title: string;
+        };
         /** RegressionCell */
         RegressionCell: {
             /** Adjusted Loss Ci */
@@ -4363,6 +4606,24 @@ export interface components {
              */
             trace_id: string;
         };
+        /** TranscriptEntry */
+        TranscriptEntry: {
+            /** Content */
+            content: {
+                [key: string]: unknown;
+            };
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "system" | "agent_plan" | "tool_call" | "tool_result" | "interim_note" | "approval_pause" | "conclusion";
+            /** Step Id */
+            step_id?: string | null;
+            /** Timestamp */
+            timestamp: string;
+            /** Turn Index */
+            turn_index: number;
+        };
         /**
          * TransformOperation
          * @enum {string}
@@ -4645,6 +4906,203 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TraceResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_agent_recipe_templates_api_v1_agent_recipes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeTemplate"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    run_research_agent_api_v1_agent_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentRunReport"];
                 };
             };
             /** @description Bad Request */
@@ -5171,6 +5629,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionStatusResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_agent_session_transcript_api_v1_agent_sessions__session_id__transcript_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptEntry"][];
                 };
             };
             /** @description Bad Request */

@@ -58,6 +58,10 @@ export type ToolCallRequest = Schemas["ToolCallRequest"];
 export type ToolName = ToolCallRequest["tool_name"];
 export type ToolCallResponse = Schemas["ToolCallResponse"];
 export type ToolDefinitionDescriptor = Schemas["ToolDefinitionDescriptor"];
+export type RecipeTemplate = Schemas["RecipeTemplate"];
+export type AgentRunRequest = Schemas["AgentRunRequest"];
+export type AgentRunReport = Schemas["AgentRunReport"];
+export type TranscriptEntry = Schemas["TranscriptEntry"];
 export type LineageStepNode = Schemas["LineageStepNode"];
 export type ExperimentLineageResponse = Schemas["ExperimentLineageResponse"];
 export type CatalogEntryItem = Schemas["CatalogEntryItem"];
@@ -230,6 +234,13 @@ export const apiClient = {
   executeAgentTool: (body: ToolCallRequest) => unwrap(http.POST("/api/v1/agent/tool_call", { body })),
 
   listAgentTools: () => unwrap(http.GET("/api/v1/agent/tools")),
+
+  listAgentRecipes: () => unwrap(http.GET("/api/v1/agent/recipes")),
+
+  runResearchAgent: (body: AgentRunRequest) => unwrap(http.POST("/api/v1/agent/run", { body })),
+
+  getAgentTranscript: (sessionId: string) =>
+    unwrap(http.GET("/api/v1/agent/sessions/{session_id}/transcript", { params: { path: { session_id: sessionId } } })),
 
   getSessionLineage: (sessionId: string) =>
     unwrap(http.GET("/api/v1/experiments/{session_id}/lineage", { params: { path: { session_id: sessionId } } })),
