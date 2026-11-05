@@ -27,7 +27,7 @@ npm install --prefix frontend
 .venv\Scripts\python -m pytest -m empirical   # T2 demonstrations -> reports/empirical/*.json
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
-npm --prefix frontend run test:e2e       # 17 real-API browser tests; install Chromium once with Playwright
+npm --prefix frontend run test:e2e       # 18 real-API browser tests; install Chromium once with Playwright
 npm --prefix frontend run test:tooling   # generator dependency compatibility and stale-type rejection
 .venv\Scripts\python -m ruff check weightforge tests scripts
 .venv\Scripts\python -m ruff format --check weightforge tests scripts

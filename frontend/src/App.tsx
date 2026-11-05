@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Navigate, NavLink, Route, Routes } from "react-router";
+import { Navigate, NavLink, Route, Routes, useNavigate } from "react-router";
 import { apiClient, AUTH_REQUIRED_EVENT, getAuthToken, setAuthToken } from "./api/client";
 import { TokenPrompt } from "./components/TokenPrompt";
 import { ParameterTable } from "./components/ModelExplorer/ParameterTable";
@@ -13,7 +13,24 @@ import { AgentLiveStream } from "./components/AgentOrchestrator/AgentLiveStream"
 import { LineageGraph } from "./components/AgentOrchestrator/LineageGraph";
 import { DatasetRegistry } from "./components/Benchmarks/DatasetRegistry";
 import { CatalogBrowser } from "./components/Catalog/CatalogBrowser";
-import { Layers, Activity, Sliders, Terminal, ShieldCheck, Database, Cpu, HardDrive, AlertTriangle, Zap } from "lucide-react";
+import { CommandPalette, type PaletteAction } from "./components/Shell/CommandPalette";
+import { ToastProvider, useToasts } from "./components/Shell/ToastProvider";
+import {
+  Layers,
+  Activity,
+  Sliders,
+  Terminal,
+  ShieldCheck,
+  Database,
+  Cpu,
+  HardDrive,
+  AlertTriangle,
+  Zap,
+  Sun,
+  Moon,
+  Command as CommandIcon,
+  Columns3,
+} from "lucide-react";
 
 const TABS = [
   { path: "/explorer", label: "Model Explorer", icon: Layers },
@@ -23,6 +40,9 @@ const TABS = [
   { path: "/benchmarks", label: "Datasets & Evaluation", icon: ShieldCheck },
   { path: "/catalog", label: "Catalog", icon: Database },
 ] as const;
+
+const THEME_KEY = "weightforge.theme";
+const LAYOUT_KEY = "weightforge.explorerPaneSplit";
 
 export const App: React.FC = () => {
   const queryClient = useQueryClient();
@@ -43,17 +63,83 @@ export const App: React.FC = () => {
     setConnected(false);
   }
 
-  return connected ? <Workbench onDisconnect={() => void disconnect()} /> :
-    <TokenPrompt onConnected={() => setConnected(true)} />;
+  return connected ? (
+    <WorkbenchShell onDisconnect={() => void disconnect()} />
+  ) : (
+    <TokenPrompt onConnected={() => setConnected(true)} />
+  );
+};
+
+const WorkbenchShell: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => {
+  const navigate = useNavigate();
+  return (
+    <ToastProvider onNavigate={(path) => void navigate(path)}>
+      <Workbench onDisconnect={onDisconnect} />
+    </ToastProvider>
+  );
 };
 
 const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const { pushToast } = useToasts();
   const [modelId, setModelId] = useState<string>("");
   const [totalParams, setTotalParams] = useState(0);
   const [selectedTensor, setSelectedTensor] = useState<string | null>(null);
   const [selectedModule, setSelectedModule] = useState<string | null>(null);
-  const structure = useQuery({ queryKey: ["structure", modelId], queryFn: () => apiClient.modelStructure(modelId), enabled: Boolean(modelId) });
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [theme, setTheme] = useState<"dark" | "light">(() => {
+    try {
+      return sessionStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+    } catch {
+      return "dark";
+    }
+  });
+  const [paneSplit, setPaneSplit] = useState<"balanced" | "wide-tree" | "wide-inspector">(() => {
+    try {
+      const saved = sessionStorage.getItem(LAYOUT_KEY);
+      if (saved === "wide-tree" || saved === "wide-inspector") return saved;
+    } catch {
+      // ignore
+    }
+    return "balanced";
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    try {
+      sessionStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(LAYOUT_KEY, paneSplit);
+    } catch {
+      // ignore
+    }
+  }, [paneSplit]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const loadedModels = useQuery({ queryKey: ["models"], queryFn: apiClient.listModels });
+  const activeModelId = modelId || loadedModels.data?.[0]?.model_id || "";
+  const structure = useQuery({
+    queryKey: ["structure", activeModelId],
+    queryFn: () => apiClient.modelStructure(activeModelId),
+    enabled: Boolean(activeModelId),
+  });
   const [, setActivePatchId] = useState<string | null>(null);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
 
@@ -63,9 +149,64 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
     refetchInterval: 5000,
   });
 
+  const paletteActions: PaletteAction[] = [
+    ...TABS.map((t, idx) => ({
+      id: `nav-${t.path}`,
+      label: `Go to ${t.label}`,
+      category: "Navigation",
+      shortcut: `Alt+${idx + 1}`,
+      onSelect: () => void navigate(t.path),
+    })),
+    {
+      id: "toggle-theme",
+      label: `Switch to ${theme === "dark" ? "light" : "dark"} theme`,
+      category: "Appearance",
+      onSelect: () => setTheme((prev) => (prev === "dark" ? "light" : "dark")),
+    },
+    {
+      id: "cycle-layout",
+      label: "Cycle Explorer pane layout",
+      category: "Layout",
+      onSelect: () =>
+        setPaneSplit((prev) =>
+          prev === "balanced" ? "wide-tree" : prev === "wide-tree" ? "wide-inspector" : "balanced",
+        ),
+    },
+    ...(loadedModels.data ?? []).map((m) => ({
+      id: `switch-model-${m.model_id}`,
+      label: `Switch active model to ${m.model_type} (${m.model_id.slice(0, 8)})`,
+      category: "Model Switcher",
+      onSelect: () => {
+        setModelId(m.model_id);
+        setTotalParams(m.num_parameters);
+        setSelectedTensor(null);
+        setSelectedModule(null);
+        pushToast({
+          title: `Switched to ${m.model_type}`,
+          detail: `${m.num_parameters.toLocaleString()} parameters on ${m.device}`,
+          stateId: m.state_id,
+          contentDigest: m.content_digest,
+          href: "/explorer",
+        });
+      },
+    })),
+  ];
+
+  const gridClass =
+    paneSplit === "wide-tree"
+      ? "grid-cols-1 lg:grid-cols-[1.5fr_1fr_1fr]"
+      : paneSplit === "wide-inspector"
+      ? "grid-cols-1 lg:grid-cols-[1fr_1fr_1.5fr]"
+      : "grid-cols-1 lg:grid-cols-3";
+
   return (
-    <div className="flex flex-col h-screen bg-slate-950 text-slate-100 font-sans selection:bg-indigo-500 selection:text-white">
-      <header className="h-14 border-b border-slate-800 bg-slate-900/90 backdrop-blur px-4 flex items-center justify-between shrink-0">
+    <div
+      data-theme={theme}
+      className={`flex flex-col h-screen font-sans selection:bg-indigo-500 selection:text-white ${
+        theme === "light" ? "bg-slate-100 text-slate-900" : "bg-slate-950 text-slate-100"
+      }`}
+    >
+      <header className="h-14 border-b border-slate-800 bg-slate-900/90 backdrop-blur px-4 flex items-center justify-between shrink-0 text-slate-100">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center shadow-lg shadow-indigo-900/40">
             <Zap className="w-4 h-4 text-white" />
@@ -97,7 +238,51 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
           ))}
         </nav>
 
-        <div className="flex items-center gap-3 text-xs font-mono">
+        <div className="flex items-center gap-2.5 text-xs font-mono">
+          {loadedModels.data && loadedModels.data.length > 0 && (
+            <select
+              aria-label="Active model switcher"
+              value={activeModelId}
+              onChange={(e) => {
+                const chosen = loadedModels.data?.find((m) => m.model_id === e.target.value);
+                if (chosen) {
+                  setModelId(chosen.model_id);
+                  setTotalParams(chosen.num_parameters);
+                  setSelectedTensor(null);
+                  setSelectedModule(null);
+                  pushToast({
+                    title: `Active model: ${chosen.model_type}`,
+                    stateId: chosen.state_id,
+                    contentDigest: chosen.content_digest,
+                    href: "/agent",
+                  });
+                }
+              }}
+              className="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-[11px] text-indigo-300"
+            >
+              {loadedModels.data.map((m) => (
+                <option key={m.model_id} value={m.model_id}>
+                  {m.model_type} · {m.model_id.slice(0, 8)}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            aria-label="Open command palette"
+            onClick={() => setPaletteOpen(true)}
+            className="flex items-center gap-1 px-2 py-1 rounded bg-slate-950 border border-slate-800 text-slate-300 hover:text-white text-[11px]"
+          >
+            <CommandIcon className="w-3 h-3 text-indigo-400" />
+            <span>Cmd+K</span>
+          </button>
+          <button
+            aria-label="Toggle theme"
+            onClick={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
+            className="p-1.5 rounded bg-slate-950 border border-slate-800 text-slate-300 hover:text-white"
+            title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+          >
+            {theme === "dark" ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+          </button>
           <button onClick={onDisconnect} className="text-slate-400 hover:text-white text-xs">Disconnect</button>
           {telemetry.data ? (
             <div className="flex items-center gap-3">
@@ -123,7 +308,25 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
         </div>
       </header>
 
-      <div role="status" className="bg-amber-950/40 border-b border-amber-900 px-4 py-2 text-xs text-amber-200">{modelId ? `Live model selected: ${modelId}. Inspection and edits use its actual parameters.` : "Research build: load a real model in Model Explorer to inspect or edit its parameters."}</div>
+      <div className="bg-amber-950/40 border-b border-amber-900 px-4 py-2 text-xs text-amber-200 flex items-center justify-between">
+        <span role="status">
+          {activeModelId
+            ? `Live model selected: ${activeModelId}. Inspection and edits use its actual parameters.`
+            : "Research build: load a real model in Model Explorer to inspect or edit its parameters."}
+        </span>
+        <button
+          aria-label="Cycle explorer pane layout"
+          onClick={() =>
+            setPaneSplit((prev) =>
+              prev === "balanced" ? "wide-tree" : prev === "wide-tree" ? "wide-inspector" : "balanced",
+            )
+          }
+          className="inline-flex items-center gap-1 text-[11px] font-mono text-indigo-300 hover:text-indigo-200"
+        >
+          <Columns3 className="w-3.5 h-3.5" />
+          <span>Layout: {paneSplit}</span>
+        </button>
+      </div>
       <main className="flex-1 p-4 overflow-hidden">
         <Routes>
           <Route path="/" element={<Navigate to="/explorer" replace />} />
@@ -131,18 +334,47 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
             path="/explorer"
             element={
               <div className="flex flex-col gap-4 h-full overflow-auto">
-                <ModelLoadPanel selectedId={modelId} onSelect={(model) => { setModelId(model.model_id); setTotalParams(model.num_parameters); setSelectedTensor(null); setSelectedModule(null); }} onUnload={(id) => { if (id === modelId) { setModelId(""); setTotalParams(0); setSelectedTensor(null); setSelectedModule(null); } }} />
-                {structure.error && <p role="alert" className="text-xs text-rose-300">{structure.error.message}</p>}
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 min-h-96 flex-1">
-                <ModuleTree key={modelId} modelId={modelId} structure={structure.data} selectedModule={selectedModule} onSelectModule={setSelectedModule} />
-                <ParameterTable
-                  layers={structure.data?.parameters ?? []}
-                  totalParameters={totalParams}
-                  modelId={modelId}
-                  selectedTensor={selectedTensor}
-                  onSelectTensor={setSelectedTensor}
+                <ModelLoadPanel
+                  selectedId={activeModelId}
+                  onSelect={(model) => {
+                    setModelId(model.model_id);
+                    setTotalParams(model.num_parameters);
+                    setSelectedTensor(null);
+                    setSelectedModule(null);
+                    pushToast({
+                      title: `Loaded ${model.model_type}`,
+                      detail: `${model.num_parameters.toLocaleString()} parameters verified`,
+                      stateId: model.state_id,
+                      contentDigest: model.content_digest,
+                      href: "/agent",
+                    });
+                  }}
+                  onUnload={(id) => {
+                    if (id === activeModelId) {
+                      setModelId("");
+                      setTotalParams(0);
+                      setSelectedTensor(null);
+                      setSelectedModule(null);
+                    }
+                  }}
                 />
-                <TensorInspector modelId={modelId} selectedTensor={selectedTensor} />
+                {structure.error && <p role="alert" className="text-xs text-rose-300">{structure.error.message}</p>}
+                <div className={`grid ${gridClass} gap-4 min-h-96 flex-1`}>
+                  <ModuleTree
+                    key={activeModelId}
+                    modelId={activeModelId}
+                    structure={structure.data}
+                    selectedModule={selectedModule}
+                    onSelectModule={setSelectedModule}
+                  />
+                  <ParameterTable
+                    layers={structure.data?.parameters ?? []}
+                    totalParameters={totalParams}
+                    modelId={activeModelId}
+                    selectedTensor={selectedTensor}
+                    onSelectTensor={setSelectedTensor}
+                  />
+                  <TensorInspector modelId={activeModelId} selectedTensor={selectedTensor} />
                 </div>
               </div>
             }
@@ -150,27 +382,52 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
           <Route path="/activations" element={<ActivationViewer />} />
           <Route
             path="/transforms"
-            element={<PatchComposer key={`${modelId}:${selectedTensor}`} modelId={modelId} selectedTensor={selectedTensor} onPatchApplied={setActivePatchId} />}
+            element={
+              <PatchComposer
+                key={`${activeModelId}:${selectedTensor}`}
+                modelId={activeModelId}
+                selectedTensor={selectedTensor}
+                onPatchApplied={(pid) => {
+                  setActivePatchId(pid);
+                  pushToast({
+                    title: "Weight patch applied",
+                    detail: `Patch ${pid.slice(0, 8)}… committed to live model`,
+                    href: "/agent",
+                  });
+                }}
+              />
+            }
           />
           <Route
             path="/agent"
             element={
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 h-full">
                 <AgentLiveStream
-                  modelId={modelId}
+                  modelId={activeModelId}
                   activeSessionId={activeSessionId}
                   onSessionCreated={setActiveSessionId}
                   onStepLogged={() => queryClient.invalidateQueries({ queryKey: ["lineage"] })}
                 />
-                <LineageGraph sessionId={activeSessionId || (modelId ? `scratch-${modelId}` : null)} />
+                <LineageGraph sessionId={activeSessionId || (activeModelId ? `scratch-${activeModelId}` : null)} />
               </div>
             }
           />
           <Route path="/benchmarks" element={<DatasetRegistry />} />
-          <Route path="/catalog" element={<div className="h-full flex flex-col gap-3"><p role="note" className="text-sm text-amber-200">Legacy catalog metadata is unverified and cannot be replayed. Register verified artifacts from passed off-target regression reports.</p><CatalogBrowser /></div>} />
+          <Route
+            path="/catalog"
+            element={
+              <div className="h-full flex flex-col gap-3">
+                <p role="note" className="text-sm text-amber-200">
+                  Legacy catalog metadata is unverified and cannot be replayed. Register verified artifacts from passed off-target regression reports.
+                </p>
+                <CatalogBrowser />
+              </div>
+            }
+          />
           <Route path="*" element={<Navigate to="/explorer" replace />} />
         </Routes>
       </main>
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} actions={paletteActions} />
     </div>
   );
 };

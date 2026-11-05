@@ -228,5 +228,40 @@ test("records direct UI actions in the model's auto-created scratch experiment l
   await page.getByRole("link", { name: "Manual Tools" }).click();
   await expect(page.getByText(`Scratch workbench experiment for ${model.model_id}`)).toBeVisible();
   await expect(page.getByText("apply_patch")).toBeVisible();
-  await expect(page.getByText(/State:/)).toBeVisible();
+  await expect(page.getByText(/State:/).first()).toBeVisible();
+});
+
+test("command palette, theme toggle, persistent pane layout and provenance toast work seamlessly", async ({ page, request }) => {
+  const token = "test-only-token-" + "0".repeat(32);
+  const auth = { Authorization: `Bearer ${token}` };
+  const models = await request.get("/api/v1/models", { headers: auth });
+  for (const model of await models.json()) await request.delete(`/api/v1/models/${model.model_id}`, { headers: auth });
+  await page.addInitScript(value => sessionStorage.setItem("weightforge.authToken", value), token);
+  await page.goto("/explorer");
+
+  // Toggle theme and verify data-theme updates
+  await page.getByRole("button", { name: "Toggle theme" }).click();
+  await expect(page.locator("[data-theme='light']").first()).toBeVisible();
+  await page.getByRole("button", { name: "Toggle theme" }).click();
+  await expect(page.locator("[data-theme='dark']").first()).toBeVisible();
+
+  // Cycle persistent pane layout
+  await page.getByRole("button", { name: "Cycle explorer pane layout" }).click();
+  await expect(page.getByText("Layout: wide-tree")).toBeVisible();
+
+  // Open command palette and jump to Catalog
+  await page.getByRole("button", { name: "Open command palette" }).click();
+  const dialog = page.getByRole("dialog", { name: "Command palette" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("Filter commands").fill("Catalog");
+  await dialog.getByRole("option").first().click();
+  await expect(page.getByText("Transformation Catalog & Reproducible Artifacts")).toBeVisible();
+
+  // Navigate back to Explorer and load a model -> provenance toast appears
+  await page.getByRole("link", { name: "Model Explorer" }).click();
+  const loader = page.getByRole("region", { name: "Model runtime" });
+  await loader.getByLabel("Checkpoint path or Hub ID").fill("browser-tiny");
+  await loader.getByRole("button", { name: "Load model", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Provenance notifications" })).toContainText("Loaded gpt2");
+  await expect(page.getByLabel("Active model switcher")).toBeVisible();
 });

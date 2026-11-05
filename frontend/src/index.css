@@ -1,5 +1,24 @@
 @import "tailwindcss";
 
+:root,
+[data-theme="dark"] {
+  --wf-bg-primary: #020617;
+  --wf-bg-panel: #0f172a;
+  --wf-border: #1e293b;
+  --wf-text-primary: #f8fafc;
+  --wf-text-muted: #94a3b8;
+  --wf-accent: #6366f1;
+}
+
+[data-theme="light"] {
+  --wf-bg-primary: #f8fafc;
+  --wf-bg-panel: #ffffff;
+  --wf-border: #cbd5e1;
+  --wf-text-primary: #0f172a;
+  --wf-text-muted: #475569;
+  --wf-accent: #4f46e5;
+}
+
 /* Thin dark scrollbars used by the scrolling panels (class referenced throughout the components). */
 @utility custom-scrollbar {
   scrollbar-width: thin;

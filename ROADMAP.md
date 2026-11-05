@@ -8,15 +8,15 @@
 
 ## Where we are
 
-> **Last updated:** 2026-11-05 · **Phase:** 4 complete (next is Phase 5 Workbench v2)
+> **Last updated:** 2026-11-05 · **Phase:** 5 (Shell & UX foundations complete; next is 5.2 Model explorer)
 >
-> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify · 2.2 Durable journals/restart restore · 2.3 Hardened edits/budgets/preview/uploads · 2.4 Verified checkpoint saving · 3.1 Dataset registry · 3.2 Evaluation engine · 3.3 Controls/statistics · 3.4 Off-target regression suite · 3.5 Contamination controls · 4.1 One service layer · 4.2 Typed experiment DAG · 4.3 Catalog v2: reproducible artifacts
+> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify · 2.2 Durable journals/restart restore · 2.3 Hardened edits/budgets/preview/uploads · 2.4 Verified checkpoint saving · 3.1 Dataset registry · 3.2 Evaluation engine · 3.3 Controls/statistics · 3.4 Off-target regression suite · 3.5 Contamination controls · 4.1 One service layer · 4.2 Typed experiment DAG · 4.3 Catalog v2: reproducible artifacts · 5.1 Shell & UX foundations
 >
-> **Next:** **5.1 Shell & UX foundations.** Design tokens, command palette, toasts with provenance links, persistent layout, and model switcher.
+> **Next:** **5.2 Model explorer.** Virtualised module tree, sortable/filterable parameter table, and tensor inspector with value histogram, log-scale SVD spectrum, norm heatmaps and patched-cells overlay.
 >
-> **Research alignment (2026-11-05):** Generic objectives, analysis-only experiments, conversational/relational evaluation, external-checkpoint comparison and selective restoration are explicit planned requirements. See [experiment design](docs/experiment-design.md). Phase 4 is now complete: unified `ExperimentService`, Alembic-backed branching DAG, `ExperimentSpec` matrices, multi-parameter stack controls, verified `.wfpatch` artifacts with **R1–R4** replay, and separate unverified experiment archives.
+> **Research alignment (2026-11-05):** Generic objectives, analysis-only experiments, conversational/relational evaluation, external-checkpoint comparison and selective restoration are explicit planned requirements. See [experiment design](docs/experiment-design.md). Phase 4 and Slice 5.1 Shell & UX foundations are complete.
 >
-> **State of the build:** Through 4.3, `POST /api/v1/catalog/register` registers verified catalog artifacts from passed off-target regression reports (`scientific_gate_passed: true`), storing full patch manifests, content-addressed payloads/provenance, CIs, dataset hashes, environment and seeds. `GET /api/v1/catalog/entries/{id}/export` and `POST /api/v1/catalog/import` export/import `.wfpatch` zip archives guarded against zip-slip, zip-bombs, pickle/non-safetensors entries, tampered blobs and mismatched base fingerprints. `POST /api/v1/catalog/entries/{id}/replay` verifies **R1** weights (`state_id` + `content_digest`) and **R2**/**R3**/**R4** outputs. Failed/negative/analysis-only trials round-trip via `/api/v1/catalog/archives/*` without acquiring a verified badge. Local T1 900 passed / 11 skips and all 17 browser tests passed. Next is 5.1. [Details](docs/catalog-v2.md), [implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main/weightforge/catalog/catalog_service.py), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain).
+> **State of the build:** Through 5.1, the workbench includes a dark/light design token system, `Cmd/Ctrl+K` command palette with keyboard navigation, provenance toasts linking directly to `state_id` / `content_digest` lineage, a persistent Explorer pane layout toggle, and a header model switcher. Local T1 900 passed / 11 skips and all 18 browser tests passed. Next is 5.2. [Implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main/frontend/src/App.tsx), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain).
 >
 > Update this block at the end of every slice. Conventions and gotchas: [AGENTS.md](AGENTS.md).
 
@@ -526,9 +526,11 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
 
 By now the UI works end to end, because each slice added minimal wiring. This phase makes it excellent.
 
-### - [ ] 5.1 Shell & UX foundations (M)
+### - [x] 5.1 Shell & UX foundations (M) ✅ 2026-11-05
 - **Scope:** a design system (tokens, dark/light, components), command palette, toasts with provenance links, useful empty/error/loading states, keyboard navigation, persistent layout (resizable panes), and a model switcher.
 - **Done when:** a new user can load a model and run a trace within 60 seconds, with no instructions (a hallway test).
+
+> **As built (5.1):** Added CSS design tokens with persistent dark/light theme switching (`data-theme`), a `Cmd/Ctrl+K` `CommandPalette` with keyboard navigation (`ArrowUp`/`ArrowDown`/`Enter`/`Esc`) across views, layout modes and loaded models, `ToastProvider` notifications displaying verified `state_id`/`content_digest` with click-through provenance navigation, a header active-model switcher, and a persistent Explorer pane layout selector (`balanced`, `wide-tree`, `wide-inspector`). All 18 Playwright E2E browser tests pass.
 
 ### - [ ] 5.2 Model explorer (M)
 - **Scope:** a virtualised module tree (thousands of params), a parameter table with sort/filter, and a tensor inspector with a value histogram, SVD spectrum (log-scale), norm-by-row/col heatmaps, and a "patched cells" overlay.
