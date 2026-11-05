@@ -89,6 +89,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/archives/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Export Experiment Archive */
+        post: operations["export_experiment_archive_api_v1_catalog_archives_export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/archives/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Experiment Archive */
+        post: operations["import_experiment_archive_api_v1_catalog_archives_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/archives/{archive_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Experiment Archive Detail */
+        get: operations["get_experiment_archive_detail_api_v1_catalog_archives__archive_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/entries": {
         parameters: {
             query?: never;
@@ -123,6 +174,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/catalog/entries/{catalog_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Catalog Entry */
+        get: operations["export_catalog_entry_api_v1_catalog_entries__catalog_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/entries/{catalog_id}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replay Catalog Entry */
+        post: operations["replay_catalog_entry_api_v1_catalog_entries__catalog_id__replay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Catalog Entry */
+        post: operations["import_catalog_entry_api_v1_catalog_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog/register": {
         parameters: {
             query?: never;
@@ -132,7 +234,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Unavailable until real evaluations and artifacts ship */
+        /** Register Catalog Entry */
         post: operations["register_catalog_entry_api_v1_catalog_register_post"];
         delete?: never;
         options?: never;
@@ -1056,25 +1158,41 @@ export interface components {
              */
             entries?: components["schemas"]["CatalogEntryItem"][];
             /**
+             * Limit
+             * @default 20
+             */
+            limit: number;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /**
              * Total
-             * @description Number of entries returned in this page; global matching count ships in 4.3
+             * @description Total matching catalog entries across all pages
              */
             total: number;
         };
         /** CatalogEntryItem */
         CatalogEntryItem: {
+            /** Base Fingerprint */
+            base_fingerprint?: string | null;
             /** Baseline Score */
             baseline_score: number;
             /** Candidate Score */
             candidate_score: number;
             /** Catalog Id */
             catalog_id: string;
+            /** Content Digest */
+            content_digest?: string | null;
             /** Created At */
             created_at: string;
             /** Hypothesis */
             hypothesis: string;
             /** Patch Name */
             patch_name: string;
+            /** State Id */
+            state_id?: string | null;
             /** Target Layer */
             target_layer: string;
             /** Transform Category */
@@ -1082,20 +1200,24 @@ export interface components {
             /**
              * Verification Status
              * @default legacy_unverified
-             * @constant
+             * @enum {string}
              */
-            verification_status: "legacy_unverified";
+            verification_status: "verified" | "legacy_unverified";
         };
         /** CatalogRecord */
         CatalogRecord: {
             /** Affected Tensors */
             affected_tensors?: string[];
+            /** Base Fingerprint */
+            base_fingerprint?: string | null;
             /** Baseline Score */
             baseline_score: number;
             /** Candidate Score */
             candidate_score: number;
             /** Catalog Id */
             catalog_id: string;
+            /** Content Digest */
+            content_digest?: string | null;
             /** Created At */
             created_at: string;
             /** Delta Vs Baseline */
@@ -1120,6 +1242,8 @@ export interface components {
             };
             /** Session Id */
             session_id: string;
+            /** State Id */
+            state_id?: string | null;
             /** Target Layer */
             target_layer: string;
             /** Transform Category */
@@ -1127,34 +1251,92 @@ export interface components {
             /**
              * Verification Status
              * @default legacy_unverified
-             * @constant
+             * @enum {string}
              */
-            verification_status: "legacy_unverified";
+            verification_status: "verified" | "legacy_unverified";
         };
         /** CatalogRegistrationRequest */
         CatalogRegistrationRequest: {
             /**
              * Hypothesis
-             * @description Scientific hypothesis motivating this transformation
+             * @description Optional override; otherwise taken from experiment
              */
-            hypothesis: string;
+            hypothesis?: string | null;
             /**
              * Patch Id
-             * @description Identifier of the validated patch
+             * @description Legacy patch identifier
              */
-            patch_id: string;
+            patch_id?: string | null;
             /**
-             * Reproduction Conditions
-             * @description Reproduction environment, seeds, and hyperparameter specifications
+             * Regression Id
+             * @description Passed off-target regression report ID
              */
+            regression_id?: string | null;
+            /** Reproduction Conditions */
             reproduction_conditions?: {
                 [key: string]: unknown;
             } | null;
             /**
              * Session Id
-             * @description Research session identifier providing provenance
+             * @description Research session/experiment ID providing hypothesis
              */
-            session_id: string;
+            session_id?: string | null;
+        };
+        /** CatalogReplayReport */
+        CatalogReplayReport: {
+            /**
+             * Achieved Level
+             * @enum {string}
+             */
+            achieved_level: "R1+R2" | "R1+R3" | "R1+R4" | "R1_only";
+            /** Base Fingerprint */
+            base_fingerprint: string;
+            /** Catalog Id */
+            catalog_id: string;
+            /** Environment Matched */
+            environment_matched: boolean;
+            /** Evaluation Id */
+            evaluation_id: string;
+            /** Expected Content Digest */
+            expected_content_digest: string;
+            /** Expected State Id */
+            expected_state_id: string;
+            /** Max Abs Metric Delta */
+            max_abs_metric_delta: number;
+            /** Metric Deltas */
+            metric_deltas: components["schemas"]["ReplayMetricDelta"][];
+            /** Model Id */
+            model_id: string;
+            /** Observed Content Digest */
+            observed_content_digest: string;
+            /** Observed State Id */
+            observed_state_id: string;
+            /** Outputs R2 */
+            outputs_r2: boolean;
+            /** Outputs R3 */
+            outputs_r3: boolean;
+            /** Outputs R4 */
+            outputs_r4: boolean;
+            /** R3 Tolerance */
+            r3_tolerance: number;
+            /** Replayed At */
+            replayed_at: string;
+            /** Seed Matched */
+            seed_matched: boolean;
+            /** Weights R1 */
+            weights_r1: boolean;
+        };
+        /** CatalogReplayRequest */
+        CatalogReplayRequest: {
+            /** Model Id */
+            model_id: string;
+            /** Seed */
+            seed?: number | null;
+            /**
+             * Simulate Cross Device Logit Delta
+             * @default 0
+             */
+            simulate_cross_device_logit_delta: number;
         };
         /** CausalEffectReport */
         CausalEffectReport: {
@@ -1302,9 +1484,8 @@ export interface components {
             /**
              * Catalog Eligible
              * @default false
-             * @constant
              */
-            catalog_eligible: false;
+            catalog_eligible: boolean;
             /** Claims */
             claims: components["schemas"]["StatisticalClaim"][];
             /** Comparison Id */
@@ -1744,6 +1925,61 @@ export interface components {
              * @default 0
              */
             sequences: number;
+        };
+        /** ExperimentArchiveExportRequest */
+        ExperimentArchiveExportRequest: {
+            /** Comparison Id */
+            comparison_id?: string | null;
+            /** Evaluation Id */
+            evaluation_id?: string | null;
+            /**
+             * Provenance History Status
+             * @default known
+             * @enum {string}
+             */
+            provenance_history_status: "known" | "self_reported" | "unavailable";
+            /** Regression Id */
+            regression_id?: string | null;
+            /** Session Id */
+            session_id: string;
+        };
+        /** ExperimentArchiveSummary */
+        ExperimentArchiveSummary: {
+            /** Archive Id */
+            archive_id: string;
+            /**
+             * Catalog Eligible
+             * @default false
+             * @constant
+             */
+            catalog_eligible: false;
+            /** Comparison Id */
+            comparison_id?: string | null;
+            /** Created At */
+            created_at: string;
+            /** Evaluation Id */
+            evaluation_id?: string | null;
+            /** Hypothesis */
+            hypothesis: string;
+            /**
+             * Provenance History Status
+             * @enum {string}
+             */
+            provenance_history_status: "known" | "self_reported" | "unavailable";
+            /** Regression Id */
+            regression_id?: string | null;
+            /** Session Id */
+            session_id: string;
+            /** Status */
+            status: string;
+            /** Step Count */
+            step_count: number;
+            /**
+             * Verification Status
+             * @default unverified_archive
+             * @constant
+             */
+            verification_status: "unverified_archive";
         };
         /** ExperimentBranch */
         ExperimentBranch: {
@@ -3200,9 +3436,8 @@ export interface components {
             /**
              * Catalog Eligible
              * @default false
-             * @constant
              */
-            catalog_eligible: false;
+            catalog_eligible: boolean;
             /** Comparison Id */
             comparison_id: string | null;
             counts: components["schemas"]["ExecutionCounts"];
@@ -3262,6 +3497,23 @@ export interface components {
             status: "completed" | "incomplete" | "failed";
             /** Target Decision */
             target_decision: ("supported" | "rejected" | "inconclusive" | "descriptive") | null;
+        };
+        /** ReplayMetricDelta */
+        ReplayMetricDelta: {
+            /** Abs Delta */
+            abs_delta: number | null;
+            /** Metric */
+            metric: string;
+            /** Original Value */
+            original_value: number | null;
+            /** Panel Index */
+            panel_index: number;
+            /** Replay Value */
+            replay_value: number | null;
+            /** Within R3 Tolerance */
+            within_r3_tolerance: boolean;
+            /** Within R4 Ci */
+            within_r4_ci: boolean;
         };
         /** ResetRequest */
         ResetRequest: {
@@ -4356,6 +4608,311 @@ export interface operations {
             };
         };
     };
+    export_experiment_archive_api_v1_catalog_archives_export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExperimentArchiveExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Portable experiment archive zip (unverified) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/zip": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    import_experiment_archive_api_v1_catalog_archives_import_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/zip": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperimentArchiveSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_experiment_archive_detail_api_v1_catalog_archives__archive_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                archive_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     list_catalog_entries_api_v1_catalog_entries_get: {
         parameters: {
             query?: {
@@ -4363,6 +4920,8 @@ export interface operations {
                 query?: string | null;
                 /** @description Target parameter tensor name */
                 target_layer?: string | null;
+                /** @description Pagination offset */
+                offset?: number;
                 /** @description Maximum results to return */
                 limit?: number;
             };
@@ -4567,19 +5126,27 @@ export interface operations {
             };
         };
     };
-    register_catalog_entry_api_v1_catalog_register_post: {
+    export_catalog_entry_api_v1_catalog_entries__catalog_id__export_get: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                catalog_id: string;
+            };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CatalogRegistrationRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
+            /** @description Portable .wfpatch zip artifact */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/zip": string;
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {
@@ -4652,7 +5219,326 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    replay_catalog_entry_api_v1_catalog_entries__catalog_id__replay_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                catalog_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogReplayRequest"];
+            };
+        };
+        responses: {
             /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogReplayReport"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    import_catalog_entry_api_v1_catalog_import_post: {
+        parameters: {
+            query?: {
+                target_model_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/zip": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogRecord"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    register_catalog_entry_api_v1_catalog_register_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogRecord"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Content Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Implemented */
             501: {
                 headers: {
                     [name: string]: unknown;

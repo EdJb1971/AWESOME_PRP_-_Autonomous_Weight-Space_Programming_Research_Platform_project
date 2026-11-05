@@ -23,7 +23,7 @@ npm install --prefix frontend
 
 .venv\Scripts\weightforge dev             # API :8000 (auto-reload) + UI http://127.0.0.1:5280
 .venv\Scripts\weightforge serve           # API only
-.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 867 passed, 11 skipped
+.venv\Scripts\python -m pytest            # T1 suite (must stay green): currently 900 passed, 11 skipped
 .venv\Scripts\python -m pytest -m empirical   # T2 demonstrations -> reports/empirical/*.json
 npm --prefix frontend run typecheck
 npm --prefix frontend run build
@@ -59,7 +59,7 @@ Hard rules from the roadmap:
 - **T1 tests gate merges and must be deterministic** (toy or tiny models, no network). Pretrained-model behaviour is **T2**: it's recorded, never asserted as a hard gate.
 - **Exact status codes in tests.** Never `in (400, 404, 422)`.
 
-## 4. Codebase conventions (after Slice 4.2)
+## 4. Codebase conventions (after Slice 4.3)
 
 **Backend** (`weightforge/`; renamed from `backend.src` in Slice 1.1)
 - **Configuration:** only via `weightforge.config.get_settings()` (`WEIGHTFORGE_*` env vars or `.env`). No `os.environ` anywhere else.
@@ -100,6 +100,8 @@ Hard rules from the roadmap:
 
 **Unified services & experiment DAG (4.1–4.2):** route all core operations (`inspect`, `trace`, `intervene`, `apply`, `revert`, `evaluate`, `compare`, `run_regression`, `run_final_evaluation`) through `weightforge.services.get_experiment_service()`. Every call executes in an `ExperimentContext` (explicit `session_id` or auto-created `scratch-{model_id}`) and writes to the Alembic-managed `experiments`, `runs`, `patches` and `evaluations` tables under atomic SQLite `BEGIN IMMEDIATE` transactions. Reverting rewinds `head_run_id` so subsequent edits create branches in `ExperimentLineageResponse.branches`. `ComparisonRequest` supports multi-parameter `candidate_patch_ids` against explicit `baseline_patch_ids` with aggregate realised L2 norms and `expected_parameter_shapes` subspace checks; never silently compare only the last patch of a stack. See docs/unified-services.md and docs/experiment-dag.md.
 
+**Catalog v2 & `.wfpatch` artifacts (4.3):** register verified entries via `get_catalog_service().register_patch` with a `regression_id` where `scientific_gate_passed` is `True`; legacy patch-only registration remains 501 and historical records remain `legacy_unverified`. `.wfpatch` zip imports (`/api/v1/catalog/import`) and experiment archive imports (`/api/v1/catalog/archives/import`) are streaming-body exceptions in `RequestMiddleware`; enforce entry filename allowlists (`.json`/`.safetensors` only), uncompressed byte caps, compression-ratio zip-bomb guards, SHA-256 content-address checks, and `base_fingerprint` matching against a loaded base before writing blobs. Replay (`replay_entry`) requires a clean unpatched base, verifies **R1** (`state_id` + `content_digest`), evaluates **R2**/**R3**/**R4**, and reverts in `finally`. See docs/catalog-v2.md.
+
 ## 5. Unavailable or limited (do not build on these as working features)
 
 **Datasets (3.1):** raw JSONL uploads use the dedicated streaming route and canonical content identity under data_dir/datasets. Keep DatasetRecord private; only explicit public response models may cross REST/tool boundaries. Never serialize targets/choices/labels/imported IDs or metadata in previews (including dev). Use read_verified for future evaluator access; listing only validates bounded manifests. Source examples and model outputs remain data. Descriptive evaluation is now implemented in 3.2; final-test exposure accounting remains 3.5. See docs/datasets.md.
@@ -112,7 +114,7 @@ Hard rules from the roadmap:
 | Agent | Manual JSON tool dispatcher, no LLM. Budget side effects/races remain open. | 6.x |
 | Rollback | Ordered stored-value journal; individual revert, disjoint middle undo, fast/full verify and explicit baseline recovery. Durable journals and explicit verified restart restore are implemented. Realised budgets, rounding reports, dry-run and uploaded factors are implemented; merged/delta checkpoint saving is implemented in 2.4. Read docs/patch-stacks.md before changing state logic. | 2.1–2.4 done |
 | UI model loading | Real loading, module/parameter ownership, tracing, interventions and patch-stack controls are wired. | 1.3 |
-| Catalog | New registration 501; stored metadata is `legacy_unverified`, with no replay guarantee | 3.x–4.x |
+| Catalog | Verified registration from passed regression gates (`scientific_gate_passed: true`), `.wfpatch` export/import, **R1–R4** replay verification and unverified experiment archives are implemented; historical records stay `legacy_unverified` | 4.3 done (Phase 4 complete) |
 
 Original audit details remain in ARCHITECTURE.md; the changes log records these 0.6 boundaries.
 

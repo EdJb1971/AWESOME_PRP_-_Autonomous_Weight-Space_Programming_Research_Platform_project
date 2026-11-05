@@ -43,5 +43,5 @@ test("legacy benchmark gates and catalog registration stay unavailable", async (
   await expect(page.getByRole("button", { name: "Run evaluation", exact: true })).toBeDisabled();
   await page.getByRole("link", { name: "Catalog", exact: true }).click();
   await expect(page.getByRole("note")).toContainText("Legacy catalog metadata is unverified");
-  await expect(page.getByRole("button", { name: "Register to Catalog" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Register to Catalog", exact: true })).toHaveCount(0);
 });

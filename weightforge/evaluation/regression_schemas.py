@@ -152,7 +152,7 @@ class RegressionReport(StrictModel):
     status: Literal["completed", "incomplete", "failed"]
     decision: Literal["passed", "blocked", "inconclusive", "descriptive"]
     scientific_gate_passed: bool
-    catalog_eligible: Literal[False] = False
+    catalog_eligible: bool = False
     preservation_family_size: int
     counts: ExecutionCounts
     evidence: list[RegressionEvidence]

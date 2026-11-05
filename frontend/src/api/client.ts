@@ -59,6 +59,10 @@ export type CatalogEntryItem = Schemas["CatalogEntryItem"];
 export type CatalogEntriesResponse = Schemas["CatalogEntriesResponse"];
 export type CatalogRegistrationRequest = Schemas["CatalogRegistrationRequest"];
 export type CatalogRecord = Schemas["CatalogRecord"];
+export type CatalogReplayRequest = Schemas["CatalogReplayRequest"];
+export type CatalogReplayReport = Schemas["CatalogReplayReport"];
+export type ExperimentArchiveExportRequest = Schemas["ExperimentArchiveExportRequest"];
+export type ExperimentArchiveSummary = Schemas["ExperimentArchiveSummary"];
 
 const TOKEN_KEY = "weightforge.authToken";
 export const AUTH_REQUIRED_EVENT = "weightforge:auth-required";
@@ -206,10 +210,10 @@ export const apiClient = {
   getSessionLineage: (sessionId: string) =>
     unwrap(http.GET("/api/v1/experiments/{session_id}/lineage", { params: { path: { session_id: sessionId } } })),
 
-  getCatalogEntries: (query?: string, targetLayer?: string, limit = 20) =>
+  getCatalogEntries: (query?: string, targetLayer?: string, limit = 20, offset = 0) =>
     unwrap(
       http.GET("/api/v1/catalog/entries", {
-        params: { query: { query: query || undefined, target_layer: targetLayer || undefined, limit } },
+        params: { query: { query: query || undefined, target_layer: targetLayer || undefined, offset, limit } },
       }),
     ),
 
@@ -217,4 +221,17 @@ export const apiClient = {
 
   getCatalogEntryDetail: (catalogId: string) =>
     unwrap(http.GET("/api/v1/catalog/entries/{catalog_id}", { params: { path: { catalog_id: catalogId } } })),
+
+  replayCatalogEntry: (catalogId: string, body: CatalogReplayRequest) =>
+    unwrap(http.POST("/api/v1/catalog/entries/{catalog_id}/replay", { params: { path: { catalog_id: catalogId } }, body })),
+
+  importCatalogWfpatch: (file: File, targetModelId?: string) =>
+    unwrap(
+      http.POST("/api/v1/catalog/import", {
+        params: { query: targetModelId ? { target_model_id: targetModelId } : {} },
+        headers: { "Content-Type": "application/zip" },
+        body: file as unknown as string,
+        bodySerializer: () => file,
+      }),
+    ),
 };

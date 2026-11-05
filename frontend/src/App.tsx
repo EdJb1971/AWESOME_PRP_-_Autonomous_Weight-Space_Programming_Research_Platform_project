@@ -167,7 +167,7 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
             }
           />
           <Route path="/benchmarks" element={<DatasetRegistry />} />
-          <Route path="/catalog" element={<div className="h-full flex flex-col gap-3"><p role="note" className="text-sm text-amber-200">Legacy catalog metadata is unverified and cannot be replayed. Registration is unavailable until real evaluation and artifacts ship in Phases 3–4.</p><CatalogBrowser /></div>} />
+          <Route path="/catalog" element={<div className="h-full flex flex-col gap-3"><p role="note" className="text-sm text-amber-200">Legacy catalog metadata is unverified and cannot be replayed. Register verified artifacts from passed off-target regression reports.</p><CatalogBrowser /></div>} />
           <Route path="*" element={<Navigate to="/explorer" replace />} />
         </Routes>
       </main>

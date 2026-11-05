@@ -79,6 +79,15 @@ class Settings(BaseSettings):
     max_test_exposures: int = Field(
         3, ge=1, le=100, description="Maximum final-evaluation exposures per locked test split"
     )
+    max_wfpatch_upload_bytes: int = Field(
+        64 * 1024**2, ge=1024, le=512 * 1024**2, description="Maximum .wfpatch zip upload size"
+    )
+    max_wfpatch_uncompressed_bytes: int = Field(
+        128 * 1024**2, ge=1024, le=1024**3, description="Maximum .wfpatch total uncompressed size"
+    )
+    max_wfpatch_compression_ratio: float = Field(
+        50.0, ge=1.0, le=1000.0, description="Maximum zip compression ratio (zip-bomb guard)"
+    )
 
     @field_validator("auth_token")
     @classmethod

@@ -368,8 +368,18 @@
             "title": "Entries",
             "type": "array"
           },
+          "limit": {
+            "default": 20,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
           "total": {
-            "description": "Number of entries returned in this page; global matching count ships in 4.3",
+            "description": "Total matching catalog entries across all pages",
             "title": "Total",
             "type": "integer"
           }
@@ -382,6 +392,17 @@
       },
       "CatalogEntryItem": {
         "properties": {
+          "base_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Fingerprint"
+          },
           "baseline_score": {
             "title": "Baseline Score",
             "type": "number"
@@ -393,6 +414,17 @@
           "catalog_id": {
             "title": "Catalog Id",
             "type": "string"
+          },
+          "content_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Digest"
           },
           "created_at": {
             "title": "Created At",
@@ -406,6 +438,17 @@
             "title": "Patch Name",
             "type": "string"
           },
+          "state_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Id"
+          },
           "target_layer": {
             "title": "Target Layer",
             "type": "string"
@@ -415,8 +458,11 @@
             "type": "string"
           },
           "verification_status": {
-            "const": "legacy_unverified",
             "default": "legacy_unverified",
+            "enum": [
+              "verified",
+              "legacy_unverified"
+            ],
             "title": "Verification Status",
             "type": "string"
           }
@@ -443,6 +489,17 @@
             "title": "Affected Tensors",
             "type": "array"
           },
+          "base_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Fingerprint"
+          },
           "baseline_score": {
             "title": "Baseline Score",
             "type": "number"
@@ -454,6 +511,17 @@
           "catalog_id": {
             "title": "Catalog Id",
             "type": "string"
+          },
+          "content_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Digest"
           },
           "created_at": {
             "title": "Created At",
@@ -494,6 +562,17 @@
             "title": "Session Id",
             "type": "string"
           },
+          "state_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Id"
+          },
           "target_layer": {
             "title": "Target Layer",
             "type": "string"
@@ -503,8 +582,11 @@
             "type": "string"
           },
           "verification_status": {
-            "const": "legacy_unverified",
             "default": "legacy_unverified",
+            "enum": [
+              "verified",
+              "legacy_unverified"
+            ],
             "title": "Verification Status",
             "type": "string"
           }
@@ -526,16 +608,44 @@
         "type": "object"
       },
       "CatalogRegistrationRequest": {
+        "additionalProperties": false,
         "properties": {
           "hypothesis": {
-            "description": "Scientific hypothesis motivating this transformation",
-            "title": "Hypothesis",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional override; otherwise taken from experiment",
+            "title": "Hypothesis"
           },
           "patch_id": {
-            "description": "Identifier of the validated patch",
-            "title": "Patch Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Legacy patch identifier",
+            "title": "Patch Id"
+          },
+          "regression_id": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9a-f]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Passed off-target regression report ID",
+            "title": "Regression Id"
           },
           "reproduction_conditions": {
             "anyOf": [
@@ -547,21 +657,170 @@
                 "type": "null"
               }
             ],
-            "description": "Reproduction environment, seeds, and hyperparameter specifications",
             "title": "Reproduction Conditions"
           },
           "session_id": {
-            "description": "Research session identifier providing provenance",
-            "title": "Session Id",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Research session/experiment ID providing hypothesis",
+            "title": "Session Id"
+          }
+        },
+        "title": "CatalogRegistrationRequest",
+        "type": "object"
+      },
+      "CatalogReplayReport": {
+        "properties": {
+          "achieved_level": {
+            "enum": [
+              "R1+R2",
+              "R1+R3",
+              "R1+R4",
+              "R1_only"
+            ],
+            "title": "Achieved Level",
             "type": "string"
+          },
+          "base_fingerprint": {
+            "title": "Base Fingerprint",
+            "type": "string"
+          },
+          "catalog_id": {
+            "title": "Catalog Id",
+            "type": "string"
+          },
+          "environment_matched": {
+            "title": "Environment Matched",
+            "type": "boolean"
+          },
+          "evaluation_id": {
+            "title": "Evaluation Id",
+            "type": "string"
+          },
+          "expected_content_digest": {
+            "title": "Expected Content Digest",
+            "type": "string"
+          },
+          "expected_state_id": {
+            "title": "Expected State Id",
+            "type": "string"
+          },
+          "max_abs_metric_delta": {
+            "title": "Max Abs Metric Delta",
+            "type": "number"
+          },
+          "metric_deltas": {
+            "items": {
+              "$ref": "#/components/schemas/ReplayMetricDelta"
+            },
+            "title": "Metric Deltas",
+            "type": "array"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "observed_content_digest": {
+            "title": "Observed Content Digest",
+            "type": "string"
+          },
+          "observed_state_id": {
+            "title": "Observed State Id",
+            "type": "string"
+          },
+          "outputs_r2": {
+            "title": "Outputs R2",
+            "type": "boolean"
+          },
+          "outputs_r3": {
+            "title": "Outputs R3",
+            "type": "boolean"
+          },
+          "outputs_r4": {
+            "title": "Outputs R4",
+            "type": "boolean"
+          },
+          "r3_tolerance": {
+            "title": "R3 Tolerance",
+            "type": "number"
+          },
+          "replayed_at": {
+            "title": "Replayed At",
+            "type": "string"
+          },
+          "seed_matched": {
+            "title": "Seed Matched",
+            "type": "boolean"
+          },
+          "weights_r1": {
+            "title": "Weights R1",
+            "type": "boolean"
           }
         },
         "required": [
-          "patch_id",
-          "session_id",
-          "hypothesis"
+          "catalog_id",
+          "model_id",
+          "base_fingerprint",
+          "expected_state_id",
+          "observed_state_id",
+          "expected_content_digest",
+          "observed_content_digest",
+          "weights_r1",
+          "environment_matched",
+          "seed_matched",
+          "achieved_level",
+          "outputs_r2",
+          "outputs_r3",
+          "outputs_r4",
+          "max_abs_metric_delta",
+          "r3_tolerance",
+          "metric_deltas",
+          "evaluation_id",
+          "replayed_at"
         ],
-        "title": "CatalogRegistrationRequest",
+        "title": "CatalogReplayReport",
+        "type": "object"
+      },
+      "CatalogReplayRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "model_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Model Id",
+            "type": "string"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "maximum": 4294967295.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "simulate_cross_device_logit_delta": {
+            "default": 0.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Simulate Cross Device Logit Delta",
+            "type": "number"
+          }
+        },
+        "required": [
+          "model_id"
+        ],
+        "title": "CatalogReplayRequest",
         "type": "object"
       },
       "CausalEffectReport": {
@@ -839,7 +1098,6 @@
             "type": "boolean"
           },
           "catalog_eligible": {
-            "const": false,
             "default": false,
             "title": "Catalog Eligible",
             "type": "boolean"
@@ -1885,6 +2143,158 @@
           }
         },
         "title": "ExecutionCounts",
+        "type": "object"
+      },
+      "ExperimentArchiveExportRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "comparison_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparison Id"
+          },
+          "evaluation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation Id"
+          },
+          "provenance_history_status": {
+            "default": "known",
+            "enum": [
+              "known",
+              "self_reported",
+              "unavailable"
+            ],
+            "title": "Provenance History Status",
+            "type": "string"
+          },
+          "regression_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regression Id"
+          },
+          "session_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "title": "ExperimentArchiveExportRequest",
+        "type": "object"
+      },
+      "ExperimentArchiveSummary": {
+        "properties": {
+          "archive_id": {
+            "title": "Archive Id",
+            "type": "string"
+          },
+          "catalog_eligible": {
+            "const": false,
+            "default": false,
+            "title": "Catalog Eligible",
+            "type": "boolean"
+          },
+          "comparison_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comparison Id"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "evaluation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evaluation Id"
+          },
+          "hypothesis": {
+            "title": "Hypothesis",
+            "type": "string"
+          },
+          "provenance_history_status": {
+            "enum": [
+              "known",
+              "self_reported",
+              "unavailable"
+            ],
+            "title": "Provenance History Status",
+            "type": "string"
+          },
+          "regression_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regression Id"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "step_count": {
+            "title": "Step Count",
+            "type": "integer"
+          },
+          "verification_status": {
+            "const": "unverified_archive",
+            "default": "unverified_archive",
+            "title": "Verification Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "archive_id",
+          "session_id",
+          "hypothesis",
+          "status",
+          "provenance_history_status",
+          "step_count",
+          "created_at"
+        ],
+        "title": "ExperimentArchiveSummary",
         "type": "object"
       },
       "ExperimentBranch": {
@@ -5818,7 +6228,6 @@
             "type": "string"
           },
           "catalog_eligible": {
-            "const": false,
             "default": false,
             "title": "Catalog Eligible",
             "type": "boolean"
@@ -6013,6 +6422,70 @@
           "limitation"
         ],
         "title": "RegressionReport",
+        "type": "object"
+      },
+      "ReplayMetricDelta": {
+        "properties": {
+          "abs_delta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abs Delta"
+          },
+          "metric": {
+            "title": "Metric",
+            "type": "string"
+          },
+          "original_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Value"
+          },
+          "panel_index": {
+            "title": "Panel Index",
+            "type": "integer"
+          },
+          "replay_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replay Value"
+          },
+          "within_r3_tolerance": {
+            "title": "Within R3 Tolerance",
+            "type": "boolean"
+          },
+          "within_r4_ci": {
+            "title": "Within R4 Ci",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "panel_index",
+          "metric",
+          "original_value",
+          "replay_value",
+          "abs_delta",
+          "within_r3_tolerance",
+          "within_r4_ci"
+        ],
+        "title": "ReplayMetricDelta",
         "type": "object"
       },
       "ResetRequest": {
@@ -8162,6 +8635,378 @@
         ]
       }
     },
+    "/api/v1/catalog/archives/export": {
+      "post": {
+        "operationId": "export_experiment_archive_api_v1_catalog_archives_export_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperimentArchiveExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Portable experiment archive zip (unverified)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export Experiment Archive",
+        "tags": [
+          "Transformation Catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/archives/import": {
+      "post": {
+        "operationId": "import_experiment_archive_api_v1_catalog_archives_import_post",
+        "requestBody": {
+          "content": {
+            "application/zip": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentArchiveSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Import Experiment Archive",
+        "tags": [
+          "Transformation Catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/archives/{archive_id}": {
+      "get": {
+        "operationId": "get_experiment_archive_detail_api_v1_catalog_archives__archive_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "archive_id",
+            "required": true,
+            "schema": {
+              "title": "Archive Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Experiment Archive Detail",
+        "tags": [
+          "Transformation Catalog"
+        ]
+      }
+    },
     "/api/v1/catalog/entries": {
       "get": {
         "operationId": "list_catalog_entries_api_v1_catalog_entries_get",
@@ -8200,6 +9045,19 @@
               ],
               "description": "Target parameter tensor name",
               "title": "Target Layer"
+            }
+          },
+          {
+            "description": "Pagination offset",
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Pagination offset",
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
             }
           },
           {
@@ -8457,20 +9315,35 @@
         ]
       }
     },
-    "/api/v1/catalog/register": {
-      "post": {
-        "operationId": "register_catalog_entry_api_v1_catalog_register_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CatalogRegistrationRequest"
-              }
+    "/api/v1/catalog/entries/{catalog_id}/export": {
+      "get": {
+        "operationId": "export_catalog_entry_api_v1_catalog_entries__catalog_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "catalog_id",
+            "required": true,
+            "schema": {
+              "title": "Catalog Id",
+              "type": "string"
             }
-          },
-          "required": true
-        },
+          }
+        ],
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Portable .wfpatch zip artifact"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -8559,7 +9432,7 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Not Implemented"
           }
         },
         "security": [
@@ -8567,7 +9440,417 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Unavailable until real evaluations and artifacts ship",
+        "summary": "Export Catalog Entry",
+        "tags": [
+          "Transformation Catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/entries/{catalog_id}/replay": {
+      "post": {
+        "operationId": "replay_catalog_entry_api_v1_catalog_entries__catalog_id__replay_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "catalog_id",
+            "required": true,
+            "schema": {
+              "title": "Catalog Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogReplayRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogReplayReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Replay Catalog Entry",
+        "tags": [
+          "Transformation Catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/import": {
+      "post": {
+        "operationId": "import_catalog_entry_api_v1_catalog_import_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "target_model_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Model Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/zip": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Import Catalog Entry",
+        "tags": [
+          "Transformation Catalog"
+        ]
+      }
+    },
+    "/api/v1/catalog/register": {
+      "post": {
+        "operationId": "register_catalog_entry_api_v1_catalog_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogRegistrationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogRecord"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Register Catalog Entry",
         "tags": [
           "Transformation Catalog"
         ]

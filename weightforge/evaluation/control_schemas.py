@@ -110,7 +110,7 @@ class ComparisonResult(StrictModel):
     addressed_elements: int
     status: Literal["completed", "incomplete", "failed"]
     decision: Literal["supported", "rejected", "inconclusive", "descriptive"]
-    catalog_eligible: Literal[False] = False
+    catalog_eligible: bool = False
     selection_history_verified: Literal[False] = False
     family_size: int
     counts: ExecutionCounts

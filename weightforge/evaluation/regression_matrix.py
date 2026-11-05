@@ -582,13 +582,14 @@ class RegressionService:
             status=status,
             decision=decision,
             scientific_gate_passed=decision == "passed",
+            catalog_eligible=decision == "passed",
             preservation_family_size=family,
             counts=counts,
             evidence=entries,
             matrix=matrix,
             limitation=(
-                "Exploratory target + off-target preservation gate only. Passing declared checks never proves that all unrelated knowledge or capabilities are preserved; "
-                "general semantic contradiction detection is unavailable, and catalog registration remains disabled until 3.5/4.3."
+                "Exploratory target + off-target preservation gate. Passing declared checks never proves that all unrelated knowledge or capabilities are preserved; "
+                "general semantic contradiction detection is unavailable."
             ),
         )
         payload = report.model_dump()

@@ -180,7 +180,7 @@ def test_non_finite_or_excessive_toy_scaling_is_rejected(scale):
 
 def test_openapi_advertises_only_error_responses_for_unavailable_features():
     schema = app.openapi()
-    for path in ["/api/v1/models/export", "/api/v1/benchmarks/run", "/api/v1/catalog/register"]:
+    for path in ["/api/v1/models/export", "/api/v1/benchmarks/run"]:
         responses = schema["paths"][path]["post"]["responses"]
         assert not any(code.startswith("2") for code in responses)
         assert responses["501"]["content"]["application/json"]["schema"]["$ref"].endswith("ErrorResponse")

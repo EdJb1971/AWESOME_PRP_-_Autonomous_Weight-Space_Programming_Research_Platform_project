@@ -61,11 +61,17 @@ class RequestMiddleware:
             settings = get_settings()
             factor_upload = scope["path"] == "/api/v1/transforms/factors" and scope["method"] == "POST"
             dataset_upload = scope["path"] == "/api/v1/datasets/import" and scope["method"] == "POST"
+            wfpatch_upload = (
+                scope["path"] in {"/api/v1/catalog/import", "/api/v1/catalog/archives/import"}
+                and scope["method"] == "POST"
+            )
             default_limit = (
                 settings.max_factor_upload_bytes
                 if factor_upload
                 else settings.max_dataset_upload_bytes
                 if dataset_upload
+                else settings.max_wfpatch_upload_bytes
+                if wfpatch_upload
                 else settings.max_request_body_bytes
             )
             limit = min(
@@ -83,7 +89,7 @@ class RequestMiddleware:
                     raise PayloadTooLarge(f"Request body exceeds {limit} bytes.")
                 if int(lengths[0]) > limit:
                     raise PayloadTooLarge(f"Request body exceeds {limit} bytes.")
-            if factor_upload or dataset_upload:
+            if factor_upload or dataset_upload or wfpatch_upload:
                 size = 0
                 line_number = 1
 

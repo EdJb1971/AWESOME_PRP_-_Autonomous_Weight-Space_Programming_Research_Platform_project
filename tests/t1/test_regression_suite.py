@@ -241,7 +241,7 @@ def test_target_improving_edit_within_configured_thresholds_passes_regression_ga
     ]
     assert report.decision == "passed"
     assert report.scientific_gate_passed is True
-    assert report.catalog_eligible is False
+    assert report.catalog_eligible is True
     total_forwards = get_regression_service().read(report.regression_id).counts.forward_invocations
     evidence_forwards = sum(
         get_evaluation_engine().read(e.evaluation_id).counts.forward_invocations for e in report.evidence
