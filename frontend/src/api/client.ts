@@ -197,10 +197,10 @@ export const apiClient = {
   inspectModel: (checkpointPath: string, modelType?: string) =>
     unwrap(http.POST("/api/v1/models/inspect", { body: { checkpoint_path: checkpointPath, model_type: modelType, allow_pickle: false } })),
 
-  inspectTensor: (modelId: string, tensorName: string, maxSingularValues = 8) =>
+  inspectTensor: (modelId: string, tensorName: string, maxSingularValues = 8, exactSvd = false) =>
     unwrap(
       http.POST("/api/v1/models/inspect/tensor", {
-        body: { model_id: modelId, tensor_name: tensorName, max_singular_values: maxSingularValues },
+        body: { model_id: modelId, tensor_name: tensorName, max_singular_values: maxSingularValues, exact_svd: exactSvd },
       }),
     ),
 

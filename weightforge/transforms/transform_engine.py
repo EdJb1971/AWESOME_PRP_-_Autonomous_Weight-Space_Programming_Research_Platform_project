@@ -155,6 +155,26 @@ class WeightTransformEngine:
                 candidate, indices, stats, violations = self._prepare_candidate(manifest, current)
             except (RuntimeError, TypeError, IndexError, OverflowError) as exc:
                 raise Invalid("Invalid edit dimensions or values") from exc
+
+            q_bits = getattr(current, "_wf_q_bits", None)
+            requantised = False
+            quantisation_error_l2 = 0.0
+            quantisation_warning: str | None = None
+            if q_bits in {"8bit", "4bit"}:
+                from weightforge.runtime.quantization import attach_quantized_metadata, quantize_tensor_representation
+
+                unquantised_candidate = candidate.clone()
+                q_packed, q_scales, q_deq = quantize_tensor_representation(unquantised_candidate, q_bits)
+                quantisation_error_l2 = float((q_deq.double() - unquantised_candidate.double()).norm().item())
+                candidate = q_deq
+                attach_quantized_metadata(candidate, q_packed, q_scales, q_bits)
+                # Store full dense pre/post quantized representations so revert restores packed weights + scales bit-identically (R1)
+                indices = None
+                requantised = True
+                quantisation_warning = (
+                    f"Edit applied to dequantised copy and re-quantised to {q_bits} "
+                    f"(quantisation_error_l2={quantisation_error_l2:.6f}); R1 covers re-quantised packed weights and scales."
+                )
             category = categorize_transformation(manifest, list(current.shape)).value
             projected = None
             if handle:
@@ -188,6 +208,9 @@ class WeightTransformEngine:
                 state_id=handle.state_id if handle else None,
                 content_digest=handle.expected_digest if handle else None,
                 candidate_content_digest=projected,
+                requantised=requantised,
+                quantisation_error_l2=quantisation_error_l2,
+                quantisation_warning=quantisation_warning,
                 **stats,
             )
 

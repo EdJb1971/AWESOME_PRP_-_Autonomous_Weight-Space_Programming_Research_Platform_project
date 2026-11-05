@@ -23,6 +23,7 @@ from weightforge.hardware.tensor_loader import get_tensor_loader, validate_check
 from weightforge.runtime.adapters import ArchitectureAdapter, get_adapter
 from weightforge.runtime.checkpoints import checkpoint_files, read_json, safetensor_metadata, verify_shard_index
 from weightforge.runtime.digests import combine_leaves, logical_state_id, model_leaves, parameter_digest
+from weightforge.runtime.quantization import attach_quantized_metadata, quantize_tensor_representation
 from weightforge.runtime.schemas import LoadModelRequest, ModelInfo
 
 
@@ -41,6 +42,7 @@ class ModelHandle:
     base_fingerprint: str
     state_id: str
     source_revision: str | None = None
+    quantization: str = "none"
     lock: threading.RLock = field(default_factory=threading.RLock)
     applied_manifests: list[dict] = field(default_factory=list)
     expected_digest: str = ""
@@ -124,6 +126,7 @@ class ModelHandle:
                 source_revision=self.source_revision,
                 device=str(parameter.device),
                 dtype=str(parameter.dtype),
+                quantization=self.quantization,  # type: ignore[arg-type]
                 num_parameters=sum(p.numel() for p in self.module.parameters()),
                 parameters=[
                     LayerInfo(name=name, shape=list(p.shape), dtype=str(p.dtype), device=str(p.device), numel=p.numel())
@@ -406,19 +409,34 @@ class ModelRuntime:
             module = module.to(device).eval()
             for point in adapter.hook_points(config).values():
                 module.get_submodule(point.module_path)
-            fingerprint = content_digest(module)
-            state_id = hashlib.sha256(json.dumps([fingerprint, []], separators=(",", ":")).encode()).hexdigest()
-            handle = ModelHandle(
-                uuid.uuid4().hex, module, tokenizer, config, adapter, directory, fingerprint, state_id, revision
-            )
             # Own writable parameter storage; never rely on checkpoint mmap copy-on-write behavior.
             with torch.no_grad():
                 for parameter in module.parameters():
                     parameter.data = parameter.detach().clone()
+                    if request.quantization in {"8bit", "4bit"}:
+                        packed, scales, deq = quantize_tensor_representation(parameter.data, request.quantization)
+                        parameter.data.copy_(deq)
+                        attach_quantized_metadata(parameter, packed, scales, request.quantization)
+            fingerprint = content_digest(module)
+            state_id = hashlib.sha256(json.dumps([fingerprint, []], separators=(",", ":")).encode()).hexdigest()
+            handle = ModelHandle(
+                uuid.uuid4().hex,
+                module,
+                tokenizer,
+                config,
+                adapter,
+                directory,
+                fingerprint,
+                state_id,
+                revision,
+                request.quantization,
+            )
             # Cache is advisory only: never accept a stale file signature as proof of live values.
             cache_dir = settings.data_dir / "fingerprints"
             cache_dir.mkdir(parents=True, exist_ok=True)
-            key = hashlib.sha256(json.dumps([signatures, request.dtype], sort_keys=True).encode()).hexdigest()
+            key = hashlib.sha256(
+                json.dumps([signatures, request.dtype, request.quantization], sort_keys=True).encode()
+            ).hexdigest()
             cache_path = cache_dir / f"{key}.json"
             cache_path.write_text(json.dumps({"files": signatures, "base_fingerprint": fingerprint}), encoding="utf-8")
             get_tensor_loader().register_live_model(handle, roots=roots, allow_pickle=request.allow_pickle)

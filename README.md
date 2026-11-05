@@ -119,6 +119,18 @@ npm --prefix frontend run gen:api
 
 T1 gates correctness. T2 records empirical observations, environment and seeds; missing bands are unassessed, and declared band violations are reported separately. The current latency demonstration does not evaluate pretrained-model capability. CI, audit commands and hosted evidence are documented in [docs/ci.md](docs/ci.md).
 
+## Measured performance benchmarks (Slice 7.3)
+
+Produced deterministically by `.venv\Scripts\python -m scripts.benchmark_performance`:
+
+| Operation | Scope / Input | Measured latency (ms) | Notes |
+|---|---|---:|---|
+| Header-only safetensors enumeration | 16 layers (1,048,576 params) | 191.12 | Zero-copy metadata parse without full payload read |
+| Tensor spectral analysis (`truncated_lowrank`) | 256x256 fp32 matrix (top-8 SVD) | 5.99 | `torch.svd_lowrank` default on matrices >=64x64 |
+| Tensor spectral analysis (`exact`) | 256x256 fp32 matrix (full `svdvals`) | 5.41 | Explicit `exact_svd=True` opt-in |
+| Local GPT-2 load & digest verification | 2-layer analytic GPT-2 (CPU) | 64.41 | Full parameter Merkle digest + writable clone |
+| Batched token trace + logit lens | 2 prompts x 2 hooks + 2-layer lens | 149.08 | `torch.inference_mode()` with before/after state verification |
+
 ## Research direction and documentation
 
 The project is motivated by [Weight-Space Programming](https://rikiyat.github.io/blog/weight-space-programming/). The planned sequence is one live model runtime, trustworthy persistent edits, real dataset evaluation, reproducible catalog artifacts, then supervised agents. Successes and negative results must both be recorded. The roadmap distinguishes exact weights (R1), exact outputs in the same environment (R2), numerical equivalence (R3) and statistical evaluation equivalence (R4); these are design requirements, not current platform-wide guarantees.

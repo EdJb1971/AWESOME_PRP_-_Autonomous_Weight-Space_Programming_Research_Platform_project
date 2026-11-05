@@ -9,6 +9,28 @@ import torch
 def parameter_digest(tensor: torch.Tensor) -> str:
     value = tensor.detach().cpu().contiguous()
     leaf = hashlib.sha256()
+    q_packed = getattr(tensor, "_wf_q_packed", None)
+    q_scales = getattr(tensor, "_wf_q_scales", None)
+    q_bits = getattr(tensor, "_wf_q_bits", None)
+    if isinstance(q_packed, torch.Tensor) and isinstance(q_scales, torch.Tensor):
+        packed_cpu = q_packed.detach().cpu().contiguous()
+        scales_cpu = q_scales.detach().cpu().contiguous()
+        leaf.update(
+            json.dumps(
+                [
+                    f"quantized_{q_bits}bit",
+                    list(value.shape),
+                    str(packed_cpu.dtype),
+                    list(packed_cpu.shape),
+                    str(scales_cpu.dtype),
+                    list(scales_cpu.shape),
+                ],
+                separators=(",", ":"),
+            ).encode()
+        )
+        leaf.update(packed_cpu.reshape(-1).view(torch.uint8).numpy().tobytes())
+        leaf.update(scales_cpu.reshape(-1).view(torch.uint8).numpy().tobytes())
+        return leaf.hexdigest()
     leaf.update(json.dumps([str(value.dtype), list(value.shape)], separators=(",", ":")).encode())
     leaf.update(value.reshape(-1).view(torch.uint8).numpy().tobytes())
     return leaf.hexdigest()

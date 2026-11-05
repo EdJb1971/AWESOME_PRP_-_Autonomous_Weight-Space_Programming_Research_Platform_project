@@ -518,6 +518,7 @@ class ExperimentService:
         tensor_name: str,
         max_singular_values: int = 8,
         *,
+        exact_svd: bool = False,
         session_id: str | None = None,
         enforce_budget: bool = False,
         tool_arguments: dict[str, Any] | None = None,
@@ -525,11 +526,18 @@ class ExperimentService:
         args = (
             tool_arguments
             if tool_arguments is not None
-            else {"model_id": model_id, "tensor_name": tensor_name, "max_singular_values": max_singular_values}
+            else {
+                "model_id": model_id,
+                "tensor_name": tensor_name,
+                "max_singular_values": max_singular_values,
+                "exact_svd": exact_svd,
+            }
         )
 
         async def _op():
-            return await get_tensor_analyzer().analyze_tensor(model_id, tensor_name, max_singular_values)
+            return await get_tensor_analyzer().analyze_tensor(
+                model_id, tensor_name, max_singular_values, exact_svd=exact_svd
+            )
 
         return await self._execute(
             phase="spectral_inspection",

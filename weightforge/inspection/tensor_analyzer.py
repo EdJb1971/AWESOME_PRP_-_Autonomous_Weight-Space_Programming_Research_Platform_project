@@ -16,7 +16,14 @@ class UniversalTensorAnalyzer:
         self.guard = get_memory_guard()
         self.summary_generator = get_summary_generator()
 
-    async def analyze_tensor(self, model_id: str, tensor_name: str, max_svd: int = 8) -> TensorSpectralSummary:
+    async def analyze_tensor(
+        self,
+        model_id: str,
+        tensor_name: str,
+        max_svd: int = 8,
+        *,
+        exact_svd: bool = False,
+    ) -> TensorSpectralSummary:
         raw_tensor = self.loader.load_tensor_slice(model_id, tensor_name)
         tensor = await self.guard.allocate_tensor_slice((model_id, tensor_name), raw_tensor, device="cpu")
 
@@ -39,6 +46,7 @@ class UniversalTensorAnalyzer:
             outlier_ratio = 0.0
 
         singular_values: list[float] = []
+        svd_method = "exact"
         if tensor_f.ndim == 1:
             mat = tensor_f.unsqueeze(0)
         elif tensor_f.ndim > 2:
@@ -46,8 +54,16 @@ class UniversalTensorAnalyzer:
         else:
             mat = tensor_f
 
+        min_dim = min(mat.shape[0], mat.shape[1])
+        use_lowrank = (not exact_svd) and min_dim >= 64 and max_svd < min_dim
         try:
-            svd_res = torch.linalg.svdvals(mat)
+            if use_lowrank:
+                svd_method = "truncated_lowrank"
+                gen = torch.Generator(device="cpu").manual_seed(0)
+                _, svd_res, _ = torch.svd_lowrank(mat, q=min(min_dim, max(max_svd + 4, max_svd)), niter=2, M=None)
+                _ = gen
+            else:
+                svd_res = torch.linalg.svdvals(mat)
             singular_values = [round(float(v), 4) for v in svd_res[:max_svd].tolist()]
         except (torch.linalg.LinAlgError, RuntimeError):
             singular_values = []
@@ -122,6 +138,7 @@ class UniversalTensorAnalyzer:
             l2_norm=round(l2_norm, 4),
             outlier_ratio=round(outlier_ratio, 4),
             singular_values=singular_values,
+            svd_method=svd_method,
             histogram_counts=hist_counts,
             histogram_edges=hist_edges,
             row_norms=row_norms,

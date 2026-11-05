@@ -11,6 +11,7 @@ class LoadModelRequest(BaseModel):
     revision: str = Field("main", pattern=r"^[\w./-]+$", max_length=128)
     allow_pickle: bool = False
     dtype: Literal["float32", "float16", "bfloat16"] = "float32"
+    quantization: Literal["none", "8bit", "4bit"] = "none"
     device: Literal["cpu", "cuda:0", "mps"] | None = None
 
     @model_validator(mode="after")
@@ -29,6 +30,7 @@ class ModelInfo(BaseModel):
     source_revision: str | None
     device: str
     dtype: str
+    quantization: Literal["none", "8bit", "4bit"] = "none"
     num_parameters: int
     parameters: list[LayerInfo]
     base_fingerprint: str

@@ -178,6 +178,13 @@ class TensorLoader:
             if tensor.shape != parameter.shape:
                 raise Conflict("Checkpoint baseline shape changed since registration")
             tensor = tensor.to(parameter.dtype)
+            q_bits = getattr(parameter, "_wf_q_bits", None)
+            if q_bits in {"8bit", "4bit"}:
+                from weightforge.runtime.quantization import attach_quantized_metadata, quantize_tensor_representation
+
+                packed, scales, deq = quantize_tensor_representation(tensor, q_bits)
+                tensor = deq
+                attach_quantized_metadata(tensor, packed, scales, q_bits)
         except AttributeError:
             pass
         expected_hash = self._base_hashes[model_id].get(name)
@@ -231,15 +238,31 @@ class TensorLoader:
             if parameter.shape != tensor.shape:
                 raise Invalid("Parameter write shape mismatch")
             parameter.copy_(tensor.to(device=parameter.device, dtype=parameter.dtype))
+            for attr in ("_wf_q_packed", "_wf_q_scales", "_wf_q_bits"):
+                if hasattr(tensor, attr):
+                    setattr(parameter, attr, getattr(tensor, attr))
 
     def load_tensor_slice(self, model_id: str, tensor_name: str) -> torch.Tensor:
         with self.model_lock(model_id), self.parameter_lock(model_id, tensor_name):
-            return self.parameter(model_id, tensor_name).detach().cpu().clone(memory_format=torch.contiguous_format)
+            param = self.parameter(model_id, tensor_name)
+            cloned = param.detach().cpu().clone(memory_format=torch.contiguous_format)
+            for attr in ("_wf_q_packed", "_wf_q_scales", "_wf_q_bits"):
+                if hasattr(param, attr):
+                    val = getattr(param, attr)
+                    setattr(cloned, attr, val.detach().cpu().clone() if isinstance(val, torch.Tensor) else val)
+            return cloned
 
     def get_all_tensor_names(self, model_id: str) -> list[str]:
         return sorted(self._registered_models.get(model_id, {}))
 
     def compute_tensor_sha256(self, tensor: torch.Tensor) -> str:
+        q_packed = getattr(tensor, "_wf_q_packed", None)
+        q_scales = getattr(tensor, "_wf_q_scales", None)
+        if isinstance(q_packed, torch.Tensor) and isinstance(q_scales, torch.Tensor):
+            h = hashlib.sha256()
+            h.update(q_packed.detach().cpu().contiguous().reshape(-1).view(torch.uint8).numpy().tobytes())
+            h.update(q_scales.detach().cpu().contiguous().reshape(-1).view(torch.uint8).numpy().tobytes())
+            return h.hexdigest()
         tensor_cpu = tensor.detach().cpu().contiguous()
         return hashlib.sha256(tensor_cpu.reshape(-1).view(torch.uint8).numpy().tobytes()).hexdigest()
 

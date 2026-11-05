@@ -42,6 +42,11 @@ from weightforge.services.experiment_spec import (
     ExperimentSpecExecutionReport,
     get_experiment_spec_runner,
 )
+from weightforge.services.jobs import (
+    BackgroundJobStatusResponse,
+    BackgroundJobSubmitRequest,
+    get_job_manager,
+)
 
 router = APIRouter(
     prefix="/api/v1",
@@ -117,6 +122,26 @@ async def handle_mcp_rpc(rpc: MCPJsonRpcRequest):
 @router.post("/experiments/specs/run", response_model=ExperimentSpecExecutionReport)
 async def run_experiment_spec(spec: ExperimentSpec, session_id: str | None = None):
     return await get_experiment_spec_runner().execute(spec, session_id=session_id)
+
+
+@router.post("/jobs", response_model=BackgroundJobStatusResponse)
+async def submit_background_job(req: BackgroundJobSubmitRequest):
+    return get_job_manager().submit(req)
+
+
+@router.get("/jobs", response_model=list[BackgroundJobStatusResponse])
+async def list_background_jobs():
+    return get_job_manager().list_jobs()
+
+
+@router.get("/jobs/{job_id}", response_model=BackgroundJobStatusResponse)
+async def get_background_job(job_id: str):
+    return get_job_manager().get(job_id)
+
+
+@router.post("/jobs/{job_id}/cancel", response_model=BackgroundJobStatusResponse)
+async def cancel_background_job(job_id: str):
+    return get_job_manager().cancel(job_id)
 
 
 @router.post("/agent/session", response_model=CreateSessionResponse)

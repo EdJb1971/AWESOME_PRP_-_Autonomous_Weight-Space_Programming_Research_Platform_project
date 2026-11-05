@@ -130,6 +130,9 @@ class PatchApplicationResult(BaseModel):
     evaluated_state_id: str | None
     evaluated_content_digest: str | None
     candidate_content_digest: str | None
+    requantised: bool = False
+    quantisation_error_l2: float = 0.0
+    quantisation_warning: str | None = None
     budget_cleared: bool = Field(..., description="Whether all configured post-cast budgets passed")
     category: str = Field(..., description="Categorization of the transformation")
 

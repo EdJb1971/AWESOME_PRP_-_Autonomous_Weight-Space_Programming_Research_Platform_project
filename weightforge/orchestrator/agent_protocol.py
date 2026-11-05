@@ -335,9 +335,10 @@ class AgentProtocolOrchestrator:
                     parsed.model_id,
                     parsed.tensor_name,
                     parsed.max_singular_values,
+                    exact_svd=parsed.exact_svd,
                     session_id=req.session_id,
                     enforce_budget=True,
-                    tool_arguments=req.tool_arguments,
+                    tool_arguments=raw_args,
                 )
 
             if req.tool_name == "trace_module":

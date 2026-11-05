@@ -66,6 +66,9 @@ class InspectTensorRequest(BaseModel):
     model_id: str = Field(..., description="Registered model ID")
     tensor_name: str = Field(..., description="Layer or parameter name to analyze")
     max_singular_values: int = Field(8, ge=1, le=64, description="Number of top singular values to extract")
+    exact_svd: bool = Field(
+        False, description="Force exact full SVD instead of truncated/randomized SVD on large matrices"
+    )
 
 
 class TensorSpectralSummary(BaseModel):
@@ -76,6 +79,7 @@ class TensorSpectralSummary(BaseModel):
     l2_norm: float = Field(..., description="Frobenius / L2 norm of parameter values")
     outlier_ratio: float = Field(0.0, description="Fraction of values exceeding 3 standard deviations")
     singular_values: list[float] = Field(default_factory=list, description="Dominant singular values")
+    svd_method: str = Field("exact", description="SVD method used ('exact' or 'truncated_lowrank')")
     histogram_counts: list[int] = Field(default_factory=list, description="16-bin value distribution counts")
     histogram_edges: list[float] = Field(default_factory=list, description="17 bin edges for the value histogram")
     row_norms: list[float] = Field(default_factory=list, description="Sampled/grouped L2 norms across rows")

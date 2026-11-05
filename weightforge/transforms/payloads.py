@@ -100,6 +100,14 @@ def store_payload(before, after, indices=None):
     tensors = {"before": before.contiguous(), "after": after.contiguous()}
     if indices is not None:
         tensors["indices"] = indices.contiguous()
+    for prefix, obj in (("before", before), ("after", after)):
+        q_packed = getattr(obj, "_wf_q_packed", None)
+        q_scales = getattr(obj, "_wf_q_scales", None)
+        q_bits = getattr(obj, "_wf_q_bits", None)
+        if isinstance(q_packed, torch.Tensor) and isinstance(q_scales, torch.Tensor) and q_bits in {"8bit", "4bit"}:
+            tensors[f"{prefix}_q_packed"] = q_packed.detach().cpu().contiguous()
+            tensors[f"{prefix}_q_scales"] = q_scales.detach().cpu().contiguous()
+            tensors[f"{prefix}_q_bits"] = torch.tensor([8 if q_bits == "8bit" else 4], dtype=torch.uint8)
     if sum(t.numel() * t.element_size() for t in tensors.values()) > get_settings().max_patch_blob_bytes:
         raise Invalid("Patch payload exceeds its byte budget")
     root = blob_root()
@@ -134,7 +142,15 @@ def load_payload(record):
         with safe_open(path, framework="pt", device="cpu") as source:
             keys = set(source.keys())
             expected = {"before", "after", "indices"} if record.storage == "sparse" else {"before", "after"}
-            if keys != expected:
+            q_optional = {
+                "before_q_packed",
+                "before_q_scales",
+                "before_q_bits",
+                "after_q_packed",
+                "after_q_scales",
+                "after_q_bits",
+            }
+            if not expected.issubset(keys) or (keys - expected - q_optional):
                 raise StateIntegrityError("Invalid patch payload tensor names")
             shape = [record.touched_elements] if record.storage == "sparse" else record.shape
             dtype = record.dtype.removeprefix("torch.")
@@ -156,6 +172,18 @@ def load_payload(record):
                 count *= dimension
             if indices.numel() != indices.unique().numel() or (indices < 0).any() or (indices >= count).any():
                 raise StateIntegrityError("Invalid sparse payload coordinates")
+        for prefix in ("before", "after"):
+            if f"{prefix}_q_packed" in tensors and f"{prefix}_q_scales" in tensors and f"{prefix}_q_bits" in tensors:
+                from weightforge.runtime.quantization import attach_quantized_metadata
+
+                b_val = int(tensors[f"{prefix}_q_bits"][0].item())
+                bits_str = "8bit" if b_val == 8 else "4bit"
+                attach_quantized_metadata(
+                    tensors[prefix],
+                    tensors[f"{prefix}_q_packed"],
+                    tensors[f"{prefix}_q_scales"],
+                    bits_str,  # type: ignore[arg-type]
+                )
         return tensors
     except (SafetensorError, OSError) as exc:
         raise StateIntegrityError("Invalid safetensors patch payload") from exc

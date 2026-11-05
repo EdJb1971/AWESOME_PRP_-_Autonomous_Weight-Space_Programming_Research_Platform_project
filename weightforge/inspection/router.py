@@ -71,6 +71,7 @@ async def inspect_tensor(req: InspectTensorRequest, session_id: str | None = Non
         req.model_id,
         req.tensor_name,
         req.max_singular_values,
+        exact_svd=req.exact_svd,
         session_id=session_id,
     )
     return result

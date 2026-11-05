@@ -32,6 +32,13 @@ class RollbackManager:
         self._records_lock = threading.RLock()
 
     def compute_sha256(self, tensor):
+        q_packed = getattr(tensor, "_wf_q_packed", None)
+        q_scales = getattr(tensor, "_wf_q_scales", None)
+        if isinstance(q_packed, torch.Tensor) and isinstance(q_scales, torch.Tensor):
+            h = hashlib.sha256()
+            h.update(q_packed.detach().cpu().contiguous().reshape(-1).view(torch.uint8).numpy().tobytes())
+            h.update(q_scales.detach().cpu().contiguous().reshape(-1).view(torch.uint8).numpy().tobytes())
+            return h.hexdigest()
         value = tensor.detach().cpu().contiguous()
         return hashlib.sha256(value.reshape(-1).view(torch.uint8).numpy().tobytes()).hexdigest()
 
@@ -201,6 +208,9 @@ class RollbackManager:
                     candidate.reshape(-1)[values["indices"]] = values["before"]
                 else:
                     candidate.copy_(values["before"])
+                    for attr in ("_wf_q_packed", "_wf_q_scales", "_wf_q_bits"):
+                        if hasattr(values["before"], attr):
+                            setattr(candidate, attr, getattr(values["before"], attr))
                 records.pop(index)
                 self._publish(model_id, name, current, candidate, records)
                 return self.report(model_id, name)
@@ -239,6 +249,9 @@ class RollbackManager:
                 candidate.reshape(-1)[values["indices"]] = values["after"]
             else:
                 candidate.copy_(values["after"])
+                for attr in ("_wf_q_packed", "_wf_q_scales", "_wf_q_bits"):
+                    if hasattr(values["after"], attr):
+                        setattr(candidate, attr, getattr(values["after"], attr))
             self._publish(model_id, name, current, candidate, [*records, record])
             self._used_ids.add(record.patch_id)
             self._identities[record.patch_id] = record.state_manifest()
@@ -385,6 +398,9 @@ class RollbackManager:
                         candidate.reshape(-1)[values["indices"]] = values["after"]
                     else:
                         candidate.copy_(values["after"])
+                        for attr in ("_wf_q_packed", "_wf_q_scales", "_wf_q_bits"):
+                            if hasattr(values["after"], attr):
+                                setattr(candidate, attr, getattr(values["after"], attr))
                 leaves = dict(handle.parameter_hashes)
                 for name, parameter in handle.module.named_parameters(remove_duplicate=False):
                     for target, written in parameters.items():

@@ -22,7 +22,7 @@ export function ModelLoadPanel({ selectedId, onSelect, onUnload }: { selectedId:
     <form className="flex flex-wrap gap-2 items-center" onSubmit={(event) => {
       event.preventDefault();
       const value = source.trim();
-      if (value) load.mutate({ ...(sourceKind === "local" ? { checkpoint_path: value } : { hf_id: value }), allow_pickle: allowPickle, dtype: "float32", revision: "main" });
+      if (value) load.mutate({ ...(sourceKind === "local" ? { checkpoint_path: value } : { hf_id: value }), allow_pickle: allowPickle, dtype: "float32", quantization: "none", revision: "main" });
     }}>
       <label className="text-xs">Source <select aria-label="Model source" value={sourceKind} onChange={(event) => setSourceKind(event.target.value as "local" | "hub")} className="bg-slate-950 p-2 rounded">
         <option value="local">Local directory</option><option value="hub">Download from Hugging Face</option>
