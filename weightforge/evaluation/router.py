@@ -25,13 +25,19 @@ router = APIRouter(
 
 
 @router.post("/run", response_model=EvaluationResult)
-async def run_evaluation(request: EvaluationRequest):
-    return await run_in_threadpool(get_evaluation_engine().run, request)
+async def run_evaluation(request: EvaluationRequest, session_id: str | None = None):
+    from weightforge.services import get_experiment_service
+
+    result, _ = await get_experiment_service().evaluate(request, session_id=session_id)
+    return result
 
 
 @router.post("/comparisons/run", response_model=ComparisonResult)
-async def run_comparison(request: ComparisonRequest):
-    return await run_in_threadpool(get_comparison_service().run, request)
+async def run_comparison(request: ComparisonRequest, session_id: str | None = None):
+    from weightforge.services import get_experiment_service
+
+    result, _ = await get_experiment_service().compare(request, session_id=session_id)
+    return result
 
 
 @router.get("/comparisons/{comparison_id}", response_model=ComparisonResult)
@@ -40,8 +46,11 @@ def get_comparison(comparison_id: str):
 
 
 @router.post("/regressions/run", response_model=RegressionReport)
-async def run_regression(request: RegressionRequest):
-    return await run_in_threadpool(get_regression_service().run, request)
+async def run_regression(request: RegressionRequest, session_id: str | None = None):
+    from weightforge.services import get_experiment_service
+
+    result, _ = await get_experiment_service().run_regression(request, session_id=session_id)
+    return result
 
 
 @router.get("/regressions/{regression_id}", response_model=RegressionReport)
@@ -65,8 +74,11 @@ def get_dataset_split_leakage(dataset_id: str):
 
 
 @router.post("/final/run", response_model=FinalEvaluationReport)
-async def run_final_evaluation(request: FinalEvaluationRequest):
-    return await run_in_threadpool(get_contamination_service().run_final, request)
+async def run_final_evaluation(request: FinalEvaluationRequest, session_id: str | None = None):
+    from weightforge.services import get_experiment_service
+
+    result, _ = await get_experiment_service().run_final_evaluation(request, session_id=session_id)
+    return result
 
 
 @router.get("/final/{final_evaluation_id}", response_model=FinalEvaluationReport)

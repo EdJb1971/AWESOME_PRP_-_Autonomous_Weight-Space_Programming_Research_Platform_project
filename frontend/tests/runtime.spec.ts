@@ -200,3 +200,33 @@ test("unsafe load paths show a useful failure", async ({ page }) => {
   await expect(panel.getByRole("alert")).toContainText("outside permitted directories");
   await expect(panel.getByText("No real models loaded.")).toBeVisible();
 });
+
+test("records direct UI actions in the model's auto-created scratch experiment lineage", async ({ page, request }) => {
+  const token = "test-only-token-" + "0".repeat(32);
+  const auth = { Authorization: `Bearer ${token}` };
+  const models = await request.get("/api/v1/models", { headers: auth });
+  for (const model of await models.json()) await request.delete(`/api/v1/models/${model.model_id}`, { headers: auth });
+  await page.addInitScript(value => sessionStorage.setItem("weightforge.authToken", value), token);
+  await page.goto("/explorer");
+  const loader = page.getByRole("region", { name: "Model runtime" });
+  await loader.getByLabel("Checkpoint path or Hub ID").fill("browser-tiny");
+  const loaded = page.waitForResponse(response => response.url().endsWith("/models/load") && response.request().method() === "POST");
+  await loader.getByRole("button", { name: "Load model", exact: true }).click();
+  const model = await (await loaded).json();
+
+  await request.post("/api/v1/transforms/apply", {
+    headers: auth,
+    data: {
+      model_id: model.model_id,
+      target_layer: "lm_head.weight",
+      operation: "sparse_edit",
+      indices: [[6, 0]],
+      values: [0.5],
+    },
+  });
+
+  await page.getByRole("link", { name: "Manual Tools" }).click();
+  await expect(page.getByText(`Scratch workbench experiment for ${model.model_id}`)).toBeVisible();
+  await expect(page.getByText("apply_patch")).toBeVisible();
+  await expect(page.getByText(/State:/)).toBeVisible();
+});

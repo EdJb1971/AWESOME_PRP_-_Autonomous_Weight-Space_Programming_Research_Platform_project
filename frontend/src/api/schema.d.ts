@@ -2191,16 +2191,28 @@ export interface components {
         LineageStepNode: {
             /** Action */
             action: string;
+            /** Content Digest */
+            content_digest?: string | null;
             /** Metrics */
             metrics?: {
                 [key: string]: unknown;
             };
+            /** Output Summary */
+            output_summary?: {
+                [key: string]: unknown;
+            };
             /** Phase */
             phase: string;
+            /** State Id */
+            state_id?: string | null;
             /** Step Id */
             step_id: string;
             /** Timestamp */
             timestamp: string;
+            /** Tool Arguments */
+            tool_arguments?: {
+                [key: string]: unknown;
+            };
         };
         /** LoadModelRequest */
         LoadModelRequest: {
@@ -3584,7 +3596,9 @@ export type $defs = Record<string, never>;
 export interface operations {
     causal_intervene_api_v1_activations_intervene_post: {
         parameters: {
-            query?: never;
+            query?: {
+                session_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3689,7 +3703,9 @@ export interface operations {
     };
     trace_activations_api_v1_activations_trace_post: {
         parameters: {
-            query?: never;
+            query?: {
+                session_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5023,7 +5039,9 @@ export interface operations {
     };
     run_comparison_api_v1_evaluations_comparisons_run_post: {
         parameters: {
-            query?: never;
+            query?: {
+                session_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5231,7 +5249,9 @@ export interface operations {
     };
     run_final_evaluation_api_v1_evaluations_final_run_post: {
         parameters: {
-            query?: never;
+            query?: {
+                session_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5647,7 +5667,9 @@ export interface operations {
     };
     run_regression_api_v1_evaluations_regressions_run_post: {
         parameters: {
-            query?: never;
+            query?: {
+                session_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5855,7 +5877,9 @@ export interface operations {
     };
     run_evaluation_api_v1_evaluations_run_post: {
         parameters: {
-            query?: never;
+            query?: {
+                session_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6457,7 +6481,9 @@ export interface operations {
     };
     inspect_model_api_v1_models_inspect_post: {
         parameters: {
-            query?: never;
+            query?: {
+                session_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6562,7 +6588,9 @@ export interface operations {
     };
     inspect_tensor_api_v1_models_inspect_tensor_post: {
         parameters: {
-            query?: never;
+            query?: {
+                session_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -7082,7 +7110,9 @@ export interface operations {
     };
     run_intervention_api_v1_models__model_id__interventions_post: {
         parameters: {
-            query?: never;
+            query?: {
+                session_id?: string | null;
+            };
             header?: never;
             path: {
                 model_id: string;
@@ -7189,7 +7219,9 @@ export interface operations {
     };
     run_sweep_api_v1_models__model_id__interventions_sweep_post: {
         parameters: {
-            query?: never;
+            query?: {
+                session_id?: string | null;
+            };
             header?: never;
             path: {
                 model_id: string;
@@ -7613,7 +7645,9 @@ export interface operations {
     };
     revert_patch_api_v1_models__model_id__patches__patch_id__revert_post: {
         parameters: {
-            query?: never;
+            query?: {
+                session_id?: string | null;
+            };
             header?: never;
             path: {
                 model_id: string;
@@ -8034,7 +8068,9 @@ export interface operations {
     };
     trace_selected_module_api_v1_models__model_id__trace_post: {
         parameters: {
-            query?: never;
+            query?: {
+                session_id?: string | null;
+            };
             header?: never;
             path: {
                 model_id: string;
@@ -8141,7 +8177,9 @@ export interface operations {
     };
     trace_tokens_api_v1_models__model_id__traces_post: {
         parameters: {
-            query?: never;
+            query?: {
+                session_id?: string | null;
+            };
             header?: never;
             path: {
                 model_id: string;
@@ -8762,7 +8800,9 @@ export interface operations {
     };
     apply_transform_patch_api_v1_transforms_apply_post: {
         parameters: {
-            query?: never;
+            query?: {
+                session_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -8975,7 +9015,9 @@ export interface operations {
     };
     rollback_transform_patch_api_v1_transforms_rollback_post: {
         parameters: {
-            query?: never;
+            query?: {
+                session_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;

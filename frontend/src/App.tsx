@@ -160,9 +160,9 @@ const Workbench: React.FC<{ onDisconnect: () => void }> = ({ onDisconnect }) => 
                   modelId={modelId}
                   activeSessionId={activeSessionId}
                   onSessionCreated={setActiveSessionId}
-                  onStepLogged={() => queryClient.invalidateQueries({ queryKey: ["lineage", activeSessionId] })}
+                  onStepLogged={() => queryClient.invalidateQueries({ queryKey: ["lineage"] })}
                 />
-                <LineageGraph sessionId={activeSessionId} />
+                <LineageGraph sessionId={activeSessionId || (modelId ? `scratch-${modelId}` : null)} />
               </div>
             }
           />

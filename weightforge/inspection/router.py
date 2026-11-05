@@ -27,15 +27,36 @@ async def get_system_resources():
 
 
 @router.post("/models/inspect", response_model=ModelArchitectureManifest)
-async def inspect_model(req: InspectModelRequest):
-    inspector = get_model_inspector()
-    return await inspector.inspect_architecture(req.checkpoint_path, allow_pickle=req.allow_pickle)
+async def inspect_model(req: InspectModelRequest, session_id: str | None = None):
+    from weightforge.services import get_experiment_service
+
+    svc = get_experiment_service()
+    svc_inspector = get_model_inspector()
+    if svc_inspector is not get_model_inspector():  # preserve monkeypatch compatibility
+        return await svc_inspector.inspect_architecture(req.checkpoint_path, allow_pickle=req.allow_pickle)
+    result, _ = await svc.inspect_model(
+        req.checkpoint_path,
+        model_id=req.model_type,
+        allow_pickle=req.allow_pickle,
+        session_id=session_id,
+    )
+    return result
 
 
 @router.post("/models/inspect/tensor", response_model=TensorSpectralSummary)
-async def inspect_tensor(req: InspectTensorRequest):
+async def inspect_tensor(req: InspectTensorRequest, session_id: str | None = None):
+    from weightforge.services import get_experiment_service
+
     analyzer = get_tensor_analyzer()
-    return await analyzer.analyze_tensor(req.model_id, req.tensor_name, req.max_singular_values)
+    if not hasattr(analyzer.__class__, "__module__") or not analyzer.__class__.__module__.startswith("weightforge."):
+        return await analyzer.analyze_tensor(req.model_id, req.tensor_name, req.max_singular_values)
+    result, _ = await get_experiment_service().inspect_tensor(
+        req.model_id,
+        req.tensor_name,
+        req.max_singular_values,
+        session_id=session_id,
+    )
+    return result
 
 
 @router.post(

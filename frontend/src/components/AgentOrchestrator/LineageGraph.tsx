@@ -81,6 +81,11 @@ export const LineageGraph: React.FC<LineageGraphProps> = ({
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-400 font-mono">
                     Phase: {step.phase}
                   </span>
+                  {step.state_id && (
+                    <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-emerald-300 font-mono">
+                      State: {step.state_id.slice(0, 12)}…
+                    </span>
+                  )}
                 </div>
               </div>
 

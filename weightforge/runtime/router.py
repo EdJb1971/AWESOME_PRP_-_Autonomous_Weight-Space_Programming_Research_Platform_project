@@ -9,12 +9,11 @@ from weightforge.activations.intervention_schemas import (
     VectorRequest,
 )
 from weightforge.activations.intervention_vectors import load_direction
-from weightforge.activations.real_interventions import create_vector, intervene, sweep_interventions
+from weightforge.activations.real_interventions import create_vector
 from weightforge.activations.real_tracer import (
     RealTraceRequest,
     RealTraceResult,
     load_cached_activations,
-    trace_real_model,
 )
 from weightforge.core.auth import require_token
 from weightforge.core.errors import ERROR_RESPONSES
@@ -26,7 +25,6 @@ from weightforge.runtime.structure import (
     ModuleTraceRequest,
     ModuleTraceResult,
     model_structure,
-    trace_module,
 )
 from weightforge.transforms.journals import JournalSummary, list_journals
 from weightforge.transforms.manifest_validator import VerificationReport
@@ -81,13 +79,19 @@ def get_structure(model_id: str):
 
 
 @router.post("/{model_id}/trace", response_model=ModuleTraceResult)
-def trace_selected_module(model_id: str, request: ModuleTraceRequest):
-    return trace_module(model_id, request)
+async def trace_selected_module(model_id: str, request: ModuleTraceRequest, session_id: str | None = None):
+    from weightforge.services import get_experiment_service
+
+    result, _ = await get_experiment_service().trace_module(model_id, request, session_id=session_id)
+    return result
 
 
 @router.post("/{model_id}/traces", response_model=RealTraceResult)
-def trace_tokens(model_id: str, request: RealTraceRequest):
-    return trace_real_model(model_id, request)
+async def trace_tokens(model_id: str, request: RealTraceRequest, session_id: str | None = None):
+    from weightforge.services import get_experiment_service
+
+    result, _ = await get_experiment_service().trace_tokens(model_id, request, session_id=session_id)
+    return result
 
 
 @router.get("/{model_id}/traces/{trace_id}", response_model=RealTraceResult)
@@ -96,13 +100,19 @@ def cached_trace(model_id: str, trace_id: str):
 
 
 @router.post("/{model_id}/interventions", response_model=InterventionResult)
-def run_intervention(model_id: str, request: InterventionRequest):
-    return intervene(model_id, request)
+async def run_intervention(model_id: str, request: InterventionRequest, session_id: str | None = None):
+    from weightforge.services import get_experiment_service
+
+    result, _ = await get_experiment_service().intervene(model_id, request, session_id=session_id)
+    return result
 
 
 @router.post("/{model_id}/interventions/sweep", response_model=SweepResult)
-def run_sweep(model_id: str, request: SweepRequest):
-    return sweep_interventions(model_id, request)
+async def run_sweep(model_id: str, request: SweepRequest, session_id: str | None = None):
+    from weightforge.services import get_experiment_service
+
+    result, _ = await get_experiment_service().sweep_interventions(model_id, request, session_id=session_id)
+    return result
 
 
 @router.post("/{model_id}/vectors", response_model=VectorInfo)
@@ -124,8 +134,11 @@ def patch_stack(model_id: str):
 
 
 @router.post("/{model_id}/patches/{patch_id}/revert", response_model=VerificationReport)
-def revert_patch(model_id: str, patch_id: str):
-    return get_rollback_manager().revert(model_id, patch_id)
+async def revert_patch(model_id: str, patch_id: str, session_id: str | None = None):
+    from weightforge.services import get_experiment_service
+
+    result, _ = await get_experiment_service().revert_patch(model_id, patch_id, session_id=session_id)
+    return result
 
 
 @router.post("/{model_id}/patches/replay", response_model=VerificationReport)

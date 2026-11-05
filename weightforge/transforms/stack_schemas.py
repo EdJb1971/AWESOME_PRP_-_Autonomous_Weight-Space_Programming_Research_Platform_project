@@ -28,7 +28,7 @@ class PatchRecord(BaseModel):
     provenance: OperationProvenance
 
     def state_manifest(self) -> dict:
-        return self.model_dump(exclude={"before_hash", "after_hash", "provenance"})
+        return self.model_dump(exclude={"patch_id", "before_hash", "after_hash", "provenance"})
 
 
 class PatchStack(BaseModel):

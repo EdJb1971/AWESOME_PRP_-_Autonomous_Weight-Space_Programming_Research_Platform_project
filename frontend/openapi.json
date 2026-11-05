@@ -2988,14 +2988,41 @@
             "title": "Action",
             "type": "string"
           },
+          "content_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Digest"
+          },
           "metrics": {
             "additionalProperties": true,
             "title": "Metrics",
             "type": "object"
           },
+          "output_summary": {
+            "additionalProperties": true,
+            "title": "Output Summary",
+            "type": "object"
+          },
           "phase": {
             "title": "Phase",
             "type": "string"
+          },
+          "state_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Id"
           },
           "step_id": {
             "title": "Step Id",
@@ -3004,6 +3031,11 @@
           "timestamp": {
             "title": "Timestamp",
             "type": "string"
+          },
+          "tool_arguments": {
+            "additionalProperties": true,
+            "title": "Tool Arguments",
+            "type": "object"
           }
         },
         "required": [
@@ -6687,6 +6719,24 @@
     "/api/v1/activations/intervene": {
       "post": {
         "operationId": "causal_intervene_api_v1_activations_intervene_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -6813,6 +6863,24 @@
     "/api/v1/activations/trace": {
       "post": {
         "operationId": "trace_activations_api_v1_activations_trace_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -8528,6 +8596,24 @@
     "/api/v1/evaluations/comparisons/run": {
       "post": {
         "operationId": "run_comparison_api_v1_evaluations_comparisons_run_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -8781,6 +8867,24 @@
     "/api/v1/evaluations/final/run": {
       "post": {
         "operationId": "run_final_evaluation_api_v1_evaluations_final_run_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -9287,6 +9391,24 @@
     "/api/v1/evaluations/regressions/run": {
       "post": {
         "operationId": "run_regression_api_v1_evaluations_regressions_run_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -9555,6 +9677,24 @@
     "/api/v1/evaluations/run": {
       "post": {
         "operationId": "run_evaluation_api_v1_evaluations_run_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -10288,6 +10428,24 @@
     "/api/v1/models/inspect": {
       "post": {
         "operationId": "inspect_model_api_v1_models_inspect_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -10414,6 +10572,24 @@
     "/api/v1/models/inspect/tensor": {
       "post": {
         "operationId": "inspect_tensor_api_v1_models_inspect_tensor_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -11073,6 +11249,22 @@
               "title": "Model Id",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
           }
         ],
         "requestBody": {
@@ -11209,6 +11401,22 @@
             "schema": {
               "title": "Model Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
             }
           }
         ],
@@ -11757,6 +11965,22 @@
               "title": "Patch Id",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
           }
         ],
         "responses": {
@@ -12285,6 +12509,22 @@
               "title": "Model Id",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
           }
         ],
         "requestBody": {
@@ -12421,6 +12661,22 @@
             "schema": {
               "title": "Model Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
             }
           }
         ],
@@ -13202,6 +13458,24 @@
     "/api/v1/transforms/apply": {
       "post": {
         "operationId": "apply_transform_patch_api_v1_transforms_apply_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -13479,6 +13753,24 @@
     "/api/v1/transforms/rollback": {
       "post": {
         "operationId": "rollback_transform_patch_api_v1_transforms_rollback_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {

@@ -8,15 +8,15 @@
 
 ## Where we are
 
-> **Last updated:** 2026-11-05 · **Phase:** 3 complete (M2 reached; next is Phase 4 unified service layer)
+> **Last updated:** 2026-11-05 · **Phase:** 4 (unified service layer complete; next is typed experiment DAG)
 >
-> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify · 2.2 Durable journals/restart restore · 2.3 Hardened edits/budgets/preview/uploads · 2.4 Verified checkpoint saving · 3.1 Dataset registry · 3.2 Evaluation engine · 3.3 Controls/statistics · 3.4 Off-target regression suite · 3.5 Contamination controls
+> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify · 2.2 Durable journals/restart restore · 2.3 Hardened edits/budgets/preview/uploads · 2.4 Verified checkpoint saving · 3.1 Dataset registry · 3.2 Evaluation engine · 3.3 Controls/statistics · 3.4 Off-target regression suite · 3.5 Contamination controls · 4.1 One service layer
 >
-> **Next:** **4.1 One service layer.** Unify inspect, trace, intervene, apply, revert and evaluate under `services/` with an automatic scratch `Experiment` context so REST routes and agent tools write identical lineage and state provenance.
+> **Next:** **4.2 Typed experiment DAG.** Versioned experiment specifications, Alembic-managed `experiments`/`runs`/`patches`/`evaluations`/`datasets` tables with branching (`parent_run_id`), and multi-parameter/stack candidate controls.
 >
-> **Research alignment (2026-11-05):** Generic objectives, analysis-only experiments, conversational/relational evaluation, external-checkpoint comparison and selective restoration are explicit planned requirements. See [experiment design](docs/experiment-design.md). Phase 3 evaluation, controls, off-target preservation gates and contamination/exposure controls are now complete; unified experiment services and the typed DAG follow in Phase 4.
+> **Research alignment (2026-11-05):** Generic objectives, analysis-only experiments, conversational/relational evaluation, external-checkpoint comparison and selective restoration are explicit planned requirements. See [experiment design](docs/experiment-design.md). Phase 3 and the unified 4.1 service layer are complete; the typed experiment DAG and multi-patch controls follow in 4.2.
 >
-> **State of the build:** Through 3.5 (Milestone M2 complete), locked `test` splits require a frozen confirmatory protocol (`POST /evaluations/protocols/freeze`) and the explicit final-evaluation action (`POST /evaluations/final/run`), rate-limited by atomic SQLite exposure updates under a unique constraint (`WEIGHTFORGE_MAX_TEST_EXPOSURES`). Cross-split `group_id` overlaps are rejected by default or explicitly recorded as contaminated on override; derivation splits forbid `"test"`; and the substring leakage blocklist is replaced by allowlist-by-schema response projection. Local T1 855 passed / 11 skips and all 16 browser tests passed. Next is 4.1. [Details](docs/contamination-controls.md), [implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main/weightforge/evaluation/contamination.py), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain).
+> **State of the build:** Through 4.1, all core operations (inspect, trace, intervene, apply, revert, evaluate, compare, regression, final evaluation) execute through `weightforge/services/experiment_service.py` inside an `ExperimentContext`. Direct UI/REST calls automatically resolve or create a `scratch-{model_id}` experiment when no `session_id` is passed, recording identical lineage records, `state_id` and `content_digest` as agent tool calls. Local T1 857 passed / 11 skips and all 17 browser tests passed. Next is 4.2. [Details](docs/unified-services.md), [implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main/weightforge/services/experiment_service.py), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain).
 >
 > Update this block at the end of every slice. Conventions and gotchas: [AGENTS.md](AGENTS.md).
 
@@ -471,12 +471,14 @@ Goal: close seam **S1**. Each `model_id` refers to one live `nn.Module` with a r
 
 ## Phase 4: Unified experiments & catalog (→ M3, part 1)
 
-### - [ ] 4.1 One service layer (M)
+### - [x] 4.1 One service layer (M) ✅ 2026-11-05
 - **Scope**
   - All operations (inspect, trace, intervene, apply, revert, evaluate) go through `services/`. REST routes and agent tools are thin adapters over the *same* functions.
   - Every call happens inside an **Experiment** context. The UI auto-creates a "scratch" experiment, so the direct UI paths also leave provenance.
 - **Done when (T1):** the same patch applied through the REST route or through an agent tool produces identical lineage records, the same `state_id` and the same `content_digest`.
 - **Fixes:** S2.
+
+> **As built (4.1):** Added `weightforge/services/experiment_service.py` (`get_experiment_service`) unifying model/tensor inspection, module/token/legacy tracing, real/legacy interventions and sweeps, patch apply/rollback/revert, and evaluations (`evaluate`, `compare`, `run_regression`, `run_final_evaluation`). Every call executes inside an `ExperimentContext`: agent tool calls pass their `session_id` with budget enforcement, while direct REST/UI calls resolve an optional `session_id` or automatically create `scratch-{model_id}`. Dry-run previews do not write lineage. `PatchRecord.state_manifest()` excludes the per-call `patch_id` UUID so identical semantic edits produce the exact same logical `state_id`, `content_digest` (**R1**) and lineage step records whether invoked via REST or via `/agent/tool_call`. The workbench `LineageGraph` automatically displays `scratch-{modelId}` when no explicit agent session is selected. Local T1 857 passed / 11 skips and all 17 browser tests pass. [Details](docs/unified-services.md), [implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main/weightforge/services/experiment_service.py), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain).
 
 ### - [ ] 4.2 Typed experiment DAG (L)
 - **Scope**

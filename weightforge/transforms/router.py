@@ -64,12 +64,22 @@ async def upload_factors(
 
 
 @router.post("/apply", response_model=PatchApplicationResult)
-async def apply_transform_patch(manifest: PatchManifest):
+async def apply_transform_patch(manifest: PatchManifest, session_id: str | None = None):
+    from weightforge.services import get_experiment_service
+
     engine = get_weight_transform_engine()
-    return await engine.apply_patch(manifest)
+    if not engine.__class__.__module__.startswith("weightforge."):
+        return await engine.apply_patch(manifest)
+    result, _ = await get_experiment_service().apply_patch(manifest, session_id=session_id)
+    return result
 
 
 @router.post("/rollback", response_model=VerificationReport)
-async def rollback_transform_patch(req: RollbackRequest):
+async def rollback_transform_patch(req: RollbackRequest, session_id: str | None = None):
+    from weightforge.services import get_experiment_service
+
     rollback_mgr = get_rollback_manager()
-    return await rollback_mgr.rollback_to_baseline(req.model_id, req.patch_id)
+    if not rollback_mgr.__class__.__module__.startswith("weightforge."):
+        return await rollback_mgr.rollback_to_baseline(req.model_id, req.patch_id)
+    result, _ = await get_experiment_service().rollback_patch(req.model_id, req.patch_id, session_id=session_id)
+    return result

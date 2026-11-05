@@ -53,6 +53,12 @@ async def execute_agent_tool_call(req: ToolCallRequest):
 async def get_session_lineage(session_id: str):
     tracker = get_lineage_tracker()
     lineage = await tracker.get_experiment_lineage(session_id)
+    if not lineage and session_id.startswith("scratch-"):
+        model_id = session_id.removeprefix("scratch-")
+        from weightforge.services import get_experiment_service
+
+        await get_experiment_service().resolve_context(session_id=None, model_id=model_id)
+        lineage = await tracker.get_experiment_lineage(session_id)
     if not lineage:
         raise NotFound(f"Experiment lineage for session '{session_id}' not found")
     return lineage

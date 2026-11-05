@@ -18,6 +18,10 @@ class LineageStepNode(BaseModel):
     phase: str
     action: str
     metrics: dict[str, Any] = Field(default_factory=dict)
+    tool_arguments: dict[str, Any] = Field(default_factory=dict)
+    output_summary: dict[str, Any] = Field(default_factory=dict)
+    state_id: str | None = None
+    content_digest: str | None = None
     timestamp: str
 
 
@@ -133,18 +137,28 @@ class LineageTracker:
             )
             steps = steps_res.scalars().all()
 
-            step_nodes = [
-                LineageStepNode(
-                    step_id=s.step_id,
-                    phase=s.phase,
-                    action=s.action,
-                    metrics=s.metrics or {},
-                    timestamp=s.timestamp.isoformat()
-                    if s.timestamp
-                    else datetime.datetime.now(datetime.UTC).isoformat(),
+            step_nodes = []
+            for s in steps:
+                summary = s.output_summary if isinstance(s.output_summary, dict) else {}
+                step_nodes.append(
+                    LineageStepNode(
+                        step_id=s.step_id,
+                        phase=s.phase,
+                        action=s.action,
+                        metrics=s.metrics or {},
+                        tool_arguments=s.tool_arguments if isinstance(s.tool_arguments, dict) else {},
+                        output_summary=summary,
+                        state_id=summary.get("state_id")
+                        or summary.get("source_state_id")
+                        or summary.get("post_state_id"),
+                        content_digest=summary.get("content_digest")
+                        or summary.get("source_content_digest")
+                        or summary.get("post_content_digest"),
+                        timestamp=s.timestamp.isoformat()
+                        if s.timestamp
+                        else datetime.datetime.now(datetime.UTC).isoformat(),
+                    )
                 )
-                for s in steps
-            ]
 
             return ExperimentLineageResponse(
                 session_id=sess.session_id,
