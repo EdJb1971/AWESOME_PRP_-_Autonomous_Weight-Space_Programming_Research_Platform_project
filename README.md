@@ -135,4 +135,8 @@ Produced deterministically by `.venv\Scripts\python -m scripts.benchmark_perform
 
 The project is motivated by [Weight-Space Programming](https://rikiyat.github.io/blog/weight-space-programming/). The planned sequence is one live model runtime, trustworthy persistent edits, real dataset evaluation, reproducible catalog artifacts, then supervised agents. Successes and negative results must both be recorded. The roadmap distinguishes exact weights (R1), exact outputs in the same environment (R2), numerical equivalence (R3) and statistical evaluation equivalence (R4); these are design requirements, not current platform-wide guarantees.
 
-The original generated `ARCHITECTURE.json`, `CONTRACTS.json` and `BUILD_REPORT.json` are archived in [docs/generated/](docs/generated/). They are historical output and contradict the current system. Use the roadmap status block, architecture change log and generated OpenAPI as the current references.
+The original generated `ARCHITECTURE.json`, `CONTRACTS.json` and `BUILD_REPORT.json` are archived in [docs/generated/](docs/generated/). They are historical output and contradict the current system. Use [ROADMAP.md](ROADMAP.md), [ARCHITECTURE.md](ARCHITECTURE.md), [docs/user-guide.md](docs/user-guide.md), and the generated OpenAPI (`frontend/openapi.json`) as the authoritative references.
+
+## Licence
+
+WeightForge is distributed under the **WeightForge Research and Collaboration Licence (Version 2.0)** — see [LICENSE.md](LICENSE.md). Copyright © 2026–present Edward Jonathan Bentley. All rights reserved.
