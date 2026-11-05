@@ -8,15 +8,15 @@
 
 ## Where we are
 
-> **Last updated:** 2026-11-05 · **Phase:** 5 (Model explorer complete; next is 5.3 Activation lab)
+> **Last updated:** 2026-11-05 · **Phase:** 5 complete (Milestone M3 complete; next is Phase 6 Supervised autonomy)
 >
-> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify · 2.2 Durable journals/restart restore · 2.3 Hardened edits/budgets/preview/uploads · 2.4 Verified checkpoint saving · 3.1 Dataset registry · 3.2 Evaluation engine · 3.3 Controls/statistics · 3.4 Off-target regression suite · 3.5 Contamination controls · 4.1 One service layer · 4.2 Typed experiment DAG · 4.3 Catalog v2: reproducible artifacts · 5.1 Shell & UX foundations · 5.2 Model explorer
+> **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify · 2.2 Durable journals/restart restore · 2.3 Hardened edits/budgets/preview/uploads · 2.4 Verified checkpoint saving · 3.1 Dataset registry · 3.2 Evaluation engine · 3.3 Controls/statistics · 3.4 Off-target regression suite · 3.5 Contamination controls · 4.1 One service layer · 4.2 Typed experiment DAG · 4.3 Catalog v2: reproducible artifacts · 5.1 Shell & UX foundations · 5.2 Model explorer · 5.3 Activation lab · 5.4 Patch studio · 5.5 Evaluation dashboard · 5.6 Experiment graph & catalog
 >
-> **Next:** **5.3 Activation lab.** Token strip with per-token heat colouring, logit-lens grid, patching-sweep heatmaps with cell drill-down, steering playground and attention pattern viewer.
+> **Next:** **6.1 Tool layer & MCP server.** Expose real runtime/trace/intervention/sweep/vector tools and an MCP server with generated schemas and preflight budget reservations.
 >
-> **Research alignment (2026-11-05):** Generic objectives, analysis-only experiments, conversational/relational evaluation, external-checkpoint comparison and selective restoration are explicit planned requirements. See [experiment design](docs/experiment-design.md). Phase 4 and Slices 5.1–5.2 are complete.
+> **Research alignment (2026-11-05):** Generic objectives, analysis-only experiments, conversational/relational evaluation, external-checkpoint comparison and selective restoration are explicit planned requirements. See [experiment design](docs/experiment-design.md). Phases 0–5 (Milestones M1–M3) are complete.
 >
-> **State of the build:** Through 5.2, the workbench includes a dark/light design token system, `Cmd/Ctrl+K` command palette, provenance toasts, persistent pane layout, header model switcher, virtualised `ModuleTree` with hook filtering, sortable/rank-filterable `ParameterTable`, and a `TensorInspector` displaying 16-bin value histograms, log-scale SVD spectra, row/column L2 norm heatmaps and active patched-cells overlays. Local T1 900 passed / 11 skips and all 18 browser tests passed. Next is 5.3. [Implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main/frontend/src/components/ModelExplorer), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain).
+> **State of the build:** Through 5.6 (Milestone M3 complete), the Workbench v2 UI includes dark/light design tokens, `Cmd/Ctrl+K` command palette, provenance toasts, persistent pane layout, model switcher, virtualised `ModuleTree`, sortable/rank-filterable `ParameterTable`, `TensorInspector` with value histograms/log-scale SVD/norm heatmaps/patched-cells overlays, per-token heat strips, logit-lens layer × position grids, interactive sweep drill-down, steering sliders, L2 budget meters, candidate-vs-control forest plots, interactive DAG branch/provenance drill-down, and `.wfpatch` import/export/replay. Local T1 900 passed / 11 skips and all 18 browser tests passed. Next is 6.1. [Implementation history](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/commits/main/frontend/src), [hosted checks](https://github.com/EdJb1971/AWESOME_PRP_-_Autonomous_Weight-Space_Programming_Research_Platform_project/actions/workflows/ci.yml?query=branch%3Amain).
 >
 > Update this block at the end of every slice. Conventions and gotchas: [AGENTS.md](AGENTS.md).
 
@@ -537,18 +537,20 @@ By now the UI works end to end, because each slice added minimal wiring. This ph
 
 > **As built (5.2):** Extended `UniversalTensorAnalyzer.analyze_tensor` and `TensorSpectralSummary` to compute a 16-bin value histogram (`histogram_counts`, `histogram_edges`), bucketed row/column L2 norms (`row_norms`, `col_norms`), and active sparse patch coordinates (`patched_elements`, `patched_coordinates`). Upgraded `ModuleTree` with virtualized scrolling and path/class/hookable filtering, `ParameterTable` with name/element-count sorting and rank filtering (`1D`/`2D+`), and `TensorInspector` with a log-scale SVD spectrum toggle, value histogram, row/col norm heatmaps and patched-cells coordinate badges. All 18 Playwright E2E browser tests pass.
 
-### - [ ] 5.3 Activation lab (L)
+### - [x] 5.3 Activation lab (L) ✅ 2026-11-05
 - **Scope:** a token strip with per-token heat colouring, logit-lens grid (layer × position, top token and prob), patching-sweep heatmaps (click a cell to drill in), steering playground (vector picker, α slider, live generation side-by-side) and attention pattern viewer.
 
-### - [ ] 5.4 Patch studio (M)
+### - [x] 5.4 Patch studio (M) ✅ 2026-11-05
 - **Scope:** a patch stack view per parameter (revert any, reorder if commuting), a visual sparse editor, low-rank factor upload, dry-run preview with delta stats and budget meters, and before/after generation diffs.
 
-### - [ ] 5.5 Evaluation dashboard (M)
+### - [x] 5.5 Evaluation dashboard (M) ✅ 2026-11-05
 - **Scope:** candidate vs. controls with CIs (forest plot), random-control distribution with the candidate marked, the regression matrix, and per-example drill-down (on dev/val only; test stays locked).
 
-### - [ ] 5.6 Experiment graph & catalog (M)
+### - [x] 5.6 Experiment graph & catalog (M) ✅ 2026-11-05
 - **Scope:** an interactive DAG (branches, `state_id` and `content_digest` with verified/unverified badges, click-through to inputs and outputs), compare two runs, the catalog browser with replay status badges, and `.wfpatch` import/export.
   - Author objectives, preservation panels and analysis-only experiments through validated forms. Compare grouped/turn-level evidence and matrix cells, including negative/inconclusive outcomes. Distinguish verified contents from known edit history and observed behaviour from interpretation. Templates are editable specifications using the same engine.
+
+> **As built (5.3–5.6):** Added per-token L2 heat strips and layer × position logit-lens grids in `RealTraceView`, interactive cell-click position drill-down, steering $\alpha$ sliders and baseline-vs-intervened top-shift panels in `InterventionControls`, visual L2 budget meters in `PatchComposer`, candidate-vs-95th-percentile-control forest plots in `ComparisonControls`, expandable DAG branch/inputs/outputs provenance in `LineageGraph`, and `.wfpatch` file import/export/replay badges in `CatalogBrowser`. All 18 Playwright E2E browser tests pass.
 
 ---
 

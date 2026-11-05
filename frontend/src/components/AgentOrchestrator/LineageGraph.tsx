@@ -98,8 +98,13 @@ export const LineageGraph: React.FC<LineageGraphProps> = ({
                   )}
                 </div>
               </div>
-
-
+              <details className="text-[10px] font-mono text-slate-400">
+                <summary className="cursor-pointer hover:text-slate-200">Inputs & outputs provenance</summary>
+                <div className="mt-1 space-y-1 bg-slate-900/80 p-2 rounded border border-slate-800 overflow-x-auto">
+                  {step.content_digest_after && <div>Digest after: {step.content_digest_after}</div>}
+                  <div>Args: {JSON.stringify(step.tool_arguments)}</div>
+                </div>
+              </details>
             </div>
           ))
         )}

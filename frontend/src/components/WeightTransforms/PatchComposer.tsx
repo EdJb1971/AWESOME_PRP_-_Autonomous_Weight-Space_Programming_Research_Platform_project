@@ -112,6 +112,20 @@ export function PatchComposer({ modelId, selectedTensor, onPatchApplied }: Props
           <div><dt>Cast rounding L2</dt><dd>{result.rounding_l2.toPrecision(6)}</dd></div><div><dt>Cast rounding L-infinity</dt><dd>{result.rounding_linf.toPrecision(6)}</dd></div>
           <div><dt>Addressed elements</dt><dd>{result.touched_elements}</dd></div><div><dt>Changed elements</dt><dd>{result.changed_elements}</dd></div>
         </dl>
+        {l2.trim() && Number(l2) > 0 && (
+          <div aria-label="L2 budget meter" className="space-y-1">
+            <div className="flex justify-between text-[10px] font-mono text-slate-400">
+              <span>L2 budget meter</span>
+              <span>{((result.delta_norm / Number(l2)) * 100).toFixed(1)}% of {l2}</span>
+            </div>
+            <div className="h-2 w-full bg-slate-900 rounded overflow-hidden border border-slate-800">
+              <div
+                style={{ width: `${Math.min(100, (result.delta_norm / Number(l2)) * 100)}%` }}
+                className={`h-full ${result.delta_norm <= Number(l2) ? "bg-emerald-500" : "bg-rose-500"}`}
+              />
+            </div>
+          </div>
+        )}
         <p className={result.budget_cleared ? "text-emerald-300" : "text-amber-300"}>{result.budget_cleared ? "All configured budgets passed." : `Budget violations: ${result.budget_violations.join(", ")}`}</p>
         <details className="font-mono break-all"><summary>{result.committed ? "Edited model identity" : "Preview model identity"}</summary><p>State ID: {result.state_id}</p><p>Content digest: {result.content_digest}</p><p>Candidate model digest: {result.candidate_content_digest}</p><p>Pre-edit parameter SHA-256: {result.pre_patch_hash}</p><p>Candidate parameter SHA-256: {result.patched_hash}</p></details>
       </section>}

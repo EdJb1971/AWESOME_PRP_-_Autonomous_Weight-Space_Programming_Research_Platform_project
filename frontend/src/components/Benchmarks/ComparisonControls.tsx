@@ -51,6 +51,22 @@ export function ComparisonControls({ modelId, datasetId }: { modelId: string; da
         <p>Raw candidate − baseline effect: {claim.effect?.toPrecision(6) ?? "unavailable"} · 95% interval: {claim.ci95?.map(value => value.toPrecision(6)).join(" to ") ?? "unavailable"}</p>
         <p>Adjusted paired p: {claim.adjusted_p_value?.toPrecision(5) ?? "unavailable"} · Random-control rank p: {claim.random_p_value?.toPrecision(5) ?? "unavailable"} · Groups: {claim.independent_groups}</p>
         <p>Oriented random-control 95th percentile: {claim.random_percentile95?.toPrecision(6) ?? "unavailable"} · Shuffle effect: {claim.shuffle_effect?.toPrecision(6) ?? "unavailable"}</p>
+        {claim.effect !== null && claim.effect !== undefined && claim.ci95 && (
+          <div aria-label="Candidate vs controls forest plot" className="p-2 bg-slate-950 rounded border border-slate-800 space-y-1 text-xs font-mono">
+            <div className="flex justify-between text-[10px] text-slate-400">
+              <span>Candidate CI [{claim.ci95[0]?.toFixed(3)}, {claim.ci95[1]?.toFixed(3)}]</span>
+              <span>95th pct control: {claim.random_percentile95?.toFixed(3) ?? "n/a"}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-emerald-300">Candidate: {claim.effect.toFixed(4)}</span>
+              {claim.random_percentile95 !== null && claim.random_percentile95 !== undefined && (
+                <span className={claim.effect > claim.random_percentile95 ? "text-emerald-400" : "text-amber-300"}>
+                  ({claim.effect > claim.random_percentile95 ? "beats 95th percentile control" : "within control distribution"})
+                </span>
+              )}
+            </div>
+          </div>
+        )}
         <details><summary className="cursor-pointer">Random-control effects</summary><p className="text-xs font-mono break-words">{claim.random_effects?.map(value => value.toPrecision(5)).join(", ")}</p></details>
       </div>)}
       <details><summary className="cursor-pointer text-sm">Trial identities and realised norms</summary><div className="overflow-x-auto"><table className="w-full text-xs text-left"><thead><tr><th>Trial / seed</th><th>Delta L2</th><th>Matched</th><th>Evaluation</th></tr></thead><tbody>{result.runs.map((run, index) => <tr key={index}><td>{run.kind} {run.seed}</td><td>{run.delta_l2.toPrecision(6)}</td><td>{String(run.norm_matched)}</td><td className="font-mono">{run.evaluation_id}</td></tr>)}</tbody></table></div></details>

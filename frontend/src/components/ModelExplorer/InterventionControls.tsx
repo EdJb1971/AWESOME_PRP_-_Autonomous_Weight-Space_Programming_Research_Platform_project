@@ -95,12 +95,12 @@ export function InterventionControls({ modelId, hookPoint, prompt }: { modelId: 
       {source === "provided" && <label className="block">Direction vector<textarea aria-label="Direction vector" className={textClass} placeholder="Finite JSON array matching the activation width" value={vector} onChange={(event) => setVector(event.target.value)} /></label>}
       {source === "stored" && <label className="block">Stored direction ID<input aria-label="Stored direction ID" className={textClass} value={vectorId} onChange={(event) => setVectorId(event.target.value)} /></label>}
       {source === "means" && <><label className="block">Positive reference prompts<textarea aria-label="Positive reference prompts" className={textClass} value={positive} onChange={(event) => setPositive(event.target.value)} /></label><label className="block">Negative reference prompts<textarea aria-label="Negative reference prompts" className={textClass} value={negative} onChange={(event) => setNegative(event.target.value)} /></label><p>Means pool valid reference tokens at this hook. No implicit normalization.</p></>}
-      <label className="block">Alpha<input aria-label="Steering alpha" className={textClass} value={alpha} onChange={(event) => setAlpha(event.target.value)} /></label>
+      <label className="block">Alpha<div className="flex items-center gap-2"><input type="range" min={-10} max={10} step={0.1} value={Number(alpha) || 0} onChange={(event) => setAlpha(event.target.value)} className="w-28" /><input aria-label="Steering alpha" className={textClass} value={alpha} onChange={(event) => setAlpha(event.target.value)} /></div></label>
       {source !== "stored" && <button className={buttonClass} disabled={busy} onClick={() => submit(() => save.mutate({ hook_point: hookPoint, ...direction() }))}>Save direction</button>}
       {save.data && <p className="break-all">Saved direction: {save.data.vector_id} · {save.data.dimension} elements · {save.data.source}</p>}
     </div>}
     <button className={buttonClass} disabled={busy || !prompt.trim()} onClick={() => submit(() => run.mutate({ ...common(), hook_point: hookPoint }))}>Run intervention</button>
-    <details><summary>Layer / position sweep</summary><label className="block">Canonical hooks (one per line, up to 16)<textarea aria-label="Sweep hook points" className={textClass} value={sweepPoints} onChange={(event) => setSweepPoints(event.target.value)} /></label><p>Each cell changes one hook at one selected position. At most 256 cells.</p><button className={buttonClass} disabled={busy} onClick={() => submit(() => sweep.mutate({ ...common(), hook_points: lines(sweepPoints) }))}>Run sweep</button></details>
+    <details><summary>Layer / position sweep</summary><label className="block">Canonical hooks (one per line, up to 16)<textarea aria-label="Sweep hook points" className={textClass} value={sweepPoints} onChange={(event) => setSweepPoints(event.target.value)} /></label><p>Each cell changes one hook at one selected position. At most 256 cells. Click any sweep cell to drill into that position.</p><button className={buttonClass} disabled={busy} onClick={() => submit(() => sweep.mutate({ ...common(), hook_points: lines(sweepPoints) }))}>Run sweep</button></details>
     {error && <p role="alert" className="text-rose-300 whitespace-pre-wrap">{error}</p>}
     {run.data && <div data-testid="intervention-result" className="space-y-1">
       <strong>Measured activation intervention</strong><p>{run.data.operation} · {run.data.hook_point} ({run.data.hook_kind})</p>
@@ -109,8 +109,25 @@ export function InterventionControls({ modelId, hookPoint, prompt }: { modelId: 
       {run.data.delta_logit_difference !== null && <p>Logit-difference change: {run.data.delta_logit_difference.toPrecision(6)}</p>}
       <p>Full-vocabulary KL (baseline || intervened): {run.data.kl_baseline_to_intervened.toPrecision(6)} nats</p>
       <p>{run.data.counts.forward_passes} forward passes · {run.data.counts.sequences_processed} sequences · {run.data.counts.input_tokens_processed} valid input tokens</p>
+      <div className="grid grid-cols-2 gap-2 p-2 bg-slate-950 rounded border border-slate-800">
+        <div>
+          <span className="text-[10px] text-slate-400 uppercase font-mono block">Baseline Top shifts</span>
+          {run.data.top_probability_changes.slice(0, 3).map((change) => (
+            <div key={change.token_id} className="font-mono text-[11px]">{JSON.stringify(change.token)}: {(change.baseline_probability * 100).toFixed(1)}%</div>
+          ))}
+        </div>
+        <div>
+          <span className="text-[10px] text-indigo-300 uppercase font-mono block">Intervened Top shifts</span>
+          {run.data.top_probability_changes.slice(0, 3).map((change) => (
+            <div key={change.token_id} className="font-mono text-[11px] text-emerald-300">{JSON.stringify(change.token)}: {(change.intervened_probability * 100).toFixed(1)}% ({change.probability_delta >= 0 ? "+" : ""}{(change.probability_delta * 100).toFixed(1)}%)</div>
+          ))}
+        </div>
+      </div>
       <details><summary>Probability changes and experiment record</summary>{run.data.top_probability_changes.map((change) => <p key={change.token_id}>{JSON.stringify(change.token)}: Δp {change.probability_delta.toPrecision(5)}</p>)}<pre className="whitespace-pre-wrap break-all">{JSON.stringify(run.data, null, 2)}</pre></details>
     </div>}
-    {sweep.data && <div data-testid="intervention-sweep"><h4>Measured sweep: {sweep.data.effect_metric}</h4><p>Blue = positive; red = negative. Each value is a measured change.</p><table aria-label="Intervention effect grid" className="w-full"><thead><tr><th>Hook / position</th>{sweep.data.positions.map((position) => <th key={position}>{position}</th>)}</tr></thead><tbody>{sweep.data.hook_points.map((point, row) => <tr key={point}><th>{point}</th>{sweep.data?.effects[row]?.map((effect, column) => <td key={column} style={{ backgroundColor: effect >= 0 ? `rgba(99,102,241,${Math.abs(effect) / maxEffect * .75})` : `rgba(244,63,94,${Math.abs(effect) / maxEffect * .75})` }}>{effect.toPrecision(4)}</td>)}</tr>)}</tbody></table><p>{sweep.data.counts.forward_passes} forward passes</p><details><summary>Sweep record</summary><pre className="whitespace-pre-wrap break-all">{JSON.stringify(sweep.data, null, 2)}</pre></details></div>}
+    {sweep.data && <div data-testid="intervention-sweep"><h4>Measured sweep: {sweep.data.effect_metric}</h4><p>Blue = positive; red = negative. Click any cell to set that position and drill in.</p><table aria-label="Intervention effect grid" className="w-full"><thead><tr><th>Hook / position</th>{sweep.data.positions.map((position) => <th key={position}>{position}</th>)}</tr></thead><tbody>{sweep.data.hook_points.map((point, row) => <tr key={point}><th>{point}</th>{sweep.data?.effects[row]?.map((effect, column) => {
+      const posVal = sweep.data?.positions[column] ?? column;
+      return <td key={column} onClick={() => setPositions(String(posVal))} className="cursor-pointer hover:ring-1 hover:ring-indigo-400" style={{ backgroundColor: effect >= 0 ? `rgba(99,102,241,${Math.abs(effect) / maxEffect * .75})` : `rgba(244,63,94,${Math.abs(effect) / maxEffect * .75})` }}>{effect.toPrecision(4)}</td>;
+    })}</tr>)}</tbody></table><p>{sweep.data.counts.forward_passes} forward passes</p><details><summary>Sweep record</summary><pre className="whitespace-pre-wrap break-all">{JSON.stringify(sweep.data, null, 2)}</pre></details></div>}
   </section>;
 }

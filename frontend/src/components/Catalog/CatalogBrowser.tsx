@@ -11,8 +11,17 @@ export const CatalogBrowser: React.FC = () => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [regressionId, setRegressionId] = useState("");
   const [replayModelId, setReplayModelId] = useState("");
+  const [wfpatchFile, setWfpatchFile] = useState<File | null>(null);
 
   const models = useQuery({ queryKey: ["models"], queryFn: apiClient.listModels });
+  const importMutation = useMutation({
+    mutationFn: () => apiClient.importCatalogWfpatch(wfpatchFile!, models.data?.[0]?.model_id),
+    onSuccess: (imported) => {
+      setWfpatchFile(null);
+      setSelectedId(imported.catalog_id);
+      void queryClient.invalidateQueries({ queryKey: ["catalog", "entries"] });
+    },
+  });
   const entries = useQuery({
     queryKey: ["catalog", "entries", query, targetLayer, offset],
     queryFn: () => apiClient.getCatalogEntries(query, targetLayer, 20, offset),
@@ -80,9 +89,29 @@ export const CatalogBrowser: React.FC = () => {
           {registerMutation.isPending ? "Registering…" : "Register to catalog"}
         </button>
       </form>
-      {registerMutation.error && (
+      <div className="flex flex-wrap items-center gap-2 bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-xs">
+        <label className="flex items-center gap-2">
+          <span>Import .wfpatch:</span>
+          <input
+            aria-label="Import .wfpatch file"
+            type="file"
+            accept=".wfpatch,.zip"
+            onChange={(e) => setWfpatchFile(e.target.files?.[0] ?? null)}
+            className="text-xs max-w-60"
+          />
+        </label>
+        <button
+          type="button"
+          disabled={!wfpatchFile || importMutation.isPending}
+          onClick={() => importMutation.mutate()}
+          className="rounded bg-slate-800 px-3 py-1 text-xs disabled:opacity-50"
+        >
+          {importMutation.isPending ? "Importing…" : "Import .wfpatch"}
+        </button>
+      </div>
+      {(registerMutation.error || importMutation.error) && (
         <p role="alert" className="text-xs text-rose-300">
-          {registerMutation.error.message}
+          {(registerMutation.error || importMutation.error)?.message}
         </p>
       )}
 
