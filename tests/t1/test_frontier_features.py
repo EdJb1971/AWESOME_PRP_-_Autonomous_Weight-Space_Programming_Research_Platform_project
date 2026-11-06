@@ -33,7 +33,7 @@ def _save_toy_under_models_dir(name: str = "s9-toy-gpt2", kind: str = "localized
 def test_attribution_patching_and_circuit_view_in_two_forward_passes():
     """Slices 9.1 & 9.6: Attribution patching computes gradient-based patching scores across all
     requested hooks and positions in 2 forward passes (1 donor + 1 clean with backward), and
-    Circuit View combines them into a verified component graph.
+    the legacy Circuit View exposes estimates without asserting causal edges.
     """
     wf = WeightForgeClient(app=app)
     _save_toy_under_models_dir("attr-toy", kind="localized")
@@ -65,7 +65,9 @@ def test_attribution_patching_and_circuit_view_in_two_forward_passes():
         },
     )
     assert len(circuit.nodes) >= 2
-    assert len(circuit.edges) >= 1
+    assert circuit.edges == []
+    assert circuit.evidence_kind == "first_order_attribution"
+    assert all(node.verified_causal_effect is None for node in circuit.nodes)
 
 
 def test_linear_probes_train_on_cached_activations_and_export_steering_vector():
@@ -178,7 +180,7 @@ def test_sparse_autoencoder_register_decompose_and_feature_intervention():
 
 
 def test_rank_one_model_editing_produces_standard_low_rank_patch_and_reverts_r1():
-    """Slice 9.4: ROME/MEMIT-style rank-one editing produces a standard low_rank_update patch
+    """The activation outer-product heuristic produces a standard low_rank_update patch
     that increases target logit and reverts cleanly to baseline (R1).
     """
     wf = WeightForgeClient(app=app)
@@ -197,7 +199,8 @@ def test_rank_one_model_editing_produces_standard_low_rank_patch_and_reverts_r1(
     )
     assert rome_res.patch_result.committed is True
     assert rome_res.patch_result.patch_id is not None
-    assert rome_res.delta_target_logit != 0.0
+    assert rome_res.delta_target_logit > 0.0
+    assert rome_res.method == "activation_outer_product"
 
     # Revert restores exact R1 baseline
     rev = wf.revert_patch(model.model_id, rome_res.patch_result.patch_id)

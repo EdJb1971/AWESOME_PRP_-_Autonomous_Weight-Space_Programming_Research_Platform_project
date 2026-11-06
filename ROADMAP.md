@@ -8,11 +8,11 @@
 
 ## Where we are
 
-> **Last updated:** 2026-11-05 · **Phase:** 10 complete (**All Phases 0–10 & Milestones M1–M7 v1.0 Complete**)
+> **Last updated:** 2026-11-05 · **Phase:** 11 scientific-integrity repairs. Historical completion claims below do not establish scientific validity.
 >
 > **Done:** 0.1 Packaging & config · 0.2 Test harness · 0.3 Frontend/client · 0.4 API hygiene · 0.5 CI · 0.6 Honest capability boundaries · 1.1 Real model runtime · 1.2 Live weights · 1.3 Module ownership and tracing · 1.4 Token traces/lens/cache · 1.5 Real interventions/sweeps · 2.1 Patch stacks/revert/verify · 2.2 Durable journals/restart restore · 2.3 Hardened edits/budgets/preview/uploads · 2.4 Verified checkpoint saving · 3.1 Dataset registry · 3.2 Evaluation engine · 3.3 Controls/statistics · 3.4 Off-target regression suite · 3.5 Contamination controls · 4.1 One service layer · 4.2 Typed experiment DAG · 4.3 Catalog v2: reproducible artifacts · 5.1 Shell & UX foundations · 5.2 Model explorer · 5.3 Activation lab · 5.4 Patch studio · 5.5 Evaluation dashboard · 5.6 Experiment graph & catalog · 6.1 Tool layer & MCP server · 6.2 Budgets & approvals, done right · 6.3 Built-in research agent · 6.4 Live streaming & control · 6.5 Agent evaluation harness · 7.1 Real memory manager · 7.2 Quantised models · 7.3 Performance · 8.1 Real GGUF export · 8.2 Ollama export · 8.3 Notebook & scripting API · 9.1 Attribution patching · 9.2 Linear probes · 9.3 Sparse autoencoders · 9.4 Rank-one model editing · 9.5 Task arithmetic · 9.6 Circuit view · 9.7 Checkpoint comparison & selective restoration · 10.1 Security audit & hardening · 10.2 Packaging · 10.3 Documentation · 10.4 Example catalog · 10.5 Observability & support
 >
-> **Next:** **v1.0 Complete.** All planned slices (0.1 through 10.5) are implemented and verified.
+> **Next:** **11.1 Correct unsupported evidence and capability claims** — paused at the owner's request on branch `adam-wfrge`; local verification and generated contracts pending. Then 11.2 repairs catalog statistics and removes simulated cross-device verification.
 >
 > **Research alignment (2026-11-05):** Generic objectives, analysis-only experiments, conversational/relational evaluation, external-checkpoint comparison and selective restoration are implemented across Phases 0–10. See [experiment design](docs/experiment-design.md). Phases 0–10 (Milestones M1–M7) are complete.
 >
@@ -703,6 +703,20 @@ These are what make WeightForge stand out. Each builds on the runtime, eval and 
 > **As built (10.1–10.5):** Added written threat model (`docs/security/threat-model.md`) and parser fuzzing across safetensors factor headers, JSONL datasets, and `.wfpatch` zip archives (`tests/t1/test_security_audit_and_release.py`). Added multi-stage `Dockerfile`, `weightforge setup` first-run wizard, user guide and tutorials (`docs/user-guide.md`), verified 3-entry `.wfpatch` example catalog generator (`scripts/generate_example_catalog.py`), crash-safe SQLite background job queue (`weightforge/services/jobs.py`), secret-redacted debug bundle endpoint (`GET /api/v1/system/debug-bundle`), and `LICENSE.md` (WeightForge Research and Collaboration Licence v2.0). Local T1 1164 passed / 11 skips and all 18 browser tests pass, completing Phase 10 and Milestone M7 (v1.0).
 
 ---
+
+## Phase 11: Scientific-integrity repairs
+
+The 2026-11-05 source review found that several v1.0 names, tests and verification labels exceeded the implemented evidence. The following slices supersede the corresponding historical completion claims.
+
+- [ ] **11.1 Correct unsupported evidence and capability claims**
+  - **Scope:** Keep harness answer keys private; mark fixed scripted tasks and leaderboards as workflow fixtures and refuse live-agent scoring before side effects. Remove synthetic circuit edges and causal-effect labels from first-order attribution. Identify the rank-one heuristic accurately and require an actual positive toy effect in its test. Remove the non-compliant GGUF writer/reader and self-validation; return 501 without artifacts. Correct documentation and regenerate API contracts.
+  - **Done when:** Targeted rejection/no-side-effect tests and the deterministic suite pass; generated contracts, lint, typing, frontend build/tooling and browser checks pass. Record unavailable pretrained evidence honestly. Commit and hosted checks are linked.
+- [ ] **11.2 Repair catalog reproducibility and method validation**
+  - Delete the public simulated cross-device metric offset. Separate measured-logit agreement from metric agreement; do not call CI membership statistical equivalence. Implement prespecified equivalence margins and uncertainty in differences, with calibrated synthetic tests. Validate named editing methods against reference implementations or retain explicit heuristic names. Audit remaining scientific labels before making new guarantees.
+- [ ] **11.3 Blinded repair experiment**
+  - Randomize independent faults, isolate evaluator answer keys and clean references from agents and journals, derive predictions from agent output, and separate scripted smoke checks from live-agent evidence. Freeze development/test data, budgets, comparison methods, preservation thresholds and stopping rules; retain every failed attempt. Complete one reproducible repair experiment before claiming discovery or generalization.
+- [ ] **11.4 Independent GGUF/Ollama export verification**
+  - Implement compliant tensor/block encodings, architecture mappings and tokenizer metadata using maintained conversion tools. Load and evaluate exported artifacts in an independent runtime; test rejection of incompatible artifacts. Re-enable export only after those checks pass.
 
 ## Appendix A: Audit findings → fixing slice
 

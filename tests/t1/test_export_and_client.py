@@ -1,14 +1,17 @@
-"""Tests for Phase 8: Real GGUF export (8.1), Ollama export (8.2), and WeightForgeClient scripting API (8.3)."""
-
-from pathlib import Path
+"""Unavailable export boundaries and the supported Python client workflow."""
 
 import pytest
+from fastapi.testclient import TestClient
 
 from tests.fixtures.toy_models import analytic_gpt2, save_tokenizer
 from weightforge.client import WeightForgeClient
 from weightforge.config import get_settings
-from weightforge.hardware.format_converter import read_gguf_file
+from weightforge.core.auth import get_auth_token
+from weightforge.core.errors import NotImplemented as FeatureUnavailable
+from weightforge.hardware.format_converter import get_format_adapter
+from weightforge.hardware.schemas import ExportSpec
 from weightforge.main import app
+from weightforge.runtime.models import get_model_runtime
 
 
 def _save_toy_under_models_dir(name: str = "s81-toy-gpt2") -> str:
@@ -20,60 +23,46 @@ def _save_toy_under_models_dir(name: str = "s81-toy-gpt2") -> str:
     return name
 
 
+@pytest.mark.parametrize("format_name", ["gguf", "ollama"])
 @pytest.mark.parametrize("quant", ["F32", "F16", "Q8_0"])
-def test_gguf_export_writes_valid_gguf_v3_and_verifies_r3_parity(quant: str):
-    """Slice 8.1: exported GGUF file of a toy model loads in GGUF reader, unquantised parity reaches R3 (fp16 tolerance),
-    and output path is confined by safe_path().
-    """
+def test_export_refused_without_artifacts_or_weight_changes(format_name: str, quant: str, monkeypatch):
     wf = WeightForgeClient(app=app)
     handle_name = _save_toy_under_models_dir(f"gguf-{quant}-toy")
     model = wf.load_model(handle_name)
 
-    exported = wf.export_model(
-        model.model_id,
-        target_format="gguf",
-        quantization=quant,
-        parity_tolerance=1e-2,
-        output_name=f"toy-{quant.lower()}",
-        prompts=["clean", "clean corrupt"],
-    )
-    assert exported.verified is True
-    assert exported.parity.passed is True
-    assert exported.parity.top1_agreement == 1.0
-    if quant in {"F32", "F16"}:
-        assert exported.parity.reproducibility_level in {"R2", "R3"}
-        assert exported.parity.max_abs_logit_delta <= 1e-2
+    settings = get_settings()
 
-    gguf_path = Path(exported.gguf_path)
-    assert gguf_path.is_file()
-    assert gguf_path.parent == get_settings().exports_dir.resolve()
+    def unexpected_process(*args, **kwargs):
+        pytest.fail("Unavailable export must not launch an external process")
 
-    meta, tensors = read_gguf_file(gguf_path)
-    assert meta["general.architecture"] == "gpt2"
-    assert meta["weightforge.state_id"] == model.state_id
-    assert meta["weightforge.content_digest"] == model.content_digest
-    assert "lm_head.weight" in tensors
+    with TestClient(app, headers={"Authorization": f"Bearer {get_auth_token()}"}) as client:
+        before_files = set(settings.data_dir.rglob("*"))
+        monkeypatch.setattr("subprocess.run", unexpected_process)
+        response = client.post(
+            "/api/v1/models/export",
+            json={
+                "model_id": model.model_id,
+                "target_format": format_name,
+                "quantization": quant,
+                "run_ollama_create": True,
+            },
+        )
+        assert response.status_code == 501
+        assert "independent runtime" in response.json()["detail"]
+        assert set(settings.data_dir.rglob("*")) == before_files
+    handle = get_model_runtime().get(model.model_id)
+    assert handle.verify_state("full") == model.content_digest
 
 
-def test_ollama_export_generates_modelfile_pointing_at_real_gguf():
-    """Slice 8.2: Ollama export generates a Modelfile pointing at the real verified GGUF."""
+@pytest.mark.asyncio
+async def test_direct_export_service_also_refuses_without_writing():
     wf = WeightForgeClient(app=app)
-    handle_name = _save_toy_under_models_dir("ollama-toy")
-    model = wf.load_model(handle_name)
-
-    exported = wf.export_model(
-        model.model_id,
-        target_format="ollama",
-        quantization="F16",
-        output_name="ollama-toy-f16",
-    )
-    assert exported.target_format == "ollama"
-    assert exported.verified is True
-    assert exported.modelfile_path is not None
-    assert exported.modelfile_content is not None
-    assert "FROM ollama-toy-f16.gguf" in exported.modelfile_content
-    assert Path(exported.modelfile_path).is_file()
-    assert Path(exported.gguf_path).is_file()
+    model = wf.load_model(_save_toy_under_models_dir())
+    with pytest.raises(FeatureUnavailable):
+        await get_format_adapter().export_checkpoint(
+            model.model_id, ExportSpec(model_id=model.model_id, target_format="gguf")
+        )
+    assert not get_settings().exports_dir.exists()
 
 
 def test_python_client_package_end_to_end_notebook_workflow():

@@ -45,11 +45,9 @@ patch = wf.apply_patch(
 )
 print("Patched state:", patch.state_id)
 
-# 5. Export to GGUF or Ollama Modelfile with R3 parity check
-exported = wf.export_model(model.model_id, target_format="ollama", quantization="F16")
-print("GGUF path:", exported.gguf_path, "R3 parity passed:", exported.parity.passed)
-
-# 6. Revert to clean baseline
+# 5. Revert to clean baseline
 reverted = wf.revert_patch(model.model_id, patch.patch_id)
 assert reverted.restores_original_baseline
 ```
+
+GGUF/Ollama export currently returns `501`: the former private writer/reader round trip did not establish format compatibility or independent runtime parity. Use the [safetensors checkpoint save API](checkpoint-saving.md) for supported model persistence.
