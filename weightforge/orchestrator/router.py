@@ -23,7 +23,7 @@ from weightforge.orchestrator.eval_harness import (
     AgentHarnessTrialRequest,
     AgentHarnessTrialResult,
     AgentLeaderboardEntry,
-    PlantedTaskSpec,
+    PlantedTaskView,
     get_agent_eval_harness,
 )
 from weightforge.orchestrator.lineage_tracker import ExperimentLineageResponse, get_lineage_tracker
@@ -66,7 +66,7 @@ async def get_agent_recipe_templates():
     return list_recipe_templates()
 
 
-@router.get("/agent/harness/tasks", response_model=list[PlantedTaskSpec])
+@router.get("/agent/harness/tasks", response_model=list[PlantedTaskView])
 async def list_agent_harness_tasks():
     return get_agent_eval_harness().list_tasks()
 

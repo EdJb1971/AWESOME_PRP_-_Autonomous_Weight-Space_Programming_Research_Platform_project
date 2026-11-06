@@ -46,3 +46,12 @@ This inventory starts with Slice 0.4. New surfaces must add protections and abus
 | Release hardening: security audit, parser fuzzing, packaging, example catalog and observability (10.1–10.5) | Written threat model (`docs/security/threat-model.md`); fuzzing suite across safetensors factor header parser, JSONL dataset parser, and `.wfpatch` zip parser; verified loopback-only CORS defaults (`["http://localhost:5280", "http://127.0.0.1:5280"]`); multi-stage `Dockerfile` and `weightforge setup` wizard; user guide and tutorials (`docs/user-guide.md`); verified `.wfpatch` example generator (`scripts/generate_example_catalog.py`); SQLite crash-safe background job recovery and secret-redacted debug bundle (`GET /api/v1/system/debug-bundle`) | `test_security_audit_and_release.py`: factor header fuzzing, JSONL parser fuzzing, `.wfpatch` zip parser fuzzing, CORS & docs checks, 3-entry verified `.wfpatch` generation & R1+R2 replay, SQLite job crash recovery, and debug bundle secret redaction | v1.0 Complete (Milestone M7) |
 
 Domain errors share `{detail, code, request_id}` and a single HTTP mapping: invalid 400, unauthenticated 401, budget exhausted 403, missing 404, conflict 409, too large 413, unimplemented 501. Framework request-schema validation retains its generated 422 contract. Unexpected programming failures remain 500 and are never presented as invalid user input.
+
+## Scientific-integrity corrections (11.1)
+
+These corrections supersede the historical Phase 6/8/9 claims in the table above:
+
+- Harness task listings use `PlantedTaskView`, without the private answer key. Fixed scripted fixtures are explicitly non-scientific; live-provider harness trials return 501 before model creation or provider execution. Tests cover projection, metadata and refusal before side effects.
+- GGUF/Ollama service calls return 501 for loaded models (404 for missing/header-only models), without writing files, changing model weights or launching external commands. The private non-compliant converter and reader were deleted. Real conversion and independent runtime parity remain Roadmap 11.4.
+- Circuit summaries contain first-order attribution nodes only: causal effects are null and synthetic edges have been removed. The legacy `/rome` endpoint names its activation outer-product heuristic and does not claim ROME/MEMIT equivalence or automatic localization.
+- Catalog R4 equivalence and simulated cross-device verification remain uncorrected and must not support scientific claims; Roadmap 11.2 tracks their replacement.

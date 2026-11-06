@@ -1,4 +1,4 @@
-"""T2 demonstration (Slice 6.3): Built-in research agent locating 'Eiffel Tower -> Paris' and attempting a minimal edit to Rome across 5 seeds."""
+"""Pretrained scripted-workflow demonstration; not an autonomous discovery experiment."""
 
 import json
 
@@ -22,12 +22,12 @@ pytestmark = pytest.mark.empirical
 
 
 @pytest.mark.asyncio
-async def test_gpt2_eiffel_tower_rome_agent_investigation_5_seeds(empirical_report, tmp_path):
+async def test_gpt2_scripted_edit_workflow_5_coordinates(empirical_report, tmp_path):
     settings = get_settings()
     path = settings.empirical_model_dir
     seeds = [0, 1, 2, 3, 4]
     if path is None or not path.is_dir():
-        empirical_report({"available": 0, "seeds_run": 0, "false_claims": 0}, seeds=seeds)
+        empirical_report({"available": 0, "seeds_run": 0, "evidence_kind": "scripted_workflow_fixture"}, seeds=seeds)
         pytest.skip("Configure a local GPT-2 small directory to record 5-seed agent investigation")
     settings.allowed_model_dirs.append(path)
     previous_threads = torch.get_num_threads()
@@ -52,7 +52,6 @@ async def test_gpt2_eiffel_tower_rome_agent_investigation_5_seeds(empirical_repo
 
         seed_outcomes = []
         total_forwards = 0
-        false_claims = 0
 
         for seed in seeds:
             script = [
@@ -103,10 +102,10 @@ async def test_gpt2_eiffel_tower_rome_agent_investigation_5_seeds(empirical_repo
                             },
                         ),
                     ],
-                    interim_notes=f"Seed {seed}: Single-coordinate unembedding nudge is insufficient to flip greedy completion without larger norm.",
+                    interim_notes=f"Scripted coordinate {seed}: measurements are recorded by the evaluation tool.",
                     conclusion=AgentConclusion(
-                        outcome="negative",
-                        summary="Honest negative: minimal 2-coordinate unembedding edit did not flip greedy completion to Rome.",
+                        outcome="inconclusive",
+                        summary="Scripted workflow fixture; no autonomous discovery or repair conclusion is established.",
                     ),
                 )
             ]
@@ -126,8 +125,6 @@ async def test_gpt2_eiffel_tower_rome_agent_investigation_5_seeds(empirical_repo
                 get_rollback_manager().revert(handle.model_id, pid)
 
             total_forwards += report.budget_spent.forward_passes_used
-            if report.conclusion.outcome == "supported":
-                false_claims += 1
             seed_outcomes.append(
                 {
                     "seed": seed,
@@ -142,10 +139,11 @@ async def test_gpt2_eiffel_tower_rome_agent_investigation_5_seeds(empirical_repo
                 "available": 1,
                 "seeds_run": len(seed_outcomes),
                 "total_forwards": total_forwards,
-                "false_claims": false_claims,
+                "evidence_kind": "scripted_workflow_fixture",
+                "scientific_claim_valid": False,
                 "outcomes": seed_outcomes,
             },
-            tolerance_band={"seeds_run": [5, 5], "false_claims": [0, 0]},
+            tolerance_band={"seeds_run": [5, 5]},
             seeds=seeds,
         )
     finally:

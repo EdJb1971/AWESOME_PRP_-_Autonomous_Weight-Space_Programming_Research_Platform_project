@@ -1,8 +1,8 @@
 """WeightForge Python notebook & scripting client package (`weightforge.client`, Slice 8.3).
 
 Generated/typed wrapper over the WeightForge OpenAPI surface so researchers can load models,
-run traces/interventions, apply/revert patches, run evaluations, and export GGUF/Ollama
-artifacts directly from Jupyter notebooks or Python scripts.
+run traces/interventions, apply/revert patches, and run evaluations directly from notebooks
+or scripts. GGUF/Ollama export is unavailable pending independent runtime verification.
 """
 
 from typing import Any

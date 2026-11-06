@@ -143,7 +143,7 @@ async def inspect_tensor(req: InspectTensorRequest, session_id: str | None = Non
 @router.post(
     "/models/export",
     response_model=ExportResult,
-    summary="Export a loaded runtime model to GGUF or Ollama Modelfile with R3 parity check",
+    summary="GGUF/Ollama export unavailable pending independent runtime verification (501)",
 )
 async def export_model(req: ExportSpec):
     adapter = get_format_adapter()

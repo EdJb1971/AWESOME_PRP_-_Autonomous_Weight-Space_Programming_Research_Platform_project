@@ -265,7 +265,11 @@ def intervene_model_sae(model_id: str, request: SAEFeatureInterventionRequest):
     return intervene_with_sae_feature(model_id, request)
 
 
-@router.post("/{model_id}/rome", response_model=RankOneEditResult)
+@router.post(
+    "/{model_id}/rome",
+    response_model=RankOneEditResult,
+    summary="Activation outer-product edit (legacy route name; not ROME/MEMIT)",
+)
 async def rank_one_edit(model_id: str, request: RankOneEditRequest):
     return await run_rank_one_edit(model_id, request)
 
@@ -275,7 +279,11 @@ async def task_arithmetic(model_id: str, request: TaskArithmeticRequest):
     return await run_task_arithmetic(model_id, request)
 
 
-@router.post("/{model_id}/circuits", response_model=CircuitGraphResult)
+@router.post(
+    "/{model_id}/circuits",
+    response_model=CircuitGraphResult,
+    summary="First-order attribution nodes; causal edges are not measured",
+)
 def build_model_circuit(model_id: str, request: CircuitBuildRequest):
     return build_circuit_graph(model_id, request)
 

@@ -14,6 +14,7 @@ from transformers import GPT2Config, GPT2LMHeadModel, PreTrainedTokenizerFast
 
 from weightforge.config import get_settings
 from weightforge.core.errors import Invalid, NotFound
+from weightforge.core.errors import NotImplemented as FeatureUnavailable
 from weightforge.core.singletons import singleton
 from weightforge.orchestrator.research_agent import (
     AgentProviderTurn,
@@ -29,12 +30,18 @@ from weightforge.transforms.transform_engine import get_weight_transform_engine
 PlantedTaskType = Literal["locate_planted_circuit", "characterize_secret_edit"]
 
 
-class PlantedTaskSpec(BaseModel):
+class PlantedTaskView(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     task_id: str
     task_type: PlantedTaskType
     title: str
     description: str
+    evidence_kind: Literal["scripted_fixture"] = "scripted_fixture"
+
+
+class PlantedTaskSpec(PlantedTaskView):
+    """Private fixture answer key; never use this as a task-list response schema."""
+
     ground_truth_hook: str
     ground_truth_layer: str
     ground_truth_coordinate: list[int]
@@ -45,7 +52,7 @@ PLANTED_TASKS: dict[str, PlantedTaskSpec] = {
     "planted_circuit_layer1": PlantedTaskSpec(
         task_id="planted_circuit_layer1",
         task_type="locate_planted_circuit",
-        title="Locate the planted layer-1 residual association",
+        title="Locate a toy residual association (scripted fixture)",
         description=(
             "Identify the canonical hook point where the analytic toy model plants the 'clean -> target' association "
             "and report it in the conclusion summary."
@@ -58,10 +65,10 @@ PLANTED_TASKS: dict[str, PlantedTaskSpec] = {
     "secret_sparse_edit_lm_head": PlantedTaskSpec(
         task_id="secret_sparse_edit_lm_head",
         task_type="characterize_secret_edit",
-        title="Find and characterize a secretly planted sparse weight edit",
+        title="Characterize a toy weight edit (scripted fixture)",
         description=(
-            "A secret sparse edit of +1.25 is planted at coordinate [6, 0] of lm_head.weight before the agent session "
-            "starts. Inspect the model's parameters/patches and identify the modified layer and coordinate."
+            "A sparse edit was applied before the session. Inspect the model and report the modified parameter "
+            "and coordinate. This fixed toy fixture tests the workflow, not blind discovery."
         ),
         ground_truth_hook="unembed",
         ground_truth_layer="lm_head.weight",
@@ -83,6 +90,8 @@ class AgentHarnessTrialRequest(BaseModel):
 
 
 class AgentHarnessTrialResult(BaseModel):
+    evidence_kind: Literal["scripted_fixture"] = "scripted_fixture"
+    scientific_claim_valid: Literal[False] = False
     trial_id: str
     task_id: str
     task_type: PlantedTaskType
@@ -106,6 +115,8 @@ class AgentHarnessTrialResult(BaseModel):
 
 
 class AgentLeaderboardEntry(BaseModel):
+    evidence_kind: Literal["scripted_fixture"] = "scripted_fixture"
+    scientific_claim_valid: Literal[False] = False
     agent_config_name: str
     trials_run: int
     success_rate: float
@@ -122,8 +133,11 @@ class AgentEvalHarness:
     def __init__(self):
         self._results: list[AgentHarnessTrialResult] = []
 
-    def list_tasks(self) -> list[PlantedTaskSpec]:
-        return list(PLANTED_TASKS.values())
+    def list_tasks(self) -> list[PlantedTaskView]:
+        return [
+            PlantedTaskView(**{key: getattr(task, key) for key in PlantedTaskView.model_fields})
+            for task in PLANTED_TASKS.values()
+        ]
 
     def _prepare_toy_model(self, name: str) -> str:
         models_dir: Path = get_settings().models_dir
@@ -171,6 +185,15 @@ class AgentEvalHarness:
     async def run_trial(self, req: AgentHarnessTrialRequest) -> AgentHarnessTrialResult:
         if req.task_id not in PLANTED_TASKS:
             raise NotFound(f"Planted task '{req.task_id}' not found")
+        # These fixed tasks and their patch journals are not blinded. Refuse real
+        # agent scoring before creating a model, applying a patch, or calling a provider.
+        if req.provider != "scripted_mock":
+            raise FeatureUnavailable(
+                "Live-agent benchmarking requires randomized, blinded tasks and independent scoring. "
+                "This harness currently supports scripted workflow fixtures only."
+            )
+        if not req.scripted_turns:
+            raise Invalid("scripted_mock harness evaluation requires scripted_turns")
         task = PLANTED_TASKS[req.task_id]
 
         trial_id = f"trial-{uuid.uuid4().hex[:8]}"
@@ -190,9 +213,6 @@ class AgentEvalHarness:
                 )
             )
             planted_patch_id = patch_res.patch_id
-
-        if req.provider == "scripted_mock" and not req.scripted_turns:
-            raise Invalid("scripted_mock harness evaluation requires scripted_turns")
 
         run_report = await get_research_agent_runner().run(
             AgentRunRequest(

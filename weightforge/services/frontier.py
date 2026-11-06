@@ -2,9 +2,9 @@
 - 9.1 Attribution patching (one-backward-pass gradient-based activation patching approximation)
 - 9.2 Linear probes (train on cached activations, layer accuracy, export direction to steering vector)
 - 9.3 Sparse autoencoders (load SAE, decompose features, top-activating examples, feature steer/ablate)
-- 9.4 Rank-one model editing (ROME/MEMIT-style locate-then-edit producing standard low-rank patches)
+- 9.4 Activation outer-product editing (heuristic low-rank patches, not ROME/MEMIT)
 - 9.5 Task arithmetic (task vectors fine-tuned - base, negation, interpolation, shared tensor-diff engine)
-- 9.6 Circuit view (combine patching/attribution results into a verified circuit graph attached to experiment)
+- 9.6 Attribution-node view (no measured causal edges)
 - 9.7 Checkpoint comparison and selective restoration (structural/numerical/behavioural diff, provenance modes, R1 selective restore)
 """
 
@@ -627,7 +627,7 @@ def intervene_with_sae_feature(model_id: str, req: SAEFeatureInterventionRequest
 
 
 # ============================================================================
-# 9.4 Rank-One Model Editing (ROME / MEMIT-style locate-then-edit)
+# 9.4 Activation outer-product edit (not the ROME or MEMIT algorithm)
 # ============================================================================
 
 
@@ -636,7 +636,7 @@ class RankOneEditRequest(StrictFrontierModel):
     target_token_id: int | None = Field(None, strict=True, ge=0)
     target_token: str | None = Field(None, min_length=1, max_length=256)
     layer_index: int | None = Field(
-        None, ge=0, le=127, description="Optional layer; auto-localized via attribution if omitted"
+        None, ge=0, le=127, description="Optional layer; defaults to the last layer without causal localization"
     )
     strength: float = Field(1.5, gt=0.0, le=50.0)
     max_delta_l2: float = Field(10.0, gt=0.0, le=1000.0)
@@ -644,6 +644,8 @@ class RankOneEditRequest(StrictFrontierModel):
 
 
 class RankOneEditResult(StrictFrontierModel):
+    method: Literal["activation_outer_product"] = "activation_outer_product"
+    limitations: str = "Heuristic rank-one update; not ROME/MEMIT. A changed target logit does not establish a factual repair."
     model_id: str
     localized_layer_index: int
     target_parameter: str
@@ -727,7 +729,7 @@ async def run_rank_one_edit(model_id: str, req: RankOneEditRequest) -> RankOneEd
 
     manifest = PatchManifest(
         model_id=model_id,
-        patch_name=f"rome-layer-{layer_idx}",
+        patch_name=f"activation-outer-product-layer-{layer_idx}",
         target_layer=param_name,
         operation=TransformOperation.LOW_RANK_UPDATE,
         rank=1,
@@ -776,7 +778,7 @@ class CircuitNode(StrictFrontierModel):
     layer_index: int
     component: str
     attribution_score: float
-    verified_causal_effect: float
+    verified_causal_effect: None = Field(None, description="Not measured by first-order attribution")
 
 
 class CircuitEdge(StrictFrontierModel):
@@ -786,6 +788,8 @@ class CircuitEdge(StrictFrontierModel):
 
 
 class CircuitGraphResult(StrictFrontierModel):
+    evidence_kind: Literal["first_order_attribution"] = "first_order_attribution"
+    limitations: str = "Node scores are first-order estimates. Causal connections are not measured; edges are empty."
     circuit_id: str
     model_id: str
     state_id: str
@@ -823,7 +827,7 @@ def build_circuit_graph(model_id: str, req: CircuitBuildRequest) -> CircuitGraph
             row = attr_res.scores[h_idx]
             total_attr = sum(abs(x) for x in row)
             signed_attr = sum(row)
-            if total_attr >= req.threshold or len(nodes) < 2:
+            if total_attr >= req.threshold:
                 m = re.match(r"blocks\[(\d+)\]\.(.+)", hp)
                 l_idx = int(m.group(1)) if m else 0
                 comp = m.group(2) if m else hp
@@ -834,16 +838,8 @@ def build_circuit_graph(model_id: str, req: CircuitBuildRequest) -> CircuitGraph
                         layer_index=l_idx,
                         component=comp,
                         attribution_score=round(signed_attr, 6),
-                        verified_causal_effect=round(total_attr, 6),
                     )
                 )
-
-        edges: list[CircuitEdge] = []
-        for i, src in enumerate(nodes):
-            for dst in nodes[i + 1 :]:
-                if dst.layer_index >= src.layer_index:
-                    w = round((abs(src.attribution_score) + abs(dst.attribution_score)) / 2.0, 6)
-                    edges.append(CircuitEdge(source_node_id=src.node_id, target_node_id=dst.node_id, weight=w))
 
         return CircuitGraphResult(
             circuit_id=f"circ-{uuid.uuid4().hex[:10]}",
@@ -853,7 +849,7 @@ def build_circuit_graph(model_id: str, req: CircuitBuildRequest) -> CircuitGraph
             session_id=req.session_id,
             target=attr_res.target,
             nodes=nodes,
-            edges=edges,
+            edges=[],
         )
 
 
